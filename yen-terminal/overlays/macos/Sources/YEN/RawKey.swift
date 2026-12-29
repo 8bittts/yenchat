@@ -1,5 +1,4 @@
 import AppKit
-import YENKit
 
 extension YEN.Input {
     /// A key event with the system's key code, which `KeyEvent` can name only for keys in its table.
@@ -18,15 +17,18 @@ extension YEN.Input {
             self.text = text
         }
 
-        @MainActor
         init(_ event: NSEvent, action: Action, translationMods: NSEvent.ModifierFlags? = nil,
              text: String? = nil, composing: Bool = false) {
-            let native = event.yenKeyEvent(action.cAction, translationMods: translationMods)
             self.action = action
-            keyCode = native.keycode
-            mods = Mods(cMods: native.mods)
-            consumedMods = Mods(cMods: native.consumed_mods)
-            unshiftedCodepoint = native.unshifted_codepoint
+            keyCode = UInt32(event.keyCode)
+            mods = Mods(nsFlags: event.modifierFlags)
+            // macOS does not say which modifiers made the text. Control and command never do, so all others did.
+            consumedMods = Mods(nsFlags: (translationMods ?? event.modifierFlags).subtracting([.control, .command]))
+            // `charactersIgnoringModifiers` changes with control, so ask for the character without modifiers.
+            if event.type == .keyDown || event.type == .keyUp,
+               let scalar = event.characters(byApplyingModifiers: [])?.unicodeScalars.first {
+                unshiftedCodepoint = scalar.value
+            }
             self.text = text
             self.composing = composing
         }
@@ -39,22 +41,6 @@ extension YEN.Input {
             text = event.text
             unshiftedCodepoint = event.unshiftedCodepoint
             composing = event.composing
-        }
-
-        /// The engine borrows the text only for the call.
-        func withCValue<T>(_ body: (yen_input_key_s) -> T) -> T {
-            var key = yen_input_key_s()
-            key.action = action.cAction
-            key.keycode = keyCode
-            key.mods = mods.cMods
-            key.consumed_mods = consumedMods.cMods
-            key.unshifted_codepoint = unshiftedCodepoint
-            key.composing = composing
-            guard let text else { return body(key) }
-            return text.withCString {
-                key.text = $0
-                return body(key)
-            }
         }
     }
 }

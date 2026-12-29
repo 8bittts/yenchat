@@ -1,5 +1,4 @@
 import Foundation
-import YENKit
 import SwiftUI
 
 extension YEN {
@@ -10,9 +9,9 @@ extension YEN {
         let text: String
         let level: Level
 
-        init(_ message: yen_surface_message_childexited_s, threshold abnormalCommandExitRuntime: Duration) {
+        init(exitCode: UInt32, milliseconds: UInt64, threshold abnormalCommandExitRuntime: Duration) {
             var level: Level
-            switch Int(message.exit_code) {
+            switch Int(exitCode) {
             case Int(EXIT_SUCCESS):
                 level = .success
             default:
@@ -21,11 +20,11 @@ extension YEN {
             // See: Surface.zig/childExited
             // If our runtime was below some threshold then we assume that this
             // was an abnormal exit and we show an error message.
-            if abnormalCommandExitRuntime >= .milliseconds(message.timetime_ms) {
+            if abnormalCommandExitRuntime >= .milliseconds(milliseconds) {
                 level = .error
-                let measure = Measurement.init(value: Double(message.timetime_ms), unit: UnitDuration.milliseconds)
+                let measure = Measurement.init(value: Double(milliseconds), unit: UnitDuration.milliseconds)
                 let formatter = MeasurementFormatter()
-                if message.timetime_ms > 1000 {
+                if milliseconds > 1000 {
                     formatter.unitOptions = .naturalScale
                 } else {
                     formatter.unitOptions = .providedUnit

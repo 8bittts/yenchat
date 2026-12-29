@@ -1,6 +1,5 @@
 #if DEBUG && YEN_VT_DEBUG
 import AppKit
-import YENKit
 import YenVT
 
 extension YEN {
@@ -152,13 +151,19 @@ extension YEN.DirectSurface: YEN.Surface {
         .init(YEN.AppearanceValues(config.settings, host.scheme))
     }
 
-    func splitConfiguration() -> YEN.SurfaceConfiguration { inherited(YEN_SURFACE_CONTEXT_SPLIT) }
+    func splitConfiguration() -> YEN.SurfaceConfiguration { inherited(.split) }
 
-    func inherited(_ context: yen_surface_context_e) -> YEN.SurfaceConfiguration {
+    func inherited(_ context: YEN.SurfaceContext) -> YEN.SurfaceConfiguration {
         var config = YEN.SurfaceConfiguration()
-        let settings = (NSApp.delegate as? AppDelegate)?.yen.config
-        if settings?.inheritsWorkingDirectory(context) == true { config.workingDirectory = view?.pwd }
-        if settings?.isOn("window-inherit-font-size") == true { config.fontSize = host.fontSize.map(Float32.init) }
+        if let settings = (NSApp.delegate as? AppDelegate)?.yen.config.settings.values(host.scheme) {
+            let folder = switch context {
+            case .window: settings.windowInheritWorkingDirectory
+            case .tab: settings.tabInheritWorkingDirectory
+            case .split: settings.splitInheritWorkingDirectory
+            }
+            if folder { config.workingDirectory = view?.pwd }
+            if settings.windowInheritFontSize { config.fontSize = host.fontSize.map(Float32.init) }
+        }
         config.context = context
         return config
     }
@@ -187,13 +192,7 @@ extension YEN.DirectSurface: YEN.Surface {
     }
 
     func sendMouseButton(_ event: YEN.Input.MouseButtonEvent) -> Bool {
-        let button: HostButton = switch event.button {
-        case .left: .left
-        case .right: .right
-        case .middle: .middle
-        default: .other(event.button.cMouseButton.rawValue)
-        }
-        return host.press(button, down: event.action == .press, mods: event.mods.host)
+        host.press(event.button.host, down: event.action == .press, mods: event.mods.host)
     }
 
     func sendMousePos(_ event: YEN.Input.MousePosEvent) {
@@ -232,24 +231,28 @@ extension YEN.DirectSurface: YEN.Surface {
     }
 }
 
-private extension YEN.Config {
-    func inheritsWorkingDirectory(_ context: yen_surface_context_e) -> Bool {
-        switch context {
-        case YEN_SURFACE_CONTEXT_TAB: isOn("tab-inherit-working-directory")
-        case YEN_SURFACE_CONTEXT_SPLIT: isOn("split-inherit-working-directory")
-        default: isOn("window-inherit-working-directory")
-        }
-    }
-
-    func isOn(_ key: String) -> Bool {
-        guard let config else { return false }
-        var on = false
-        return yen_config_get(config, &on, key, UInt(key.utf8.count)) && on
-    }
-}
-
 private extension YEN.Input.Mods {
     var host: UInt16 { UInt16(truncatingIfNeeded: rawValue) }
+}
+
+extension YEN.Input.MouseButton {
+    /// The library counts the buttons from 1.
+    var host: HostButton {
+        switch self {
+        case .left: .left
+        case .right: .right
+        case .middle: .middle
+        case .unknown: .other(0)
+        case .four: .other(4)
+        case .five: .other(5)
+        case .six: .other(6)
+        case .seven: .other(7)
+        case .eight: .other(8)
+        case .nine: .other(9)
+        case .ten: .other(10)
+        case .eleven: .other(11)
+        }
+    }
 }
 
 private extension YEN.Input.RawKey {

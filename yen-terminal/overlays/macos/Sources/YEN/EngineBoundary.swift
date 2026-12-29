@@ -30,7 +30,16 @@ extension YEN {
     }
 
     static var usesRuntimeChecks: Bool {
-        info.mode == YEN_BUILD_MODE_DEBUG || info.mode == YEN_BUILD_MODE_RELEASE_SAFE
+        #if YEN_VT_DEBUG
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+        #else
+        let mode = yen_info().build_mode
+        return mode == YEN_BUILD_MODE_DEBUG || mode == YEN_BUILD_MODE_RELEASE_SAFE
+        #endif
     }
 
     struct PaneFactory {

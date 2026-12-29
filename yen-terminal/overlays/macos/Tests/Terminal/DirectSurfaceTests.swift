@@ -68,15 +68,8 @@ struct DirectSurfaceTests {
 
     /// The app's configuration holds only `line` while `body` runs.
     private func withSetting(_ line: String, _ body: () throws -> Void) throws {
-        let config = try #require((NSApp.delegate as? AppDelegate)?.yen.config)
-        let loaded = try #require(config.config), before = try #require(yen_config_clone(loaded))
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yen")
-        try Data("\(line)\n".utf8).write(to: file)
-        config.clone(config: try #require(YEN.Config.loadConfig(at: file.path, finalize: true)))
-        defer {
-            config.clone(config: before)
-            try? FileManager.default.removeItem(at: file)
-        }
+        defer { try? load("") }
+        try load(line + "\n")
         try body()
     }
 
@@ -224,16 +217,68 @@ struct DirectSurfaceTests {
         #expect(await pane.until { !app.needsConfirmQuit })
     }
 
+    /// include/yen.h: the engine's panes and the library read these numbers from the app's own values.
+    @Test func theAppsValuesHaveTheNumbersOfTheEngine() throws {
+        typealias Mods = YEN.Input.Mods
+        let mods: [(Mods, yen_input_mods_e)] = [
+            (.none, YEN_MODS_NONE), (.shift, YEN_MODS_SHIFT), (.ctrl, YEN_MODS_CTRL), (.alt, YEN_MODS_ALT),
+            (.super, YEN_MODS_SUPER), (.caps, YEN_MODS_CAPS), (.shiftRight, YEN_MODS_SHIFT_RIGHT),
+            (.ctrlRight, YEN_MODS_CTRL_RIGHT), (.altRight, YEN_MODS_ALT_RIGHT), (.superRight, YEN_MODS_SUPER_RIGHT),
+        ]
+        for (value, engine) in mods { #expect(value.rawValue == engine.rawValue) }
+        let flags: [(YEN.Input.BindingFlags, yen_binding_flags_e)] = [
+            (.consumed, YEN_BINDING_FLAGS_CONSUMED), (.all, YEN_BINDING_FLAGS_ALL),
+            (.global, YEN_BINDING_FLAGS_GLOBAL), (.performable, YEN_BINDING_FLAGS_PERFORMABLE),
+        ]
+        for (value, engine) in flags { #expect(value.rawValue == engine.rawValue) }
+        let buttons: [YEN.Input.MouseButton] = [.unknown, .four, .five, .six, .seven, .eight, .nine, .ten, .eleven]
+        for button in buttons { #expect(button.host == .other(button.cMouseButton.rawValue)) }
+
+        // Control and command never make text, and the character is the one without modifiers.
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.control, .option, .capsLock], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "\u{1}", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
+        let key = YEN.Input.RawKey(event, action: .press)
+        #expect(key.keyCode == 0 && key.mods == [.ctrl, .alt, .caps] && key.consumedMods == [.alt, .caps])
+        #expect(key.unshiftedCodepoint == event.characters(byApplyingModifiers: [])?.unicodeScalars.first?.value)
+        #expect(key.unshiftedCodepoint != 0 && key.unshiftedCodepoint != 1)
+    }
+
+    /// The numbers of OSC 9;4, and the names of OSC 22 that the app can show.
+    @Test func progressAndPointerShapesReachTheView() throws {
+        let pane = try Pane("/bin/sleep 60"), view = pane.view
+        let surface = try #require(pane.surface)
+        let states: [(Int32, YEN.Action.ProgressReport.State)] = [(1, .set), (2, .error), (3, .indeterminate), (4, .pause)]
+        for (number, state) in states {
+            surface.paneSent(.progress(state: number, percent: 40))
+            #expect(view.progressReport?.state == state && view.progressReport?.progress == 40)
+        }
+        surface.paneSent(.progress(state: 3, percent: -1))
+        #expect(view.progressReport?.state == .indeterminate && view.progressReport?.progress == nil)
+        let shapes: [(String, CursorStyle)] = [
+            ("pointer", .link), ("w-resize", .resizeLeft), ("e-resize", .resizeRight), ("n-resize", .resizeUp),
+            ("s-resize", .resizeDown), ("ns-resize", .resizeUpDown), ("ew-resize", .resizeLeftRight),
+            ("text", .horizontalText), ("vertical-text", .verticalText), ("context-menu", .contextMenu),
+        ]
+        for (name, style) in shapes {
+            surface.paneSent(.mouseShape(name))
+            #expect("\(view.pointerStyle)" == "\(style)", "\(name)")
+        }
+        // The app cannot show this one, so the pointer stays.
+        surface.paneSent(.mouseShape("zoom-in"))
+        #expect("\(view.pointerStyle)" == "\(CursorStyle.contextMenu)")
+    }
+
     /// src/apprt/surface.zig shouldInheritWorkingDirectory
     @Test(arguments: [
-        ("window", YEN_SURFACE_CONTEXT_WINDOW), ("tab", YEN_SURFACE_CONTEXT_TAB), ("split", YEN_SURFACE_CONTEXT_SPLIT),
+        ("window", YEN.SurfaceContext.window), ("tab", .tab), ("split", .split),
     ])
-    func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: yen_surface_context_e) throws {
+    func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: YEN.SurfaceContext) throws {
         let pane = try Pane("/bin/sleep 60")
         pane.view.pwd = "/tmp"
         #expect(pane.surface?.inherited(context).workingDirectory == "/tmp")
         try withSetting("\(name)-inherit-working-directory = false") {
-            for other in [YEN_SURFACE_CONTEXT_WINDOW, YEN_SURFACE_CONTEXT_TAB, YEN_SURFACE_CONTEXT_SPLIT] {
+            for other in [YEN.SurfaceContext.window, .tab, .split] {
                 #expect(pane.surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
             }
         }

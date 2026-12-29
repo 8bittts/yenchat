@@ -60,39 +60,6 @@ extension YEN {
             modifiers: EventModifiers(nsFlags: modifierFlags))
     }
 
-    // MARK: Mods
-
-    /// Returns the event modifier flags set for the YEN mods enum.
-    static func eventModifierFlags(mods: yen_input_mods_e) -> NSEvent.ModifierFlags {
-        var flags = NSEvent.ModifierFlags(rawValue: 0)
-        if mods.rawValue & YEN_MODS_SHIFT.rawValue != 0 { flags.insert(.shift) }
-        if mods.rawValue & YEN_MODS_CTRL.rawValue != 0 { flags.insert(.control) }
-        if mods.rawValue & YEN_MODS_ALT.rawValue != 0 { flags.insert(.option) }
-        if mods.rawValue & YEN_MODS_SUPER.rawValue != 0 { flags.insert(.command) }
-        return flags
-    }
-
-    /// Translate event modifier flags to a yen mods enum.
-    static func yenMods(_ flags: NSEvent.ModifierFlags) -> yen_input_mods_e {
-        var mods: UInt32 = YEN_MODS_NONE.rawValue
-
-        if flags.contains(.shift) { mods |= YEN_MODS_SHIFT.rawValue }
-        if flags.contains(.control) { mods |= YEN_MODS_CTRL.rawValue }
-        if flags.contains(.option) { mods |= YEN_MODS_ALT.rawValue }
-        if flags.contains(.command) { mods |= YEN_MODS_SUPER.rawValue }
-        if flags.contains(.capsLock) { mods |= YEN_MODS_CAPS.rawValue }
-
-        // Handle sided input. We can't tell that both are pressed in the
-        // YEN structure but that's okay -- we don't use that information.
-        let rawFlags = flags.rawValue
-        if rawFlags & UInt(NX_DEVICERSHIFTKEYMASK) != 0 { mods |= YEN_MODS_SHIFT_RIGHT.rawValue }
-        if rawFlags & UInt(NX_DEVICERCTLKEYMASK) != 0 { mods |= YEN_MODS_CTRL_RIGHT.rawValue }
-        if rawFlags & UInt(NX_DEVICERALTKEYMASK) != 0 { mods |= YEN_MODS_ALT_RIGHT.rawValue }
-        if rawFlags & UInt(NX_DEVICERCMDKEYMASK) != 0 { mods |= YEN_MODS_SUPER_RIGHT.rawValue }
-
-        return yen_input_mods_e(mods)
-    }
-
     /// A map from the YEN key enum to the keyEquivalent string for shortcuts. Note that
     /// not all yen key enum values are represented here because not all of them can be
     /// mapped to a KeyEquivalent.
@@ -122,25 +89,16 @@ extension YEN {
 // MARK: YEN.Input.BindingFlags
 
 extension YEN.Input {
-    /// `yen_binding_flags_e`
     struct BindingFlags: OptionSet, Sendable {
         let rawValue: UInt32
 
-        static let consumed = BindingFlags(rawValue: YEN_BINDING_FLAGS_CONSUMED.rawValue)
-        static let all = BindingFlags(rawValue: YEN_BINDING_FLAGS_ALL.rawValue)
-        static let global = BindingFlags(rawValue: YEN_BINDING_FLAGS_GLOBAL.rawValue)
-        static let performable = BindingFlags(rawValue: YEN_BINDING_FLAGS_PERFORMABLE.rawValue)
+        static let consumed = BindingFlags(rawValue: 1 << 0)
+        static let all = BindingFlags(rawValue: 1 << 1)
+        static let global = BindingFlags(rawValue: 1 << 2)
+        static let performable = BindingFlags(rawValue: 1 << 3)
 
         init(rawValue: UInt32) {
             self.rawValue = rawValue
-        }
-
-        init(cFlags: yen_binding_flags_e) {
-            self.rawValue = cFlags.rawValue
-        }
-
-        var cFlags: yen_binding_flags_e {
-            yen_binding_flags_e(rawValue)
         }
     }
 }
@@ -148,7 +106,6 @@ extension YEN.Input {
 // MARK: YEN.Input.KeyEvent
 
 extension YEN.Input {
-    /// `yen_input_key_s`
     struct KeyEvent {
         let action: Action
         let key: Key
@@ -174,37 +131,6 @@ extension YEN.Input {
             self.mods = mods
             self.consumedMods = consumedMods
             self.unshiftedCodepoint = unshiftedCodepoint
-        }
-
-        init?(cValue: yen_input_key_s) {
-            // Convert action
-            switch cValue.action {
-            case YEN_ACTION_PRESS: self.action = .press
-            case YEN_ACTION_RELEASE: self.action = .release
-            case YEN_ACTION_REPEAT: self.action = .repeat
-            default: self.action = .press
-            }
-
-            // Convert key from keycode
-            guard let key = Key(keyCode: UInt16(cValue.keycode)) else { return nil }
-            self.key = key
-
-            // Convert text
-            if let textPtr = cValue.text {
-                self.text = String(cString: textPtr)
-            } else {
-                self.text = nil
-            }
-
-            // Set composing state
-            self.composing = cValue.composing
-
-            // Convert modifiers
-            self.mods = Mods(cMods: cValue.mods)
-            self.consumedMods = Mods(cMods: cValue.consumed_mods)
-
-            // Set unshifted codepoint
-            self.unshiftedCodepoint = cValue.unshifted_codepoint
         }
     }
 }
@@ -262,7 +188,7 @@ extension YEN.Input.KeyEvent {
             action: action,
             text: text,
             mods: mods,
-            // Same as `NSEvent.yenKeyEvent`
+            // Same as `RawKey`
             consumedMods: translationMods.subtracting([.ctrl, .super]),
             unshiftedCodepoint: unshiftedCodepoint
         )
@@ -272,19 +198,10 @@ extension YEN.Input.KeyEvent {
 // MARK: YEN.Input.Action
 
 extension YEN.Input {
-    /// `yen_input_action_e`
     enum Action: String, CaseIterable {
         case release
         case press
         case `repeat`
-
-        var cAction: yen_input_action_e {
-            switch self {
-            case .release: YEN_ACTION_RELEASE
-            case .press: YEN_ACTION_PRESS
-            case .repeat: YEN_ACTION_REPEAT
-            }
-        }
     }
 }
 
@@ -315,36 +232,6 @@ extension YEN.Input {
             self.action = action
             self.button = button
             self.mods = mods
-        }
-
-        /// Creates a MouseEvent from C enum values.
-        ///
-        /// This initializer converts C-style mouse input enums to Swift types.
-        /// Returns nil if any of the C enum values are invalid or unsupported.
-        ///
-        /// - Parameters:
-        ///   - state: The mouse button state (press/release)
-        ///   - button: The mouse button that was pressed/released
-        ///   - mods: The modifier keys held during the mouse event
-        init?(state: yen_input_mouse_state_e, button: yen_input_mouse_button_e, mods: yen_input_mods_e) {
-            // Convert state
-            switch state {
-            case YEN_MOUSE_RELEASE: self.action = .release
-            case YEN_MOUSE_PRESS: self.action = .press
-            default: return nil
-            }
-
-            // Convert button
-            switch button {
-            case YEN_MOUSE_UNKNOWN: self.button = .unknown
-            case YEN_MOUSE_LEFT: self.button = .left
-            case YEN_MOUSE_RIGHT: self.button = .right
-            case YEN_MOUSE_MIDDLE: self.button = .middle
-            default: return nil
-            }
-
-            // Convert modifiers
-            self.mods = Mods(cMods: mods)
         }
     }
 
@@ -386,17 +273,9 @@ extension YEN.Input {
 // MARK: YEN.Input.MouseState
 
 extension YEN.Input {
-    /// `yen_input_mouse_state_e`
     enum MouseState: String, CaseIterable {
         case release
         case press
-
-        var cMouseState: yen_input_mouse_state_e {
-            switch self {
-            case .release: YEN_MOUSE_RELEASE
-            case .press: YEN_MOUSE_PRESS
-            }
-        }
     }
 }
 
@@ -412,7 +291,6 @@ extension YEN.Input.MouseState: AppEnum {
 // MARK: YEN.Input.MouseButton
 
 extension YEN.Input {
-    /// `yen_input_mouse_button_e`
     enum MouseButton: String, CaseIterable {
         case unknown
         case left
@@ -426,23 +304,6 @@ extension YEN.Input {
         case nine
         case ten
         case eleven
-
-        var cMouseButton: yen_input_mouse_button_e {
-            switch self {
-            case .unknown: YEN_MOUSE_UNKNOWN
-            case .left: YEN_MOUSE_LEFT
-            case .right: YEN_MOUSE_RIGHT
-            case .middle: YEN_MOUSE_MIDDLE
-            case .four: YEN_MOUSE_FOUR
-            case .five: YEN_MOUSE_FIVE
-            case .six: YEN_MOUSE_SIX
-            case .seven: YEN_MOUSE_SEVEN
-            case .eight: YEN_MOUSE_EIGHT
-            case .nine: YEN_MOUSE_NINE
-            case .ten: YEN_MOUSE_TEN
-            case .eleven: YEN_MOUSE_ELEVEN
-            }
-        }
 
         /// Initialize from NSEvent.buttonNumber
         /// NSEvent buttonNumber: 0=left, 1=right, 2=middle, 3=back (button 8), 4=forward (button 9), etc.
@@ -485,7 +346,7 @@ extension YEN.Input.MouseButton: AppEnum {
 // MARK: YEN.Input.ScrollMods
 
 extension YEN.Input {
-    /// `yen_input_scroll_mods_t` - Scroll event modifiers
+    /// Scroll event modifiers
     ///
     /// This is a packed bitmask that contains precision and momentum information
     /// for scroll events, matching the Zig `ScrollMods` packed struct.
@@ -515,17 +376,13 @@ extension YEN.Input {
         init(rawValue: Int32) {
             self.rawValue = rawValue
         }
-
-        var cScrollMods: yen_input_scroll_mods_t {
-            rawValue
-        }
     }
 }
 
 // MARK: YEN.Input.Momentum
 
 extension YEN.Input {
-    /// `yen_input_mouse_momentum_e` - Momentum phase for scroll events
+    /// Momentum phase for scroll events
     enum Momentum: UInt8, CaseIterable {
         case none = 0
         case began = 1
@@ -534,18 +391,6 @@ extension YEN.Input {
         case ended = 4
         case cancelled = 5
         case mayBegin = 6
-
-        var cMomentum: yen_input_mouse_momentum_e {
-            switch self {
-            case .none: YEN_MOUSE_MOMENTUM_NONE
-            case .began: YEN_MOUSE_MOMENTUM_BEGAN
-            case .stationary: YEN_MOUSE_MOMENTUM_STATIONARY
-            case .changed: YEN_MOUSE_MOMENTUM_CHANGED
-            case .ended: YEN_MOUSE_MOMENTUM_ENDED
-            case .cancelled: YEN_MOUSE_MOMENTUM_CANCELLED
-            case .mayBegin: YEN_MOUSE_MOMENTUM_MAY_BEGIN
-            }
-        }
     }
 }
 
@@ -583,39 +428,48 @@ extension YEN.Input.Momentum {
 // MARK: YEN.Input.Mods
 
 extension YEN.Input {
-    /// `yen_input_mods_e`
     struct Mods: OptionSet {
         let rawValue: UInt32
 
-        static let none = Mods(rawValue: YEN_MODS_NONE.rawValue)
-        static let shift = Mods(rawValue: YEN_MODS_SHIFT.rawValue)
-        static let ctrl = Mods(rawValue: YEN_MODS_CTRL.rawValue)
-        static let alt = Mods(rawValue: YEN_MODS_ALT.rawValue)
-        static let `super` = Mods(rawValue: YEN_MODS_SUPER.rawValue)
-        static let caps = Mods(rawValue: YEN_MODS_CAPS.rawValue)
-        static let shiftRight = Mods(rawValue: YEN_MODS_SHIFT_RIGHT.rawValue)
-        static let ctrlRight = Mods(rawValue: YEN_MODS_CTRL_RIGHT.rawValue)
-        static let altRight = Mods(rawValue: YEN_MODS_ALT_RIGHT.rawValue)
-        static let superRight = Mods(rawValue: YEN_MODS_SUPER_RIGHT.rawValue)
-
-        var cMods: yen_input_mods_e {
-            yen_input_mods_e(rawValue)
-        }
+        static let none: Mods = []
+        static let shift = Mods(rawValue: 1 << 0)
+        static let ctrl = Mods(rawValue: 1 << 1)
+        static let alt = Mods(rawValue: 1 << 2)
+        static let `super` = Mods(rawValue: 1 << 3)
+        static let caps = Mods(rawValue: 1 << 4)
+        static let shiftRight = Mods(rawValue: 1 << 6)
+        static let ctrlRight = Mods(rawValue: 1 << 7)
+        static let altRight = Mods(rawValue: 1 << 8)
+        static let superRight = Mods(rawValue: 1 << 9)
 
         init(rawValue: UInt32) {
             self.rawValue = rawValue
         }
 
-        init(cMods: yen_input_mods_e) {
-            self.rawValue = cMods.rawValue
-        }
+        init(nsFlags flags: NSEvent.ModifierFlags) {
+            self = []
+            if flags.contains(.shift) { insert(.shift) }
+            if flags.contains(.control) { insert(.ctrl) }
+            if flags.contains(.option) { insert(.alt) }
+            if flags.contains(.command) { insert(.super) }
+            if flags.contains(.capsLock) { insert(.caps) }
 
-        init(nsFlags: NSEvent.ModifierFlags) {
-            self.init(cMods: YEN.yenMods(nsFlags))
+            // Handle sided input. We can't tell that both are pressed in the
+            // YEN structure but that's okay -- we don't use that information.
+            let rawFlags = flags.rawValue
+            if rawFlags & UInt(NX_DEVICERSHIFTKEYMASK) != 0 { insert(.shiftRight) }
+            if rawFlags & UInt(NX_DEVICERCTLKEYMASK) != 0 { insert(.ctrlRight) }
+            if rawFlags & UInt(NX_DEVICERALTKEYMASK) != 0 { insert(.altRight) }
+            if rawFlags & UInt(NX_DEVICERCMDKEYMASK) != 0 { insert(.superRight) }
         }
 
         var nsFlags: NSEvent.ModifierFlags {
-            YEN.eventModifierFlags(mods: cMods)
+            var flags = NSEvent.ModifierFlags(rawValue: 0)
+            if contains(.shift) { flags.insert(.shift) }
+            if contains(.ctrl) { flags.insert(.control) }
+            if contains(.alt) { flags.insert(.option) }
+            if contains(.super) { flags.insert(.command) }
+            return flags
         }
     }
 }
@@ -623,7 +477,6 @@ extension YEN.Input {
 // MARK: YEN.Input.Key
 
 extension YEN.Input {
-    /// `yen_input_key_e`
     enum Key: String {
         // Writing System Keys
         case backquote
@@ -816,210 +669,10 @@ extension YEN.Input {
         case cut
         case paste
 
-        init?(cKey: yen_input_key_e) {
-            guard let key = Key.allCases.first(where: { $0.cKey == cKey }) else { return nil }
-            self = key
-        }
-
         /// Get a key from a keycode
         init?(keyCode: UInt16) {
             guard let key = Key.allCases.first(where: { $0.keyCode == keyCode }) else { return nil }
             self = key
-        }
-
-        var cKey: yen_input_key_e {
-            switch self {
-            // Writing System Keys
-            case .backquote: YEN_KEY_BACKQUOTE
-            case .backslash: YEN_KEY_BACKSLASH
-            case .bracketLeft: YEN_KEY_BRACKET_LEFT
-            case .bracketRight: YEN_KEY_BRACKET_RIGHT
-            case .comma: YEN_KEY_COMMA
-            case .digit0: YEN_KEY_DIGIT_0
-            case .digit1: YEN_KEY_DIGIT_1
-            case .digit2: YEN_KEY_DIGIT_2
-            case .digit3: YEN_KEY_DIGIT_3
-            case .digit4: YEN_KEY_DIGIT_4
-            case .digit5: YEN_KEY_DIGIT_5
-            case .digit6: YEN_KEY_DIGIT_6
-            case .digit7: YEN_KEY_DIGIT_7
-            case .digit8: YEN_KEY_DIGIT_8
-            case .digit9: YEN_KEY_DIGIT_9
-            case .equal: YEN_KEY_EQUAL
-            case .intlBackslash: YEN_KEY_INTL_BACKSLASH
-            case .intlRo: YEN_KEY_INTL_RO
-            case .intlYen: YEN_KEY_INTL_YEN
-            case .a: YEN_KEY_A
-            case .b: YEN_KEY_B
-            case .c: YEN_KEY_C
-            case .d: YEN_KEY_D
-            case .e: YEN_KEY_E
-            case .f: YEN_KEY_F
-            case .g: YEN_KEY_G
-            case .h: YEN_KEY_H
-            case .i: YEN_KEY_I
-            case .j: YEN_KEY_J
-            case .k: YEN_KEY_K
-            case .l: YEN_KEY_L
-            case .m: YEN_KEY_M
-            case .n: YEN_KEY_N
-            case .o: YEN_KEY_O
-            case .p: YEN_KEY_P
-            case .q: YEN_KEY_Q
-            case .r: YEN_KEY_R
-            case .s: YEN_KEY_S
-            case .t: YEN_KEY_T
-            case .u: YEN_KEY_U
-            case .v: YEN_KEY_V
-            case .w: YEN_KEY_W
-            case .x: YEN_KEY_X
-            case .y: YEN_KEY_Y
-            case .z: YEN_KEY_Z
-            case .minus: YEN_KEY_MINUS
-            case .period: YEN_KEY_PERIOD
-            case .quote: YEN_KEY_QUOTE
-            case .semicolon: YEN_KEY_SEMICOLON
-            case .slash: YEN_KEY_SLASH
-
-            // Functional Keys
-            case .altLeft: YEN_KEY_ALT_LEFT
-            case .altRight: YEN_KEY_ALT_RIGHT
-            case .backspace: YEN_KEY_BACKSPACE
-            case .capsLock: YEN_KEY_CAPS_LOCK
-            case .contextMenu: YEN_KEY_CONTEXT_MENU
-            case .controlLeft: YEN_KEY_CONTROL_LEFT
-            case .controlRight: YEN_KEY_CONTROL_RIGHT
-            case .enter: YEN_KEY_ENTER
-            case .metaLeft: YEN_KEY_META_LEFT
-            case .metaRight: YEN_KEY_META_RIGHT
-            case .shiftLeft: YEN_KEY_SHIFT_LEFT
-            case .shiftRight: YEN_KEY_SHIFT_RIGHT
-            case .space: YEN_KEY_SPACE
-            case .tab: YEN_KEY_TAB
-            case .convert: YEN_KEY_CONVERT
-            case .kanaMode: YEN_KEY_KANA_MODE
-            case .nonConvert: YEN_KEY_NON_CONVERT
-
-            // Control Pad Section
-            case .delete: YEN_KEY_DELETE
-            case .end: YEN_KEY_END
-            case .help: YEN_KEY_HELP
-            case .home: YEN_KEY_HOME
-            case .insert: YEN_KEY_INSERT
-            case .pageDown: YEN_KEY_PAGE_DOWN
-            case .pageUp: YEN_KEY_PAGE_UP
-
-            // Arrow Pad Section
-            case .arrowDown: YEN_KEY_ARROW_DOWN
-            case .arrowLeft: YEN_KEY_ARROW_LEFT
-            case .arrowRight: YEN_KEY_ARROW_RIGHT
-            case .arrowUp: YEN_KEY_ARROW_UP
-
-            // Numpad Section
-            case .numLock: YEN_KEY_NUM_LOCK
-            case .numpad0: YEN_KEY_NUMPAD_0
-            case .numpad1: YEN_KEY_NUMPAD_1
-            case .numpad2: YEN_KEY_NUMPAD_2
-            case .numpad3: YEN_KEY_NUMPAD_3
-            case .numpad4: YEN_KEY_NUMPAD_4
-            case .numpad5: YEN_KEY_NUMPAD_5
-            case .numpad6: YEN_KEY_NUMPAD_6
-            case .numpad7: YEN_KEY_NUMPAD_7
-            case .numpad8: YEN_KEY_NUMPAD_8
-            case .numpad9: YEN_KEY_NUMPAD_9
-            case .numpadAdd: YEN_KEY_NUMPAD_ADD
-            case .numpadBackspace: YEN_KEY_NUMPAD_BACKSPACE
-            case .numpadClear: YEN_KEY_NUMPAD_CLEAR
-            case .numpadClearEntry: YEN_KEY_NUMPAD_CLEAR_ENTRY
-            case .numpadComma: YEN_KEY_NUMPAD_COMMA
-            case .numpadDecimal: YEN_KEY_NUMPAD_DECIMAL
-            case .numpadDivide: YEN_KEY_NUMPAD_DIVIDE
-            case .numpadEnter: YEN_KEY_NUMPAD_ENTER
-            case .numpadEqual: YEN_KEY_NUMPAD_EQUAL
-            case .numpadMemoryAdd: YEN_KEY_NUMPAD_MEMORY_ADD
-            case .numpadMemoryClear: YEN_KEY_NUMPAD_MEMORY_CLEAR
-            case .numpadMemoryRecall: YEN_KEY_NUMPAD_MEMORY_RECALL
-            case .numpadMemoryStore: YEN_KEY_NUMPAD_MEMORY_STORE
-            case .numpadMemorySubtract: YEN_KEY_NUMPAD_MEMORY_SUBTRACT
-            case .numpadMultiply: YEN_KEY_NUMPAD_MULTIPLY
-            case .numpadParenLeft: YEN_KEY_NUMPAD_PAREN_LEFT
-            case .numpadParenRight: YEN_KEY_NUMPAD_PAREN_RIGHT
-            case .numpadSubtract: YEN_KEY_NUMPAD_SUBTRACT
-            case .numpadSeparator: YEN_KEY_NUMPAD_SEPARATOR
-            case .numpadUp: YEN_KEY_NUMPAD_UP
-            case .numpadDown: YEN_KEY_NUMPAD_DOWN
-            case .numpadRight: YEN_KEY_NUMPAD_RIGHT
-            case .numpadLeft: YEN_KEY_NUMPAD_LEFT
-            case .numpadBegin: YEN_KEY_NUMPAD_BEGIN
-            case .numpadHome: YEN_KEY_NUMPAD_HOME
-            case .numpadEnd: YEN_KEY_NUMPAD_END
-            case .numpadInsert: YEN_KEY_NUMPAD_INSERT
-            case .numpadDelete: YEN_KEY_NUMPAD_DELETE
-            case .numpadPageUp: YEN_KEY_NUMPAD_PAGE_UP
-            case .numpadPageDown: YEN_KEY_NUMPAD_PAGE_DOWN
-
-            // Function Section
-            case .escape: YEN_KEY_ESCAPE
-            case .f1: YEN_KEY_F1
-            case .f2: YEN_KEY_F2
-            case .f3: YEN_KEY_F3
-            case .f4: YEN_KEY_F4
-            case .f5: YEN_KEY_F5
-            case .f6: YEN_KEY_F6
-            case .f7: YEN_KEY_F7
-            case .f8: YEN_KEY_F8
-            case .f9: YEN_KEY_F9
-            case .f10: YEN_KEY_F10
-            case .f11: YEN_KEY_F11
-            case .f12: YEN_KEY_F12
-            case .f13: YEN_KEY_F13
-            case .f14: YEN_KEY_F14
-            case .f15: YEN_KEY_F15
-            case .f16: YEN_KEY_F16
-            case .f17: YEN_KEY_F17
-            case .f18: YEN_KEY_F18
-            case .f19: YEN_KEY_F19
-            case .f20: YEN_KEY_F20
-            case .f21: YEN_KEY_F21
-            case .f22: YEN_KEY_F22
-            case .f23: YEN_KEY_F23
-            case .f24: YEN_KEY_F24
-            case .f25: YEN_KEY_F25
-            case .fn: YEN_KEY_FN
-            case .fnLock: YEN_KEY_FN_LOCK
-            case .printScreen: YEN_KEY_PRINT_SCREEN
-            case .scrollLock: YEN_KEY_SCROLL_LOCK
-            case .pause: YEN_KEY_PAUSE
-
-            // Media Keys
-            case .browserBack: YEN_KEY_BROWSER_BACK
-            case .browserFavorites: YEN_KEY_BROWSER_FAVORITES
-            case .browserForward: YEN_KEY_BROWSER_FORWARD
-            case .browserHome: YEN_KEY_BROWSER_HOME
-            case .browserRefresh: YEN_KEY_BROWSER_REFRESH
-            case .browserSearch: YEN_KEY_BROWSER_SEARCH
-            case .browserStop: YEN_KEY_BROWSER_STOP
-            case .eject: YEN_KEY_EJECT
-            case .launchApp1: YEN_KEY_LAUNCH_APP_1
-            case .launchApp2: YEN_KEY_LAUNCH_APP_2
-            case .launchMail: YEN_KEY_LAUNCH_MAIL
-            case .mediaPlayPause: YEN_KEY_MEDIA_PLAY_PAUSE
-            case .mediaSelect: YEN_KEY_MEDIA_SELECT
-            case .mediaStop: YEN_KEY_MEDIA_STOP
-            case .mediaTrackNext: YEN_KEY_MEDIA_TRACK_NEXT
-            case .mediaTrackPrevious: YEN_KEY_MEDIA_TRACK_PREVIOUS
-            case .power: YEN_KEY_POWER
-            case .sleep: YEN_KEY_SLEEP
-            case .audioVolumeDown: YEN_KEY_AUDIO_VOLUME_DOWN
-            case .audioVolumeMute: YEN_KEY_AUDIO_VOLUME_MUTE
-            case .audioVolumeUp: YEN_KEY_AUDIO_VOLUME_UP
-            case .wakeUp: YEN_KEY_WAKE_UP
-
-            // Legacy, Non-standard, and Special Keys
-            case .copy: YEN_KEY_COPY
-            case .cut: YEN_KEY_CUT
-            case .paste: YEN_KEY_PASTE
-            }
         }
 
         // Based on src/input/keycodes.zig

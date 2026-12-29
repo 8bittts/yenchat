@@ -34,13 +34,12 @@ extension YEN.DirectSurface: HostPaneDelegate {
                 .resizeWindow(view, to: NSSize(width: Int(width), height: Int(height)))
         case .scrollbar(let total, let offset, let visible):
             post(.yenDidUpdateScrollbar, [
-                Notification.Name.ScrollbarKey: YEN.Action.Scrollbar(c: .init(total: total, offset: offset, len: visible))
+                Notification.Name.ScrollbarKey: YEN.Action.Scrollbar(total: total, offset: offset, len: visible)
             ])
         case .colorChanged(let role, let color):
-            post(.yenColorDidChange, [Notification.Name.YENColorChangeKey: YEN.Action.ColorChange(c: role.change(color))])
+            post(.yenColorDidChange, [Notification.Name.YENColorChangeKey: role.change(color)])
         case .rendererHealthy(let healthy):
-            post(YEN.Notification.didUpdateRendererHealth,
-                 ["health": healthy ? YEN_RENDERER_HEALTH_HEALTHY : YEN_RENDERER_HEALTH_UNHEALTHY])
+            post(YEN.Notification.didUpdateRendererHealth, ["health": healthy])
         case .launchFailed(let reason):
             YEN.logger.error("A pane did not start: \(reason, privacy: .public)")
             view.error = YEN.Error.apiFailed
@@ -56,7 +55,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .selectionChanged: post(.yenSelectionDidChange)
         case .readOnly(let on): post(.yenDidChangeReadonly, [Notification.Name.ReadonlyKey: on])
         case .secureInput(let on): if app?.config.autoSecureInput == true { view.passwordInput = on }
-        case .mouseShape(let name): if let shape = Self.shapes[name] { view.setCursorShape(shape) }
+        case .mouseShape(let name): if let shape = YEN.CursorShape(rawValue: name) { view.setCursorShape(shape) }
         case .mouseVisible(let visible): view.setCursorVisibility(visible)
         case .linkHover(let url): view.hoverUrl = url
         case .openURL(let url, let kind): open(url, kind)
@@ -64,7 +63,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
             if let state = view.searchState {
                 if !needle.isEmpty { state.setNeedle(needle) }
             } else {
-                view.searchState = needle.withCString { .init(from: .init(c: .init(needle: $0))) }
+                view.searchState = .init(from: .init(needle: needle))
             }
             post(.yenSearchFocus)
         case .searchEnded: view.endSearch()
@@ -80,8 +79,11 @@ extension YEN.DirectSurface: HostPaneDelegate {
     }
 
     private func progress(_ state: Int32, _ percent: Int32, in view: YEN.SurfaceView) {
-        let report = YEN.Action.ProgressReport(c: .init(
-            state: yen_action_progress_report_state_e(UInt32(clamping: state)), progress: Int8(clamping: percent)))
+        // The states of OSC 9;4, and a report without a percentage has a negative one.
+        let states: [YEN.Action.ProgressReport.State] = [.remove, .set, .error, .indeterminate, .pause]
+        let report = YEN.Action.ProgressReport(
+            state: states.indices.contains(Int(state)) ? states[Int(state)] : .remove,
+            progress: percent >= 0 ? UInt8(min(percent, 127)) : nil)
         view.progressReport = app?.config.progressStyle == true && report.state != .remove ? report : nil
     }
 
@@ -89,7 +91,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         // A pane with no window has no place for the message.
         guard view.window != nil, runtime > 0, let config = app?.config else { return }
         view.setChildExitedMessage(.init(
-            .init(exit_code: UInt32(bitPattern: exit.code ?? 128 + (exit.signal ?? 0)), timetime_ms: runtime),
+            exitCode: UInt32(bitPattern: exit.code ?? 128 + (exit.signal ?? 0)), milliseconds: runtime,
             threshold: config.abnormalCommandExitRuntime))
     }
 
@@ -110,15 +112,13 @@ extension YEN.DirectSurface: HostPaneDelegate {
     }
 
     private func open(_ url: String, _ kind: HostLinkKind) {
-        let source = switch kind {
-        case .osc8: YEN_ACTION_OPEN_URL_KIND_OSC8
-        case .text: YEN_ACTION_OPEN_URL_KIND_TEXT
-        case .html: YEN_ACTION_OPEN_URL_KIND_HTML
-        case .unknown: YEN_ACTION_OPEN_URL_KIND_UNKNOWN
+        let source: YEN.Action.OpenURL.Kind = switch kind {
+        case .osc8: .osc8
+        case .text: .text
+        case .html: .html
+        case .unknown: .unknown
         }
-        url.withCString {
-            _ = YEN.App.openURL(.init(kind: source, url: $0, len: UInt(url.utf8.count)))
-        }
+        _ = YEN.App.openURL(.init(kind: source, url: url))
     }
 
     // MARK: Questions
@@ -175,7 +175,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
             post(YEN.Notification.yenCloseSurface, ["process_alive": view.needsConfirmQuit])
         case .newWindow:
             post(YEN.Notification.yenNewWindow,
-                 [YEN.Notification.NewSurfaceConfigKey: inherited(YEN_SURFACE_CONTEXT_WINDOW)])
+                 [YEN.Notification.NewSurfaceConfigKey: inherited(.window)])
         case .closeWindow: post(.yenCloseWindow)
         case .toggleFullscreen:
             guard let config = app?.config else { return false }
@@ -199,7 +199,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .redo:
             guard let undo = view.undoManager, undo.canRedo else { return false }
             undo.redo()
-        case .focusWindow(let next): return focusWindow(next: next)
+        case .focusWindow(let next): return YEN.App.gotoWindow(next: next)
         case .inspector: return false
         case .copy(let contents, let clipboard):
             return Self.board(clipboard).take(contents, write: setPasteboardData)
@@ -218,7 +218,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         if case .newSplit(let direction) = action {
             post(YEN.Notification.yenNewSplit, [
                 "direction": direction.command,
-                YEN.Notification.NewSurfaceConfigKey: inherited(YEN_SURFACE_CONTEXT_SPLIT),
+                YEN.Notification.NewSurfaceConfigKey: inherited(.split),
             ])
             return true
         }
@@ -252,7 +252,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
                 NewTabRefusal.noWindowDecorations.post(in: view.window)
                 return true
             }
-            post(YEN.Notification.yenNewTab, [YEN.Notification.NewSurfaceConfigKey: inherited(YEN_SURFACE_CONTEXT_TAB)])
+            post(YEN.Notification.yenNewTab, [YEN.Notification.NewSurfaceConfigKey: inherited(.tab)])
             return true
         case .closeTab(let which):
             let name: Notification.Name = switch which {
@@ -267,7 +267,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         guard (view.window?.tabGroup?.windows.count ?? 0) > 1 else { return false }
         switch action {
         case .moveTab(let amount):
-            post(.yenMoveTab, [Notification.Name.YENMoveTabKey: YEN.Action.MoveTab(c: .init(amount: amount))])
+            post(.yenMoveTab, [Notification.Name.YENMoveTabKey: YEN.Action.MoveTab(amount: amount)])
         case .moveTabToNewWindow: view.window?.moveTabToNewWindow(nil)
         case .selectTab(let tab): post(YEN.Notification.yenGotoTab, [YEN.Notification.GotoTabKey: tab.destination])
         default: return false
@@ -294,12 +294,6 @@ extension YEN.DirectSurface: HostPaneDelegate {
         return true
     }
 
-    private func focusWindow(next: Bool) -> Bool {
-        guard let app = app?.app else { return false }
-        return YEN.App.gotoWindow(app, target: yen_target_s(),
-                                  direction: next ? YEN_GOTO_WINDOW_NEXT : YEN_GOTO_WINDOW_PREVIOUS)
-    }
-
     private func application(_ action: HostAction) -> Bool {
         guard let delegate = NSApp.delegate as? AppDelegate else { return false }
         switch action {
@@ -322,17 +316,6 @@ extension YEN.DirectSurface: HostPaneDelegate {
         }
         return true
     }
-
-    /// The names that OSC 22 selects and the app can show.
-    private static let shapes: [String: yen_action_mouse_shape_e] = [
-        "default": YEN_MOUSE_SHAPE_DEFAULT, "text": YEN_MOUSE_SHAPE_TEXT, "grab": YEN_MOUSE_SHAPE_GRAB,
-        "grabbing": YEN_MOUSE_SHAPE_GRABBING, "pointer": YEN_MOUSE_SHAPE_POINTER,
-        "w-resize": YEN_MOUSE_SHAPE_W_RESIZE, "e-resize": YEN_MOUSE_SHAPE_E_RESIZE,
-        "n-resize": YEN_MOUSE_SHAPE_N_RESIZE, "s-resize": YEN_MOUSE_SHAPE_S_RESIZE,
-        "ns-resize": YEN_MOUSE_SHAPE_NS_RESIZE, "ew-resize": YEN_MOUSE_SHAPE_EW_RESIZE,
-        "vertical-text": YEN_MOUSE_SHAPE_VERTICAL_TEXT, "context-menu": YEN_MOUSE_SHAPE_CONTEXT_MENU,
-        "crosshair": YEN_MOUSE_SHAPE_CROSSHAIR, "not-allowed": YEN_MOUSE_SHAPE_NOT_ALLOWED,
-    ]
 }
 
 private extension NSPasteboard {
@@ -350,14 +333,15 @@ private extension NSPasteboard {
 }
 
 private extension HostColorRole {
-    func change(_ color: YenVT.RGBColor) -> yen_action_color_change_s {
-        let kind = switch self {
-        case .foreground: YEN_ACTION_COLOR_KIND_FOREGROUND
-        case .background: YEN_ACTION_COLOR_KIND_BACKGROUND
-        case .cursor: YEN_ACTION_COLOR_KIND_CURSOR
-        case .palette(let index): yen_action_color_kind_e(Int32(index))
+    func change(_ color: YenVT.RGBColor) -> YEN.Action.ColorChange {
+        let kind: YEN.Action.ColorChange.Kind = switch self {
+        case .foreground: .foreground
+        case .background: .background
+        case .cursor: .cursor
+        case .palette(let index): .palette(index: index)
         }
-        return .init(kind: kind, r: color.red, g: color.green, b: color.blue)
+        return .init(kind: kind, color: Color(red: Double(color.red) / 255, green: Double(color.green) / 255,
+                                              blue: Double(color.blue) / 255))
     }
 }
 

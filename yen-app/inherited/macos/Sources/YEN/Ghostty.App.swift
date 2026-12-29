@@ -143,13 +143,7 @@ extension YEN {
             #endif
             guard !str.isEmpty else { return }
             let fileURL = URL(fileURLWithPath: str).absoluteString
-            fileURL.withCString { cStr in
-                let action = yen_action_open_url_s(
-                    kind: YEN_ACTION_OPEN_URL_KIND_TEXT,
-                    url: cStr,
-                    len: UInt(fileURL.count))
-                _ = App.openURL(action)
-            }
+            _ = App.openURL(.init(kind: .text, url: fileURL))
         }
 
         /// Reload the configuration.
@@ -595,7 +589,7 @@ extension YEN {
                 checkForUpdates(app)
 
             case YEN_ACTION_OPEN_URL:
-                return openURL(action.action.open_url)
+                return openURL(.init(c: action.action.open_url))
 
             case YEN_ACTION_UNDO:
                 return undo(app, target: target)
@@ -656,11 +650,7 @@ extension YEN {
             }
         }
 
-        static func openURL(
-            _ v: yen_action_open_url_s
-        ) -> Bool {
-            let action = YEN.Action.OpenURL(c: v)
-
+        static func openURL(_ action: YEN.Action.OpenURL) -> Bool {
             // OSC 8 targets are producer-controlled terminal output. Keep them
             // out of the unrestricted generic opener so unsafe local files and
             // deceptive targets cannot reach Launch Services directly.
@@ -1245,11 +1235,19 @@ extension YEN {
                 }
         }
 
-        static func gotoWindow(
+        private static func gotoWindow(
             _ app: yen_app_t,
             target: yen_target_s,
             direction: yen_action_goto_window_e
         ) -> Bool {
+            switch direction {
+            case YEN_GOTO_WINDOW_NEXT: gotoWindow(next: true)
+            case YEN_GOTO_WINDOW_PREVIOUS: gotoWindow(next: false)
+            default: false
+            }
+        }
+
+        static func gotoWindow(next: Bool) -> Bool {
             // Collect candidate windows: visible terminal windows that are either
             // standalone or the currently selected tab in their tab group. This
             // treats each native tab group as a single "window" for navigation
@@ -1272,15 +1270,7 @@ extension YEN {
                 ?? candidates.firstIndex(where: { $0.isMainWindow })
                 ?? 0
 
-            let step: Int
-            switch direction {
-            case YEN_GOTO_WINDOW_NEXT:
-                step = 1
-            case YEN_GOTO_WINDOW_PREVIOUS:
-                step = -1
-            default:
-                return false
-            }
+            let step = next ? 1 : -1
 
             // Iterate with wrap-around until we find a valid window or return to start
             let count = candidates.count
@@ -1721,7 +1711,8 @@ extension YEN {
                 // which will rule out exit codes on launch
                 guard surfaceView.window != nil, v.timetime_ms > 0 else { return false }
                 guard let config = (NSApplication.shared.delegate as? AppDelegate)?.yen.config else { return false }
-                surfaceView.setChildExitedMessage(.init(v, threshold: config.abnormalCommandExitRuntime))
+                surfaceView.setChildExitedMessage(.init(
+                    exitCode: v.exit_code, milliseconds: v.timetime_ms, threshold: config.abnormalCommandExitRuntime))
                 return true
             default:
                 return false
@@ -1827,7 +1818,7 @@ extension YEN {
             case YEN_TARGET_SURFACE:
                 guard let surface = target.target.surface else { return }
                 guard let surfaceView = self.surfaceView(from: surface) else { return }
-                surfaceView.setCursorShape(shape)
+                if let shape = CursorShape(shape) { surfaceView.setCursorShape(shape) }
 
             default:
                 assertionFailure()
@@ -2011,7 +2002,7 @@ extension YEN {
                     name: Notification.didUpdateRendererHealth,
                     object: surfaceView,
                     userInfo: [
-                        "health": v,
+                        "health": v == YEN_RENDERER_HEALTH_HEALTHY,
                     ]
                 )
 
