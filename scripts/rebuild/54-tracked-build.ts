@@ -554,7 +554,11 @@ function checkStaticApp(work: string, config: string): void {
 	console.log("RAN|tracked-build|engine=release-static findings=0");
 }
 
-async function main() {
+/** The long parts of a build, which a test replaces. */
+const PARTS = { provideShare, staticLibrary, buildOne, unregisterUnder };
+
+/** Build what the command line asks for and stamp its work folder; false when the build has a finding. */
+export async function trackedBuild(parts = PARTS): Promise<boolean> {
 	const without = withoutEngine(process.argv);
 	const release = vtRequest(process.argv.slice(2));
 	const requested = argValue("--work");
@@ -569,7 +573,7 @@ async function main() {
 	const trace = traceFolder();
 	const { model } = loadPlan(REPO_ROOT);
 	preflight(model, !without);
-	await provideShare();
+	await parts.provideShare();
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
@@ -584,16 +588,16 @@ async function main() {
 			}
 		: undefined;
 	if (without) writeStaticProject(work, model);
-	const library = without ? await staticLibrary(work) : undefined;
+	const library = without ? await parts.staticLibrary(work) : undefined;
 	let receipt: Receipt;
 	try {
-		receipt = buildOne(work, model, config, action, link, library);
+		receipt = parts.buildOne(work, model, config, action, link, library);
 		printReceipt(receipt, config, action);
 	} finally {
-		const apps = unregisterUnder(work);
+		const apps = parts.unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
-	if (receipt.findings.length > 0) process.exit(1);
+	if (receipt.findings.length > 0) return false;
 	if (link)
 		verifyDebugHost(
 			join(work, `dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`),
@@ -606,6 +610,7 @@ async function main() {
 		action,
 		link ? "--vt-release" : trace ? "--trace-tools" : null,
 	);
+	return true;
 }
 
-if (import.meta.main) await main();
+if (import.meta.main && !(await trackedBuild())) process.exit(1);

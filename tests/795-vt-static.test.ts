@@ -1,15 +1,24 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadPlan } from "../scripts/rebuild/53-tracked-host";
 import {
+	trackedBuild,
 	withoutEngine,
 	writeStaticProject,
 	xcodebuildArgs,
 } from "../scripts/rebuild/54-tracked-build";
 import { surfaces } from "../scripts/rebuild/68-linked-engines";
-import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { stampFile } from "../scripts/rebuild/lib/host-inputs";
 import {
 	ENGINE_MARKERS,
 	type FileFacts,
@@ -144,6 +153,86 @@ describe("54 --without-engine", () => {
 			expect(() => withoutEngine([...app, "--without-engine", option])).toThrow(
 				option,
 			);
+	});
+});
+
+describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
+	const argv = process.argv;
+	const link = { version: "1.1.0", includes: [], archives: [] };
+	let work = "";
+	beforeEach(() => {
+		work = mkdtempSync(join(tmpdir(), "yen-tracked-run-"));
+		process.argv = [
+			...["bun", "54", "--without-engine", "--work", work],
+			...["--config", "ReleaseLocal", "--action", "build"],
+		];
+	});
+	afterEach(() => {
+		process.argv = argv;
+		rmSync(work, { recursive: true, force: true });
+	});
+
+	/** The parts of a build that makes an app from this C source, and the parts that ran. */
+	function parts(code: string) {
+		const ran: string[] = [];
+		return {
+			ran,
+			provideShare: async () => {
+				ran.push("resources");
+				return "";
+			},
+			staticLibrary: async () => {
+				ran.push("library");
+				return link;
+			},
+			buildOne: () => {
+				ran.push("app");
+				const folder = join(
+					work,
+					"dd/Build/Products/ReleaseLocal/YEN.app/Contents/MacOS",
+				);
+				mkdirSync(folder, { recursive: true });
+				const source = join(work, "app.c");
+				writeFileSync(source, `${code}\nint main(void) { return 0; }\n`);
+				mustRun("/usr/bin/clang", [
+					...["-target", "arm64-apple-macosx27.0"],
+					...[source, "-o", join(folder, "yen")],
+				]);
+				return {
+					files: 1,
+					marker: "** BUILD SUCCEEDED **",
+					targets: {},
+					warnings: 0,
+					errors: 0,
+					findings: [],
+				};
+			},
+			unregisterUnder: () => [],
+		};
+	}
+	const stamp = () => join(work, stampFile("ReleaseLocal"));
+	const OWN = `int ${RELEASED}(void) { return 0; }`;
+
+	test("makes the resources before the app, and stamps an app with the released library alone", async () => {
+		const steps = parts(OWN);
+		expect(await trackedBuild(steps)).toBe(true);
+		expect(steps.ran).toEqual(["resources", "library", "app"]);
+		expect(existsSync(stamp())).toBe(true);
+	});
+
+	test("builds no app without its resources", async () => {
+		const steps = parts(OWN);
+		steps.provideShare = () => Promise.reject(new Error("no resources"));
+		await expect(trackedBuild(steps)).rejects.toThrow("no resources");
+		expect(steps.ran).not.toContain("app");
+	});
+
+	test("refuses an app that holds a hidden second engine, and leaves no stamp", async () => {
+		const hidden = `${OWN}\n__attribute__((used, visibility("hidden"))) int yen_init(void) { return 0; }`;
+		await expect(trackedBuild(parts(hidden))).rejects.toThrow(
+			"static link refused: another engine is linked: internal-framework",
+		);
+		expect(existsSync(stamp())).toBe(false);
 	});
 });
 
