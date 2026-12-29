@@ -228,16 +228,17 @@ The limits below are a difference from the engine, which counts every match and 
 The operator approved this difference.
 Measured with a release build at 200 MB of scrollback (489 pages of 80 columns), as medians of 5 runs:
 
-| Matches held by a finished scan | Instructions of 1 feed | Instructions of 1 selection |
-| ------------------------------- | ---------------------- | --------------------------- |
-| 10,000                          | 22 million             | 42 million                  |
-| 25,000                          | 52 million             | 101 million                 |
-| 50,000                          | 97 million             | 189 million                 |
+| Matches held by a finished scan | 1 feed, instructions | 1 feed, cycles | 1 selection, instructions | 1 selection, cycles |
+| ------------------------------- | -------------------- | -------------- | ------------------------- | ------------------- |
+| 10,000                          | 22 million           | 95 million     | 42 million                | 189 million         |
+| 25,000                          | 53 million           | 227 million    | 101 million               | 470 million         |
+| 50,000                          | 100 million          | 447 million    | 193 million               | 888 million         |
 
 A scan of 11 million matches took 17 billion instructions for 1 feed.
-Most of the time is the wait for memory on the walk through the pages, so the hold is longer than the instructions suggest.
-The goal is a hold under 4 ms, half a frame at 120 Hz.
-No limit reached it at 200 MB on a busy Mac, and 10,000 came closest; a smaller scrollback has fewer pages and a shorter hold.
+The walk through the pages takes 4 cycles for each instruction, so it mostly waits for memory.
+The goal is a hold under 4 ms, half a frame at 120 Hz, which is less than 20 million cycles.
+None of the 3 limits reaches it at 200 MB, so the scan uses the lowest one.
+A smaller scrollback has fewer pages and a shorter hold.
 
 - The scan stops after the page on which it passes 10,000 matches.
   The find bar then shows no total, and `?` in its place once a match is chosen.
