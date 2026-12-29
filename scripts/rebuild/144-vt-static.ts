@@ -3,7 +3,8 @@
 //
 // Usage: bun scripts/rebuild/144-vt-static.ts
 //
-// The same check must refuse the program with one of YENKit's functions in it.
+// The same check must refuse the program with one of YENKit's functions in it,
+// and with an engine whose functions are private, also after they are stripped.
 // VT_RELEASE names a local release folder; without it the vendor cache fetches.
 import assert from "node:assert/strict";
 import {
@@ -17,6 +18,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { factsOf, surfaces } from "./68-linked-engines";
 import { mustRun, REPO_ROOT } from "./lib/host";
+import { ENGINE_MARKERS } from "./lib/linked-engines";
 import { buildStatic, type StaticLink, staticFindings } from "./lib/vt-static";
 
 const TARGET = ["-target", "arm64-apple-macosx27.0"];
@@ -67,20 +69,33 @@ async function main() {
 		const bytes = readFileSync(program);
 		for (const path of [work, REPO_ROOT, homedir()])
 			assert(!bytes.includes(path), "The program holds a build path");
-		const source = join(work, "engine.c");
-		const object = join(work, "engine.o");
-		writeFileSync(source, "int yen_init(void) { return 0; }\n");
-		mustRun("/usr/bin/clang", [...TARGET, "-c", source, "-o", object]);
-		const control = linkProbe(work, "control", link, [
-			object,
-			...["-Xlinker", "-u", "-Xlinker", "_yen_init"],
-		]);
-		assert.deepEqual(judge(control, "control"), [
-			"another engine is linked: internal-framework",
-		]);
+		const control = (name: string, code: string) => {
+			const source = join(work, `${name}.c`);
+			const object = join(work, `${name}.o`);
+			writeFileSync(source, code);
+			mustRun("/usr/bin/clang", [...TARGET, "-c", source, "-o", object]);
+			return linkProbe(work, `control-${name}`, link, [object]);
+		};
+		const INTERNAL = "another engine is linked: internal-framework";
+		const PREPARED = "another engine is linked: prepared-module";
+		const open = control(
+			"open",
+			"__attribute__((used)) int yen_init(void) { return 0; }\n",
+		);
+		assert.deepEqual(judge(open, "open"), [INTERNAL]);
+		// An engine whose names are all private, first with its names and then without.
+		const hidden = control(
+			"hidden",
+			`__attribute__((used, visibility("hidden"))) int yen_init(void) { return 0; }
+__attribute__((used)) static const char *const strings[] = {${[...ENGINE_MARKERS, "libyen"].map((text) => JSON.stringify(text)).join(", ")}};
+`,
+		);
+		assert.deepEqual(judge(hidden, "hidden"), [INTERNAL, PREPARED]);
+		mustRun("/usr/bin/strip", ["-x", hidden]);
+		assert.deepEqual(judge(hidden, "hidden"), [PREPARED]);
 		const functions = factsOf(program, "probe", "app-main").symbols.defined;
 		console.log(
-			`RAN|vt-static|version=${link.version} released_functions=${[...surfaces().released].filter((name) => functions.has(name)).length} findings=0 control=refused`,
+			`RAN|vt-static|version=${link.version} released_functions=${[...surfaces().released].filter((name) => functions.has(name)).length} findings=0 controls=3`,
 		);
 	} finally {
 		rmSync(work, { recursive: true, force: true });

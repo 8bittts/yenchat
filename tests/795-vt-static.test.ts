@@ -10,7 +10,11 @@ import {
 } from "../scripts/rebuild/54-tracked-build";
 import { surfaces } from "../scripts/rebuild/68-linked-engines";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
-import type { FileFacts } from "../scripts/rebuild/lib/linked-engines";
+import {
+	ENGINE_MARKERS,
+	type FileFacts,
+	parseNm,
+} from "../scripts/rebuild/lib/linked-engines";
 import { renderProject } from "../scripts/rebuild/lib/tracked-project";
 import {
 	staticFindings,
@@ -28,13 +32,14 @@ function program(
 	defined: string[],
 	imported: string[] = [],
 	dylibs: string[] = ["/usr/lib/libSystem.B.dylib"],
+	markers = defined.length > 0 ? [...ENGINE_MARKERS, "libghostty"] : [],
 ): FileFacts {
 	return {
 		path: "yen",
 		role: "app-main",
 		symbols: { defined: new Set(defined), undefined: new Set(imported) },
 		dylibs,
-		markers: [],
+		markers,
 	};
 }
 const RELEASED = "ghostty_terminal_new";
@@ -74,6 +79,23 @@ describe("a program with the released library as its only engine", () => {
 		expect(staticFindings(program([RELEASED], [], [beside]), names)).toEqual([
 			other,
 			`library outside the system: ${beside}`,
+		]);
+	});
+
+	test("fails with a second engine whose functions are hidden, by its name for itself or by one function", () => {
+		// The released library names itself libghostty; only the prepared engine says libyen.
+		const both = [...ENGINE_MARKERS, "libghostty", "libyen"];
+		expect(
+			staticFindings(program([RELEASED], [], undefined, both), names),
+		).toEqual(["another engine is linked: prepared-module"]);
+
+		const nm = `0000000100003f50 T _${RELEASED}\n0000000100003f90 t _yen_init\n                 U _malloc\n`;
+		expect([...parseNm(nm).defined]).toEqual([RELEASED]);
+		const symbols = parseNm(nm, true);
+		expect([...symbols.defined]).toEqual([RELEASED, "yen_init"]);
+		expect([...symbols.undefined]).toEqual(["malloc"]);
+		expect(staticFindings({ ...program([]), symbols }, names)).toEqual([
+			"another engine is linked: internal-framework",
 		]);
 	});
 
