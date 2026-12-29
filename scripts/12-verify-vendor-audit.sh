@@ -251,8 +251,7 @@ if [ -n "$APP_PATH" ]; then
     done
 
     APP_PINS_VERIFIED=0
-    for _vendor_key in $(vendor_manifest_keys); do
-        [ "$(vendor_manifest_field "$_vendor_key" type)" != "source" ] || continue
+    for _vendor_key in $(vendor_tool_keys); do
         verify_bundled_pin "$_vendor_key" binary output_sha256
     done
     [ "$APP_PINS_VERIFIED" -gt 0 ] || fail "No bundled binary was compared with a baseline pin"

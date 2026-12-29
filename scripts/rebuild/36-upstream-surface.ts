@@ -33,14 +33,12 @@ import {
 	upstreamPin,
 } from "./lib/host-git";
 import {
-	diffSurface,
 	extractSurface,
 	itemKey,
-	parseSurfaceDispositions,
 	SURFACE_DISPOSITIONS,
 	SURFACE_RECORD,
 	type SurfaceItem,
-	surfaceGateFindings,
+	surfaceBump,
 	surfacePaths,
 	USF_SET_FILE,
 } from "./lib/host-surface";
@@ -189,36 +187,16 @@ export function runGate(argv: {
 }): number {
 	const before = surfaceAt(argv.repo, argv.from);
 	const after = surfaceAt(argv.repo, argv.to);
-	const diff = diffSurface(before.items, after.items);
-	for (const i of diff.added)
-		console.log(`ADDED|${i.kind}|${i.name}|${i.value ?? ""}`);
-	for (const i of diff.removed) console.log(`REMOVED|${i.kind}|${i.name}`);
-	for (const c of diff.changed)
-		console.log(
-			`CHANGED|${c.after.kind}|${c.after.name}|${c.before.value} -> ${c.after.value}`,
-		);
-	if (!existsSync(argv.dispositions)) {
-		console.log(
-			`FAIL|surface dispositions file not found: ${argv.dispositions}`,
-		);
-		return 1;
-	}
-	const findings = surfaceGateFindings(
-		diff.added,
-		parseSurfaceDispositions(readFileSync(argv.dispositions, "utf8")),
+	const revision = ({ commit, items }: Revision) => ({
+		label: commit.slice(0, 12),
+		items,
+	});
+	return surfaceBump(
+		"upstream-surface-bump",
+		revision(before),
+		revision(after),
+		argv.dispositions,
 	);
-	const tail = `from=${before.commit.slice(0, 12)} to=${after.commit.slice(0, 12)} added=${diff.added.length} removed=${diff.removed.length} changed=${diff.changed.length}`;
-	if (findings.length > 0) {
-		for (const f of findings) console.log(`FAIL|${f}`);
-		console.log(
-			`FAIL|upstream-surface-bump|${tail} findings=${findings.length}`,
-		);
-		return 1;
-	}
-	console.log(
-		`RAN|upstream-surface-bump|${tail} disposed=${diff.added.length} findings=0`,
-	);
-	return 0;
 }
 
 function main(): void {

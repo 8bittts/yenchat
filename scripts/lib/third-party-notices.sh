@@ -8,8 +8,8 @@
 # Contents/Resources/Notices/.
 #
 # The vendor baselines are the list of components: one notice per
-# yen-terminal/.<name>-baseline, named <name>.txt. The engine's notice is named
-# TerminalEngine.txt, because the fingerprint gate rejects the upstream name in
+# yen-terminal/.<name>-baseline, named <name>.txt. The engine and its library
+# share one notice, TerminalEngine.txt, because the fingerprint gate rejects the upstream name in
 # a bundle path. That gate also reads every text file of the app. The notice
 # text names the copyright holder, as the license requires, so
 # scripts/release/text-allowances.json allows it there.
@@ -29,7 +29,7 @@ third_party_issues_of() {
 
 third_party_notice_name() {
     case "$1" in
-        ghostty) echo "TerminalEngine.txt" ;;
+        ghostty|vt) echo "TerminalEngine.txt" ;;
         *) echo "$1.txt" ;;
     esac
 }
@@ -103,7 +103,7 @@ THIRD_PARTY_TOOL_LIBRARIES="$THIRD_PARTY_NOTICES_SUBDIR/ToolLibraries.txt"
 # Prints the name of each vendored tool. The engine is not one: its libraries
 # are in ThirdPartyComponents.txt.
 third_party_vendored_tools() {
-    third_party_baseline_components "$1" | sed '/^ghostty$/d'
+    third_party_baseline_components "$1" | sed -E '/^(ghostty|vt)$/d'
 }
 
 # Prints the issues of one tool's section. $3 holds the baseline pins it must state.

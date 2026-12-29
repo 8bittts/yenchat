@@ -8,6 +8,7 @@
 // short list. Source text cannot evaluate Zig: a default computed by a
 // `switch` or an `if` on the build target is recorded as the expression.
 
+import { existsSync, readFileSync } from "node:fs";
 import { underPrefix } from "./host-git";
 
 export const USF_SET_FILE = "rows/host-surface.jsonl";
@@ -35,6 +36,7 @@ export const SURFACE_KINDS = [
 	"cli-action",
 	"app-function",
 	"vt-function",
+	"vt-constant",
 ] as const;
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 
@@ -200,17 +202,52 @@ export function extractFunctions(
 	text: string,
 	kind: "app-function" | "vt-function",
 	source: string,
+	definitions = false,
 ): SurfaceItem[] {
-	return [...text.matchAll(API_FUNCTION)].map((m) => ({
+	const code = definitions
+		? text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/.*$/gm, "")
+		: text;
+	return [...code.matchAll(API_FUNCTION)].map((m) => ({
 		kind,
 		name: m[1] as string,
-		value: null,
+		value: definitions ? definition(code, m.index) : null,
+		source,
+	}));
+}
+
+function definition(code: string, start: number) {
+	const end = code.indexOf(";", start);
+	if (end < 0 || code.slice(start + 1, end).includes("GHOSTTY_API"))
+		throw new Error("Incomplete exported definition");
+	return code
+		.slice(start, end)
+		.replace(/^GHOSTTY_API\s+/, "")
+		.replace(/\s+/g, " ")
+		.replace(/\s*([(),*])\s*/g, "$1")
+		.trim();
+}
+
+const CONSTANT =
+	/^(?:#define (GHOSTTY_[A-Z0-9_]+)[ \t]+(\S.*)|[ \t]+(GHOSTTY_[A-Z0-9_]+)[ \t]*(?:=[ \t]*([^,\n]+))?(?:,|$))/gm;
+
+/** The enum values and the macros with a value in a header: its options, modes and states. */
+export function extractConstants(text: string, source: string): SurfaceItem[] {
+	const code = text
+		.replace(/\/\*[\s\S]*?\*\//g, "")
+		.replace(/[ \t]*\/\/.*$/gm, "");
+	return [...code.matchAll(CONSTANT)].map((m) => ({
+		kind: "vt-constant",
+		name: (m[1] ?? m[3]) as string,
+		value: (m[2] ?? m[4])?.trim() ?? null,
 		source,
 	}));
 }
 
 /** Every surface item of one revision, from the files `SOURCES` names. */
-export function extractSurface(files: Map<string, string>): SurfaceItem[] {
+export function extractSurface(
+	files: Map<string, string>,
+	definitions = false,
+): SurfaceItem[] {
 	const need = (path: string): string => {
 		const text = files.get(path);
 		if (text === undefined)
@@ -220,7 +257,12 @@ export function extractSurface(files: Map<string, string>): SurfaceItem[] {
 		return text;
 	};
 	const header = need(SOURCES.header);
-	const app = extractFunctions(header, "app-function", SOURCES.header);
+	const app = extractFunctions(
+		header,
+		"app-function",
+		SOURCES.header,
+		definitions,
+	);
 	if (app.length < 10)
 		throw new Error(
 			`${SOURCES.header}: only ${app.length} GHOSTTY_API functions`,
@@ -232,7 +274,9 @@ export function extractSurface(files: Map<string, string>): SurfaceItem[] {
 				underPrefix(path, `${SOURCES.vt}/`) || path === `${SOURCES.vt}.h`,
 		)
 		.sort(([a], [b]) => a.localeCompare(b))
-		.flatMap(([path, text]) => extractFunctions(text, "vt-function", path));
+		.flatMap(([path, text]) =>
+			extractFunctions(text, "vt-function", path, definitions),
+		);
 	if (vt.length < 10)
 		throw new Error(`${SOURCES.vt}: only ${vt.length} GHOSTTY_API functions`);
 	return [
@@ -339,4 +383,40 @@ export function surfaceGateFindings(
 			findings.push(`added ${item.kind} ${item.name}: no disposition`);
 	}
 	return findings;
+}
+
+/**
+ * Prints what changed between two revisions, then `RAN|<name>|` with the
+ * counts when each addition has a disposition, else its findings.
+ */
+export function surfaceBump(
+	name: string,
+	before: { label: string; items: SurfaceItem[] },
+	after: { label: string; items: SurfaceItem[] },
+	dispositions: string,
+): number {
+	const diff = diffSurface(before.items, after.items);
+	for (const i of diff.added)
+		console.log(`ADDED|${i.kind}|${i.name}|${i.value ?? ""}`);
+	for (const i of diff.removed) console.log(`REMOVED|${i.kind}|${i.name}`);
+	for (const c of diff.changed)
+		console.log(
+			`CHANGED|${c.after.kind}|${c.after.name}|${c.before.value} -> ${c.after.value}`,
+		);
+	if (!existsSync(dispositions)) {
+		console.log(`FAIL|surface dispositions file not found: ${dispositions}`);
+		return 1;
+	}
+	const findings = surfaceGateFindings(
+		diff.added,
+		parseSurfaceDispositions(readFileSync(dispositions, "utf8")),
+	);
+	const tail = `from=${before.label} to=${after.label} added=${diff.added.length} removed=${diff.removed.length} changed=${diff.changed.length}`;
+	for (const f of findings) console.log(`FAIL|${f}`);
+	console.log(
+		findings.length > 0
+			? `FAIL|${name}|${tail} findings=${findings.length}`
+			: `RAN|${name}|${tail} disposed=${diff.added.length} findings=0`,
+	);
+	return findings.length > 0 ? 1 : 0;
 }

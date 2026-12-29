@@ -729,6 +729,9 @@ The verified record binds the input record, compiled package sources and both lo
 Accept the pair only when `both` or `pair` prints `VT pane pair verified` after matching input records and compiled files.
 Two processes can run the modes at the same time, because each run has its own folder.
 `133-vt-pane.ts pair <strict-dir> <tsan-dir>` then hashes both folders again and compares them with each other and the current tree.
+For a library update, retain both folders and the replay receipt through [the vendor audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
+`scripts/lib/vt-proof.ts` checks the comparison and the pair against the same pinned archive.
+The audit log must match both test counts and the digests of the replay and pane inputs.
 An input record alone identifies an attempt.
 
 A new pane test follows these rules, because each one has failed a run or changed something outside it:
@@ -1024,6 +1027,9 @@ The rule: every upstream change to a file the host took, and every addition to t
 |--------|----------|--------------|
 | `35-inherited-bump.ts --ghostty-repo <clone> --to <rev>` | Which listed files changed, moved or went away, and which new files are in scope? | `rebuild/host/inherited-dispositions.tsv`: `take`, `adapt` or `skip` |
 | `36-upstream-surface.ts --ghostty-repo <clone> --to <rev>` | Which config keys, keybind actions, action tags, CLI actions and exported functions are new? | `rebuild/host/surface-dispositions.tsv`: `adopt`, `opt-out`, `not-applicable` or `pending` |
+| `49-vendor-vt.ts --audit` | What does the pinned `libghostty-vt` release add to the same list, and which options, modes and states are new in its headers? | The same file |
+
+The last one reads the signed source of both releases and needs no clone.
 
 The clone is blobless and outside the repository: `git clone --filter=blob:none https://github.com/ghostty-org/ghostty <scratch>/ghostty`.
 
@@ -1037,15 +1043,15 @@ The clone is blobless and outside the repository: `git clone --filter=blob:none 
   Resolve named conflicts explicitly and review the resulting diff.
   This step changes inherited copies only.
   Continue with the upstream dispositions, manifest update and derivation checks.
-- `35` starts at the revision in the header of `rebuild/host/inherited-files.tsv`, and `36` at the engine pin of `rebuild/reference.json`.
-  Neither check moves its start, so the dispositions accumulate.
+- `35` starts at the revision in the header of `rebuild/host/inherited-files.tsv`, `36` at the engine pin of `rebuild/reference.json`, and `49` at `additions_since` in `yen-terminal/.vt-baseline`.
+  No check moves its start, so the dispositions accumulate.
 - A `take` or `adapt` may be the maintainer's decision; a `skip`, an `opt-out` and every surface addition are the operator's.
 - `pending` records that the operator was asked and deferred; it also needs a [todos.md](todos.md) item, and the next run asks again.
 - `35 --template` prints the missing lines.
 - `36` without `--to` writes the surface at the pin, the `USF` rows and `rebuild/host/surface.json`.
 - The scope is the host side of the upstream tree, which the header of `inherited-files.tsv` lists; the engine's Zig sources reach the host only through the engine artifact.
 
-`verify-audit-layers.sh` of `/update-yen` fails a Ghostty audit without both receipts from the pin to the new revision, each with `findings=0` (`tests/209-rebuild-upstream-tracking.test.ts`).
+`verify-audit-layers.sh` of `/update-yen` fails a Ghostty audit without the receipts of `35` and `36` from the pin to the new revision, each with `findings=0` (`tests/209-rebuild-upstream-tracking.test.ts`).
 
 ## Clean-root builds and maps
 

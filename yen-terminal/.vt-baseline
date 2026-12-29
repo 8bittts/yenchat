@@ -1,0 +1,6 @@
+# libghostty-vt Baseline Tracking; yen-vt/vt-inputs.json holds the digests
+upstream_repo=https://github.com/ghostty-org/ghostty
+upstream_version=1.1.0
+last_sync=2026-12-23
+additions_since=1.0.2
+provenance_verification=minisign-signed-release

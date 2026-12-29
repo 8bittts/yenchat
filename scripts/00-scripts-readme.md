@@ -45,12 +45,14 @@ Run repo scripts by absolute path; never rely on `cd`.
 | Vendor  | Type                  | Baseline File       | Update Script          |
 | ------- | --------------------- | ------------------- | ---------------------- |
 | Ghostty | Source (Zig)          | `.ghostty-baseline` | `10-update-ghostty.sh` |
+| vt      | Library (signed)      | `.vt-baseline`      | `49-vendor-vt.ts`      |
 | Yazi    | Binary (pre-built)    | `.yazi-baseline`    | `15-vendor-yazi.sh`    |
 | zmx     | Binary (source-built) | `.zmx-baseline`     | `48-vendor-zmx.sh`     |
 
 Baselines are git-tracked; vendor artifacts are gitignored.
 Every vendored binary is arm64-only, because YEN requires macOS 27 and that runs only on Apple silicon.
 Pre-built vendors are thin wrappers over `vendor_binary()` in `scripts/lib/vendor-binary.sh`, which downloads the arm64 asset; a universal asset keeps only its arm64 slice.
+`vt` is the signed `libghostty-vt` release that the app and `zmx` build from: `49-vendor-vt.ts <version>` verifies it and writes its digests to `yen-vt/vt-inputs.json`, `--newest` prints the newest release, and `--audit` lists what the pinned one adds.
 `zmx` builds from source through `vendor_source_build()` with Zig against the signed `libghostty-vt` release, which `lib/vt-release.py` verifies and unpacks (`_docs/04-security.md`).
 
 ### Verification Pipeline (vendor-binary.sh)

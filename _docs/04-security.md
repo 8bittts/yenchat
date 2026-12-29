@@ -9,6 +9,7 @@ Yazi runtime and plugin behavior live in `_docs/14-file-browser.md`.
 
 - `scripts/lib/vendor-manifest.sh` — the single vendor roster.
 - `yen-terminal/.*-baseline` — pinned versions and integrity fields; written by the vendor scripts, never by hand.
+- `yen-vt/vt-inputs.json` — the digests of the signed `libghostty-vt` release and the key that signs it; `scripts/49-vendor-vt.ts` writes the digests and never the key.
 - `scripts/lib/upstream.sh` — every Ghostty upstream URL.
 - `yen-terminal/prepare-engine.sh`, `scripts/lib/engine-prep/` — the engine's branding and patches.
 - `yen-terminal/.overlay-upstream-pairs.txt` — upstream SHA-256 of every file a whole-file overlay replaces.
@@ -24,10 +25,11 @@ Hand-edit only the tables and watch items.
 ## Snapshot Metadata (Script-Validated)
 
 ```
-snapshot_date=2026-12-05
+snapshot_date=2026-12-23
 ghostty_commit=9564c9eda70cfff47542c78a53f4cfaeff635c49
 ghostty_version=9564c9eda70cfff47542c78a53f4cfaeff635c49
 ghostty_upstream_repo=https://github.com/ghostty-org/ghostty.git
+vt_version=1.1.0
 yazi_version=v26.9.1
 zmx_version=v1.0.2
 ```
@@ -144,13 +146,14 @@ Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature o
 An engine update delivers an upstream engine feature with no work unless a whole-file overlay, a source patch or a config default override hides it.
 An upstream app feature reaches YEN only when its change is taken into the host's copies ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
 Each `/update-yen` vendor audit therefore gives every upstream addition one disposition: inherited, adopted, pending, opted out or not applicable (`.agents/skills/update-yen/references/vendor-audit.md` → Layer 4).
-The audit reads both upstream projects: the Ghostty range it vendored and each new `libghostty-vt` release.
+The audit reads both upstream projects: the Ghostty range it vendored and each new `libghostty-vt` release, whose signed source also holds Ghostty's settings, actions and commands.
 `verify-audit-layers.sh` fails an audit whose Layer 4 finding does not count the additions, their dispositions and the features put to the operator; whether the list is complete is a manual review.
+It fails an audit of the library without the receipt of `49-vendor-vt.ts --audit`, which needs a disposition for each addition since `additions_since` in `yen-terminal/.vt-baseline`, and rejects a different count in the Layer 4 finding.
+The verifier repeats the signed source audit and checks the [replay and pane evidence](16-rebuild.md#check-the-vt-pane) against the same release.
 It also fails a Ghostty audit without the two tracked-host receipts: `35-inherited-bump.ts` needs a disposition for each changed inherited upstream file, and `36-upstream-surface.ts` needs one for each added config key, keybind action, action tag, CLI action and exported function ([16-rebuild.md](16-rebuild.md#upstream-tracking-for-the-tracked-host)).
 The audit asks the operator, during the run, to adopt or opt out of each addition YEN lacks, hides or changes.
 A pending adoption or an open decision is an item in [todos.md](todos.md), and the next run asks an open decision again.
 An opt-out is the operator's answer and a row below.
-The last `libghostty-vt` release reviewed is `1.0.2`.
 
 | Upstream feature | Disposition | Reason |
 |------------------|-------------|--------|
@@ -347,6 +350,9 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 - **Exposure gaps.** Settings exposes generic title editing, not upstream's separate window/tab title actions.
 - **Theme discovery.** Runtime themes come from `$XDG_CONFIG_HOME/yen/themes` (`~/.config/yen/themes` when unset) and bundled `Resources/yen/themes`, which holds the whole upstream collection ([02-design-system.md](02-design-system.md) → Bundling).
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
+- **The library's pin moves by its signature.** `scripts/49-vendor-vt.ts` accepts a release only when the pinned key signed its checksum list and its framework, the list names each file with its digest, and the zmx intake accepts the source.
+  It refuses an older version than the pinned one, and leaves the pin as it was after any failure.
+  A new upstream key fails the signature check; the operator decides about it, and no script writes it (`tests/793-vt-release-update.test.ts`).
 - **zmx builds against the signed library release.** `scripts/48-vendor-zmx.sh` compiles zmx against the `libghostty-vt` source release that `yen-vt/vt-inputs.json` pins for the app too, and changes nothing in that source.
   `scripts/lib/vt-release.py` unpacks it only after the pinned digests, the signature of the pinned key and the signed checksum list agree (`tests/780-vt-release-intake.test.ts`).
   That check needs Homebrew's `minisign`, and the build stops without it.
@@ -400,7 +406,7 @@ Contracts the receipts do not cover by themselves:
 | Appcast | `scripts/release/check-feed.ts` fails on another item count, version, minimum system, address or length, and on a signature of the image or a delta that is not by the key of the app, and on another checksum or a `version.sig` that does not sign `version.json`. It also fails on a file outside the release, a link or a folder, an element or attribute that YEN does not write, a part outside its place or the Sparkle namespace, and a `version.json` with another minimum system or address or a date that is not from the app's commit day to today; a missing `Sparkle.framework` fails | `tests/551`, `tests/123` |
 | `prepare-engine.sh` | Ends with `Engine patches: N applied, M already in place` and `Engine prepared`; `build-release.sh` fails if either line is absent | `tests/475`, `tests/123` |
 | Source-built no-op | `vendor-binary.sh` prints `Output digest revalidated against baseline pin` before `Already current` | `tests/162` |
-| `verify-audit-layers.sh` | Requires the audit log and one finding per required layer | `tests/119`, `tests/209` |
+| `verify-audit-layers.sh` | Requires the audit log and one finding per required layer, and for the library matching evidence for additions, replay and both pane runs | `tests/119`, `tests/209` |
 | `eval-phase.sh` | `begin` opens a run; `summary` counts only that run; JSONL uses `json_escape` | `tests/119` |
 
 ## Bundled Binary Inventory (Resources/bin/)

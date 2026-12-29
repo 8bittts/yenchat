@@ -552,6 +552,105 @@ describe("the audit of a vendor update", () => {
 		expect(tool.status).toBe(0);
 	});
 
+	describe("of the terminal library", () => {
+		const RUNS = [
+			`RAN|vt-additions|from=${root.vtSince} to=${root.vt} added=2 removed=0 changed=1 disposed=2 findings=0`,
+			`VT ${root.vt} strict passed 700 tests, isolated control verified`,
+			`VT ${root.vt} tsan passed 700 tests, isolated control verified`,
+			`RAN|vt-proof|version=${root.vt} tests=700 replay=${"a".repeat(64)} pair=${"b".repeat(64)}`,
+		];
+		const log = (runs: string[], counts = "added=2 inherited=1") =>
+			[
+				layers(
+					[3, 4, 5, 6],
+					`reviewed; baseline: ${counts} adopted=1 pending=0 opted-out=0 not-applicable=0 asked=0`,
+				),
+				...runs,
+			].join("\n");
+
+		test("passes with its additions answered and both pane runs", () => {
+			const r = audit("vt", log(RUNS));
+			expect(r.out).toContain(
+				`vt-additions receipt: 2 changes disposed, ${root.vtSince}..${root.vt}`,
+			);
+			expect(r.status, r.out).toBe(0);
+		});
+
+		test.each([
+			["the additions", 0, "no RAN|vt-additions| receipt"],
+			["the strict run", 1, "no strict pane run"],
+			["the sanitizer run", 2, "no tsan pane run"],
+			["the matching replay and pane proof", 3, "vt-proof"],
+		])("fails without %s", (_, missing, reason) => {
+			const r = audit("vt", log(RUNS.filter((_line, n) => n !== missing)));
+			expect(r.out).toContain(reason);
+			expect(r.status).toBe(1);
+		});
+
+		test("fails with the runs of the release before it", () => {
+			const old = RUNS.map((line) =>
+				line
+					.replace(`to=${root.vt}`, "to=1.0.9")
+					.replace("VT 1.1.0", "VT 1.0.9"),
+			);
+			const r = audit("vt", log(old));
+			expect(r.out).toContain("3 issue(s) found");
+			expect(r.status).toBe(1);
+		});
+
+		test.each([1, 3])(
+			"rejects a balanced Layer 4 count of %i when the signed sources have two additions",
+			(n) => {
+				const r = audit("vt", log(RUNS, `added=${n} inherited=${n - 1}`));
+				expect(r.status).toBe(1);
+				expect(r.out).toContain("addition counts differ");
+			},
+		);
+		test("rejects a changed total that disagrees with the current signed source", () => {
+			expect(
+				audit("vt", log(RUNS.map((x) => x.replace("changed=1", "changed=0"))))
+					.status,
+			).toBe(1);
+		});
+		test("rejects a duplicated machine receipt", () => {
+			expect(audit("vt", log([...RUNS, RUNS[0] as string])).status).toBe(1);
+		});
+		test.each(["replay=", "pair=", "tests=700"])(
+			"rejects stale evidence for %s",
+			(key) => {
+				expect(
+					audit("vt", log(RUNS.map((x) => x.replace(key, `${key}1`)))).status,
+				).toBe(1);
+			},
+		);
+		test("rejects repeated or incomplete counts", () => {
+			for (const replacement of [
+				"added=2 added=2",
+				"added=2x",
+				"added=2 removed=1",
+				"added=2 changed=4",
+			]) {
+				expect(
+					audit("vt", log(RUNS.map((x) => x.replace("added=2", replacement))))
+						.status,
+				).toBe(1);
+			}
+		});
+		test("rejects unequal pane tests", () => {
+			expect(
+				audit(
+					"vt",
+					log(RUNS.map((x) => x.replace("tsan passed 700", "tsan passed 701"))),
+				).status,
+			).toBe(1);
+		});
+		test("fails when an addition has no disposition in the finding", () => {
+			const r = audit("vt", log(RUNS, "added=3 inherited=1"));
+			expect(r.out).toContain("3 upstream additions but 2 dispositions");
+			expect(r.status).toBe(1);
+		});
+	});
+
 	test.each([
 		["no log", undefined, "log"],
 		["an empty log", "", "log"],

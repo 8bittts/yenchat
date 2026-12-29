@@ -175,7 +175,7 @@ class AuditFixture {
 			join(this.dir, "_docs/04-security.md"),
 		);
 		mkdirSync(join(this.dir, "yen-terminal"));
-		for (const v of new Set(["ghostty", ...PINNED.map((p) => p[0])])) {
+		for (const v of new Set(["ghostty", "vt", ...PINNED.map((p) => p[0])])) {
 			const name = `yen-terminal/.${v}-baseline`;
 			copyFileSync(join(REPO_ROOT, name), join(this.dir, name));
 		}

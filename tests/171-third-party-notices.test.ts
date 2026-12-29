@@ -76,7 +76,9 @@ function vendoredComponents(): string[] {
 }
 
 function noticeNameFor(component: string): string {
-	return component === "ghostty" ? ENGINE_NOTICE : `${component}.txt`;
+	return ["ghostty", "vt"].includes(component)
+		? ENGINE_NOTICE
+		: `${component}.txt`;
 }
 
 describe("third-party notices in the repository", () => {

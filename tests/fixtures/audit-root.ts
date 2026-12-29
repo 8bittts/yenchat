@@ -30,6 +30,9 @@ export interface AuditRoot {
 	/** The first 12 characters of the baseline pin and of the tracked revision. */
 	pin12: string;
 	tracked12: string;
+	/** The pinned release of the terminal library, and the last one before the audited additions. */
+	vt: string;
+	vtSince: string;
 }
 
 export function makeAuditRoot(
@@ -61,6 +64,19 @@ export function makeAuditRoot(
 		write(path, "stand-in\n");
 	}
 	write("yen-terminal/.ghostty-baseline", `upstream_commit=${pin}\n`);
+	const [vt, vtSince] = ["1.1.0", "1.0.2"];
+	write(
+		"scripts/49-vendor-vt.ts",
+		`console.log("RAN|vt-additions|from=${vtSince} to=${vt} added=2 removed=0 changed=1 disposed=2 findings=0")`,
+	);
+	write(
+		"scripts/lib/vt-proof.ts",
+		`console.log("RAN|vt-proof|version=${vt} tests=700 replay=${"a".repeat(64)} pair=${"b".repeat(64)}")`,
+	);
+	write(
+		"yen-terminal/.vt-baseline",
+		`upstream_version=${vt}\nadditions_since=${vtSince}\n`,
+	);
 	for (const vendor of options.binaryVendors ?? []) {
 		write(`yen-terminal/.${vendor}-baseline`, "version=stand-in\n");
 	}
@@ -77,5 +93,7 @@ export function makeAuditRoot(
 		script: join(root, VERIFIER),
 		pin12: pin.slice(0, 12),
 		tracked12: (tracked ?? "").slice(0, 12),
+		vt,
+		vtSince,
 	};
 }

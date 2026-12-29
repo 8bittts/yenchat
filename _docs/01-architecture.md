@@ -317,7 +317,7 @@ A feature's menu item is in `MainMenu.xib` with an `AppDelegate+FeatureName.swif
 
 ### Vendor-Don't-Fork
 
-The upstream engine is vendored as source and every other tool as a pinned binary or source build, each tracked by a git-tracked `.<name>-baseline` and listed once in `scripts/lib/vendor-manifest.sh`.
+The upstream engine is vendored as source, its library as a signed release, and every other tool as a pinned binary or source build, each tracked by a git-tracked `.<name>-baseline` and listed once in `scripts/lib/vendor-manifest.sh`.
 Vendor artifacts are gitignored; baselines are committed with each update.
 Adding a vendor: `scripts/00-scripts-readme.md` → Adding a Vendor.
 Gate contracts and overlap watch items: `_docs/04-security.md`.

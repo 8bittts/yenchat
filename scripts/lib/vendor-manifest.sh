@@ -10,12 +10,13 @@
 #   key|type|title|subtitle|repo|binary|script
 #
 #   key                 vendor name as passed to `14-vendor.sh <key>`
-#   type                source | binary | source-built
+#   type                source | library | binary | source-built
 #   title               display name in run output
 #   subtitle            short role description
 #   repo                upstream <owner>/<name>; empty for the source vendor,
-#                       which resolves through scripts/lib/upstream.sh instead
-#   binary              installed executable name under customizations/vendor/<key>/
+#                       and the library, which use scripts/lib/upstream.sh
+#   binary              installed executable name under customizations/vendor/<key>/;
+#                       empty for the source and the library, which install no tool
 #   script              per-vendor updater under scripts/
 #
 # Derived paths (see the accessors below) follow from `key` and `binary`:
@@ -23,7 +24,8 @@
 #   yen-terminal/customizations/vendor/<key>/.version
 #   yen-terminal/customizations/vendor/<key>/<binary>
 #
-# Order is the run order and drives the "[n] name" index in the output.
+# Order is the run order and drives the "[n] name" index in the output. zmx is
+# built from the library, so the library comes first.
 # tests/119 asserts this manifest matches the baseline files on disk and the
 # registry tables in the vendor docs.
 
@@ -35,6 +37,7 @@ _YEN_VENDOR_MANIFEST_LOADED=1
 
 YEN_VENDOR_MANIFEST=(
     "ghostty|source|Ghostty|Terminal Engine|||"
+    "vt|library|libghostty-vt|Terminal Library|||49-vendor-vt.ts"
     "yazi|binary|Yazi|File Manager|sxyazi/yazi|yazi|15-vendor-yazi.sh"
     "zmx|source-built|zmx|Session Persistence|neurosnap/zmx|zmx|48-vendor-zmx.sh"
 )
@@ -63,6 +66,14 @@ vendor_manifest_keys() {
         if [ -z "$want_type" ] || [ "$type" = "$want_type" ]; then
             printf '%s\n' "$key"
         fi
+    done
+}
+
+# vendor_tool_keys — the keys that install a tool under customizations/vendor/.
+vendor_tool_keys() {
+    local key
+    for key in $(vendor_manifest_keys); do
+        [ -z "$(vendor_manifest_field "$key" binary)" ] || printf '%s\n' "$key"
     done
 }
 

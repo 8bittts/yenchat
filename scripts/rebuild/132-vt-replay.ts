@@ -2,13 +2,11 @@
 // so neither a second checkout nor edits to the current mirror can change them.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
 	copyFileSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	realpathSync,
 	statfsSync,
@@ -33,6 +31,7 @@ import {
 	fileHashes,
 	fixtureDigest,
 	frameworkFiles,
+	headerDigest,
 	verifyInput,
 } from "./lib/vt-inputs";
 
@@ -108,20 +107,6 @@ function restore(root: string) {
 		hashes[path] = sha256(blob);
 	}
 	return hashes;
-}
-function headerDigest(base: string) {
-	const hash = createHash("sha256");
-	const paths = readdirSync(join(base, "ghostty"), { recursive: true })
-		.map((n) => `ghostty/${n}`)
-		.sort();
-	for (const path of paths) {
-		const f = join(base, path);
-		const stat = lstatSync(f);
-		if (stat.isDirectory()) continue;
-		assert(stat.isFile(), path);
-		hash.update(`${path}\0`).update(Buffer.from(digest(f), "hex"));
-	}
-	return hash.digest("hex");
 }
 async function load(root: string) {
 	const lib = (name: string) =>

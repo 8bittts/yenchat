@@ -74,7 +74,7 @@ Confirm before continuing: every `NSPoint` is used in the coordinate space it wa
 
 A new engine action appears in the command palette by itself; `YEN.Command.unsupportedActionKeys` hides one that the Mac app does not support.
 
-### Feature baseline (both upstream projects)
+### Feature baseline
 
 Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature on macOS unless `_docs/04-security.md` → Ghostty Feature Baseline records an opt-out.
 An upstream addition is never informational. Give each one exactly one disposition before the layer closes.
@@ -82,18 +82,15 @@ An upstream addition is never informational. Give each one exactly one dispositi
 The recorded comparison of `22-baseline-compare.ts` holds Ghostty's side at the engine pin of `rebuild/reference.json`, which no vendor bump moves, so it never shows an addition of this range.
 The compare range and `36-upstream-surface.ts --to` do.
 
-Read both projects:
+Read the range this run vendored (app, engine and library source):
 
 ```bash
 cd $HOME/Documents/yenchat && source scripts/lib/upstream.sh
-# Ghostty: the range this run vendored (app, engine and library source)
 echo "$(upstream_compare_url <baseline> <new>)"
-# libghostty-vt: release tags live in the same repository, so a new release arrives with a Ghostty bump
-git ls-remote --tags "$(upstream_git_url)" 'refs/tags/vt-*' | /usr/bin/sed 's|.*refs/tags/||' | /usr/bin/grep -v '\^{}' | sort -V
 ```
 
 - **Ghostty.** In the compare range, list every addition a user can reach: config keys and values, keybind actions, menu and palette items, App Intents, AppleScript commands, CLI actions, shell-integration features, and terminal protocol support. When the range crosses a Ghostty release, read its notes at `https://ghostty.org/docs/install/release-notes` as a second list.
-- **libghostty-vt.** For every release newer than the one `_docs/04-security.md` → Ghostty Feature Baseline names, read `https://lib.ghostty.org/vt/release-notes.html` and the changed guides. List new functions and options, deprecations, and every documented practice that differs from what YEN or zmx does today. The guides for one release are in `libghostty-vt-<version>-docs.zip` in its release directory; check the archive against that directory's `SHA256SUMS`.
+- **libghostty-vt.** It has its own audit: see [The library](#the-library-vt-layers-3-6).
 
 Dispositions:
 
@@ -165,15 +162,14 @@ Never pass `--from`: the verifier accepts only the revision that `rebuild/host/i
 `verify-audit-layers.sh` fails a Ghostty audit without both `RAN|` lines, with a `from=` other than that revision, with a `to=` other than the baseline pin, with `findings` other than 0, or with fewer dispositions than changes.
 Delete the clone after the audit.
 
-End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, `asked` is the number of features put to the operator in this run, and `vt` is the newest `libghostty-vt` release read:
+End the Layer 4 line with the receipt. `added` is the number of additions listed, the five disposition counts sum to it, and `asked` is the number of features put to the operator in this run:
 
 ```
-LAYER 4: <finding>; baseline: added=<n> inherited=<n> adopted=<n> pending=<n> opted-out=<n> not-applicable=<n> asked=<n> vt=<x.y.z>
+LAYER 4: <finding>; baseline: added=<n> inherited=<n> adopted=<n> pending=<n> opted-out=<n> not-applicable=<n> asked=<n> vt=<version reviewed>
 ```
 
 `verify-audit-layers.sh` fails a Ghostty audit whose Layer 4 line has no receipt, lacks a field, has counts that do not sum, or opts out of more features than it put to the operator.
 The receipt proves each listed addition has a disposition; it cannot prove the list is complete, so build the list from the range and the release notes, not from memory.
-Update the release named in Ghostty Feature Baseline when `vt` moves (Layer 6).
 
 ## Layer 5: Compile Risk
 
@@ -184,7 +180,7 @@ The vendor phase builds no app. Release Step 5's clean build is the one app buil
 
 ## Layer 6: Decision and Documentation
 
-1. `_docs/04-security.md` — `14-vendor.sh` already synced the snapshot metadata and overlap header via `11-sync-vendor-audit.sh`; run `bash $HOME/Documents/yenchat/scripts/12-verify-vendor-audit.sh` to confirm. Hand-edit the Engine Patches table and overlap notes only when a patch, risk, or watch item changed. In Ghostty Feature Baseline, add a row for each opt-out the operator decided and update the `libghostty-vt` release reviewed.
+1. `_docs/04-security.md` — `14-vendor.sh` already synced the snapshot metadata and overlap header via `11-sync-vendor-audit.sh`; run `bash $HOME/Documents/yenchat/scripts/12-verify-vendor-audit.sh` to confirm. Hand-edit the Engine Patches table and overlap notes only when a patch, risk, or watch item changed. In Ghostty Feature Baseline, add a row for each opt-out the operator decided.
 2. Skill docs — if upstream-source, forge-adapter, parity-harness, or vendor-gate behavior changed, update the `/update-yen` `SKILL.md` and the affected `references/vendor-*.md` in the same commit.
 3. Memory — a new pattern (anchor shape, API shift, retirement) goes into the `vendor-workflow` memory file, not the `MEMORY.md` index.
 4. Baselines — already written by the vendor scripts.
@@ -204,6 +200,44 @@ When upstream adopts a patch's behavior (or a stricter equivalent), update these
 
 Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts` afterwards, and run `bun run check` before the commit: a hand-edited test file can fail Biome formatting, and `bunx biome format --write <file>` fixes it.
 
+## The Library (vt, Layers 3-6)
+
+The pin check uses the signed library release.
+Keep the reference engine available for the comparison until the replay instructions retire it.
+Run the checks in the checkout under review.
+
+- **Layer 3:** run `04-verify-branding.sh` as above.
+- **Layer 4:** list what the pinned release adds since `additions_since` in `yen-terminal/.vt-baseline`:
+
+  ```bash
+  bun --no-env-file scripts/49-vendor-vt.ts --audit
+  ```
+
+  The signed source also holds Ghostty's settings, keybind actions and commands, so the list has those as well as the library's functions, options, modes and states.
+  Give each `ADDED|` line a line in `rebuild/host/surface-dispositions.tsv`, with the dispositions and questions of Layer 4 above.
+  Read `release-notes.html` and the changed guides in the verified archive that the `DOCS|` line names, because a fix, a new default or a deprecation adds no name.
+  Read each `REMOVED|` and `CHANGED|` line: a constant with another value, a removed function or a changed default can break the package.
+  Review the differences from `previous_version` as well, including changes to names introduced since `additions_since`.
+  Append the final `RAN|vt-additions|` line once to `$AUDIT_LOG`.
+  End the finding with the Ghostty baseline counts through `asked`.
+  Only the Ghostty audit requires the trailing `vt=` field.
+  The verifier compares the addition counts and repeats the signed source audit.
+- **Layer 5:** run [the comparison](../../../../_docs/16-rebuild.md#run-the-comparison) and [the pane tests](../../../../_docs/16-rebuild.md#check-the-vt-pane) in both modes on the new release.
+  Append both `VT <version> <mode> passed <n> tests, isolated control verified` lines to `$AUDIT_LOG`.
+  Set `VT_RELEASE` to the signed release directory and `VT_REPLAY` to the replay's `verified.json`.
+  Set `VT_STRICT` and `VT_TSAN` to the two directories printed after `Pane work`, in that order.
+  Export all four absolute paths and keep the files available through VA-04.
+
+  ```bash
+  export VT_RELEASE VT_REPLAY VT_STRICT VT_TSAN
+  bun --no-env-file scripts/lib/vt-proof.ts >> "${AUDIT_LOG:?set AUDIT_LOG}"
+  ```
+
+  Stop on failure.
+  Verify the layers from this checkout with the same environment, then unset the four variables.
+  A difference in the comparison needs the upstream commit that explains it.
+- **Layer 6:** as above; a changed behavior that YEN's own code worked around goes with its workaround in the same commit.
+
 ## Binary and Source-Built Vendors (Layers 3-6)
 
 - **Yazi:** `for f in $HOME/Documents/yenchat/yen-terminal/customizations/yazi-config/plugins/*/*.lua; do luac -p "$f"; done`; `bun test tests/35-yazi-config.test.ts tests/365-yazi-extract-helper.test.ts tests/438-file-browser-external-calls.test.ts`; `$HOME/Documents/yenchat/yen-terminal/customizations/vendor/yazi/yazi --version`; YEN bundles no `ya`, `fd`, `rg`, `fzf`, `zoxide`, ImageMagick, mediainfo or exiftool, so read the release's preset `yazi-default.toml`, `keymap-default.toml` and `yazi-plugin/preset/plugins/*.lua` for every opener, key, previewer and preloader that starts a program outside macOS and the bundle, override each one in YEN's `yazi.toml` or `keymap.toml`, and update the preset lists in `tests/438` (today `play` and `reveal` are `open` only, `download` and `trash` are empty, `extract` runs `yen-yazi-extract`, AVIF, HEIC, JPEG XL and font previews use `file`, and `s` and `S` run `search-guard`); Yazi's `<S-Enter>` binding stays unreachable, because YEN sends `\r` for Shift + Enter. The plugin tests run Lua against stubs, so they pass a changed Yazi API: after release Step 5, open the file browser in a copy from `scripts/manual/18-make-verify-copy.sh` and preview one file of each kind before Step 7.
@@ -217,4 +251,4 @@ Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.
 | VA-01 | A second preparation changes nothing (`0 applied`) | `bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh 2>&1 \| /usr/bin/grep 'Engine patches: 0 applied'` |
 | VA-02 | Vendor-output suites pass: engine preparation, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts tests/610-tool-library-notices.test.ts` |
 | VA-03 | Branding clean, with a `result=PASS` receipt | `bash $HOME/Documents/yenchat/scripts/04-verify-branding.sh` |
-| VA-04 | Every required layer has a recorded finding | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-audit-layers.sh <vendor> "$AUDIT_LOG"` |
+| VA-04 | Every required layer has a recorded finding | `bash .agents/skills/update-yen/scripts/verify-audit-layers.sh <vendor> "$AUDIT_LOG"` |

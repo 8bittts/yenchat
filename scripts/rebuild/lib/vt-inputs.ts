@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
@@ -63,4 +64,15 @@ export function fileHashes(root: string, files: string[]) {
 			return [name, sha256(readFileSync(path))];
 		}),
 	);
+}
+
+/** The digest of the library's headers: each path below `ghostty` and the digest of its bytes. */
+export function headerDigest(base: string) {
+	const hash = createHash("sha256");
+	const paths = inventory(join(base, "ghostty")).map((n) => `ghostty/${n}`);
+	for (const path of paths.sort())
+		hash
+			.update(`${path}\0`)
+			.update(Buffer.from(sha256(readFileSync(join(base, path))), "hex"));
+	return hash.digest("hex");
 }

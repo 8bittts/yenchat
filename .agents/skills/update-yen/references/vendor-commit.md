@@ -5,7 +5,8 @@ Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no app build 
 ## Record the Engine
 
 After a Ghostty bump, or a change to a patch or a Zig overlay, the app build refuses the engine until its record is renewed (`_docs/16-rebuild.md` → Engine).
-A change in Step V3 to `yen-vt/vt-inputs.json`, `scripts/lib/vt-release.py` or `scripts/48-vendor-zmx.sh` changes the zmx build input id, so build zmx again first; the V2 run built it before that change:
+A new library release already built zmx again in Step V2.
+A later change in Step V3 to `yen-vt/vt-inputs.json`, `scripts/lib/vt-release.py` or `scripts/48-vendor-zmx.sh` changes the zmx build input id, so build zmx again first; the V2 run built it before that change:
 
 ```bash
 bash $HOME/Documents/yenchat/scripts/48-vendor-zmx.sh
@@ -37,7 +38,7 @@ Stage what changed, by name. Baselines are the run's output; overlays, the pair 
 
 ```bash
 git -C $HOME/Documents/yenchat status --porcelain
-git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays yen-terminal/customizations/notices/ThirdPartyComponents.txt yen-terminal/customizations/notices/ToolLibraries.txt yen-terminal/customizations/tool-libraries.json _docs/04-security.md yen-app rebuild/host rebuild/tracked rebuild/build/candidate/engine-structure.json
+git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays yen-terminal/customizations/notices/ThirdPartyComponents.txt yen-terminal/customizations/notices/ToolLibraries.txt yen-terminal/customizations/tool-libraries.json _docs/04-security.md yen-app rebuild/host rebuild/tracked rebuild/build/candidate/engine-structure.json yen-vt/vt-inputs.json
 # plus every file a repair touched (yen-terminal/prepare-engine.sh, scripts/lib/engine-prep/, tests/, docs)
 git -C $HOME/Documents/yenchat diff --cached --name-status
 ```
@@ -59,7 +60,7 @@ On Claude Code the push to `main` needs `dangerouslyDisableSandbox: true` on tha
 
 ## Vendor Summary
 
-Keep a summary for the final `/update-yen` report. All 3 vendors get a row every run — a vendor missing from the table reads as "not checked". Read the real values from `yen-terminal/.*-baseline`; the versions below are illustrative.
+Keep a summary for the final `/update-yen` report. All 4 vendors get a row every run — a vendor missing from the table reads as "not checked". Read the real values from `yen-terminal/.*-baseline`; the versions below are illustrative.
 
 ```
 ## Vendor Summary
@@ -67,6 +68,7 @@ Keep a summary for the final `/update-yen` report. All 3 vendors get a row every
 | Vendor | Status | From | To |
 |--------|--------|------|----|
 | Ghostty | Updated | 8af6897c | e8aa0986 (4 commits) |
+| libghostty-vt | Updated | 1.1.0 | 1.1.1 |
 | Yazi | Current | v26.8.15 | — |
 | zmx | Current | v1.0.1 | — |
 ```
@@ -76,7 +78,7 @@ For Ghostty, also state: commits ahead; whether overlays applied cleanly and wha
 ## Upstream Changelog
 
 Then report every upstream change in the range, per commit for Ghostty (`https://api.github.com/repos/ghostty-org/ghostty/compare/<old>...<new>`) and per release for binary vendors (GitHub release notes): a table with Commit/Version, Summary, Impact on YEN (NONE / LOW / MEDIUM / HIGH with one clause), and for each user-facing addition its Layer 4 disposition, followed by counts of fixes, features, and refactors and a list of anything touching an overlay anchor or customization.
-Add one row per `libghostty-vt` release reviewed, and quote the Layer 4 `baseline:` receipt under the table.
+Add one row per new `libghostty-vt` release, and quote the Layer 4 `baseline:` receipt of each audit under the table.
 List each feature put to the operator with the answer, and each decision still open.
 
 ## Eval Summary

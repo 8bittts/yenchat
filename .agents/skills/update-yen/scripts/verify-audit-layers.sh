@@ -6,8 +6,8 @@
 # Bash 3.2 compatible.
 #
 # For Ghostty (source vendor): layers 1-6.
-# For binary and source-built vendors: layers 3-6 (no overlay health, no
-# structural-change review — there are no overlays over a prebuilt binary).
+# For every other vendor: layers 3-6 (no overlay health, no structural-change
+# review — there are no overlays over a release or a prebuilt binary).
 #
 # WHAT CHANGED AND WHY
 # This script used to check only that six static repo files existed. It
@@ -31,17 +31,17 @@
 # the judgment was *good*; it enforces that it was recorded, which is the part
 # a script can honestly assert.
 #
-# For Ghostty, the Layer 4 finding must also carry the feature-baseline receipt
-# (_docs/04-security.md -> Ghostty Feature Baseline):
+# For Ghostty and for the library (vt), the Layer 4 finding must also carry the
+# feature-baseline receipt (_docs/04-security.md -> Ghostty Feature Baseline):
 #
 #   LAYER 4: <finding>; baseline: added=3 inherited=2 adopted=0 pending=0 opted-out=0 not-applicable=1 asked=0 vt=1.0.2
 #
-# `added` counts the upstream additions the review found in the Ghostty range
-# and in the libghostty-vt releases since the last one reviewed. Every addition
-# has exactly one disposition, so the five disposition counts must sum to
-# `added`; `vt` names the newest libghostty-vt release the review read. A line
-# with no receipt, a missing field or a sum that does not match fails: an
-# addition with no disposition is the gap this check exists to catch.
+# `added` counts the upstream additions the review found in the Ghostty range or
+# in the library releases. Every addition has exactly one disposition, so the
+# five disposition counts must sum to `added`. A line with no receipt, a missing
+# field or a sum that does not match fails: an addition with no disposition is
+# the gap this check exists to catch.
+# `vt` names the libghostty-vt release reviewed; only the Ghostty audit needs it.
 
 set -euo pipefail
 
@@ -79,6 +79,10 @@ case "$vendor" in
     ghostty)
         vendor_type="source"
         required_layer_ids="1 2 3 4 5 6"
+        ;;
+    vt)
+        vendor_type="library"
+        required_layer_ids="3 4 5 6"
         ;;
     zmx)
         vendor_type="source-built"
@@ -176,13 +180,20 @@ else
     done
 fi
 
-# --- Ghostty only: the Layer 4 finding carries the feature-baseline receipt ----
+# --- Ghostty and vt: the Layer 4 finding carries the feature-baseline receipt --
 # Print the integer after "<key>=" in the receipt text, or nothing.
 baseline_field() {
-    printf ' %s\n' "$1" | sed -n "s/.*[[:space:]]${2}=\([0-9][0-9]*\).*/\1/p" | head -1
+    printf '%s\n' "$1" | awk -v key="$2" '{
+        for(i=1;i<=NF;i++) if(index($i,key "=")==1){n++; value=substr($i,length(key)+2)}
+    } END {if(n==1 && value ~ /^(0|[1-9][0-9]*)$/) print value}'
 }
 
-if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
+has_log=false
+if [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
+    has_log=true
+fi
+
+if [ "$has_log" = true ] && { [ "$vendor" = "ghostty" ] || [ "$vendor" = "vt" ]; }; then
     echo ""
     echo "Feature baseline receipt (Layer 4)"
     layer4=$(grep -E "^[[:space:]]*LAYER[[:space:]]+4[[:space:]]*:" "$audit_log" 2>/dev/null | head -1 || true)
@@ -195,10 +206,10 @@ if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
                     missing_fields="${missing_fields} ${key}"
                 fi
             done
-            vt_version=$(printf ' %s\n' "$receipt" | sed -n 's/.*[[:space:]]vt=\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
+            vt_version=$(printf '%s\n' "$receipt" | awk '{for(i=1;i<=NF;i++) if($i ~ /^vt=/){n++;v=substr($i,4)}} END {if(n==1 && v ~ /^[0-9]+[.][0-9]+[.][0-9]+$/) print v}')
             if [ -n "$missing_fields" ]; then
                 note_error "baseline receipt is missing:${missing_fields}"
-            elif [ -z "$vt_version" ]; then
+            elif [ "$vendor" = ghostty ] && [ -z "$vt_version" ]; then
                 note_error "baseline receipt is missing vt=<libghostty-vt version reviewed>"
             else
                 added=$(baseline_field "$receipt" added)
@@ -209,8 +220,10 @@ if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
                     note_error "baseline receipt: ${added} upstream additions but ${disposed} dispositions; every addition needs exactly one"
                 elif [ "$opted_out" -gt "$asked" ]; then
                     note_error "baseline receipt: ${opted_out} opted out but only ${asked} put to the operator; an opt-out is the operator's answer"
-                else
+                elif [ "$vendor" = ghostty ]; then
                     note_pass "baseline receipt: ${added} additions, ${disposed} dispositions, ${asked} put to the operator, libghostty-vt ${vt_version} reviewed"
+                else
+                    note_pass "baseline receipt: ${added} additions, ${disposed} dispositions, ${asked} put to the operator"
                 fi
             fi
             ;;
@@ -236,20 +249,18 @@ fi
 tracked_manifest="${REPO_ROOT}/rebuild/host/inherited-files.tsv"
 
 receipt_field() {
-    printf ' %s\n' "$1" | sed -n "s/.*[[:space:]]${2}=\([0-9a-f][0-9a-f]*\).*/\1/p" | head -1
+    printf ' %s\n' "$1" | sed -n "s/.*[[:space:]]${2}=\([0-9a-f][0-9a-f.]*\).*/\1/p" | head -1
 }
 
+# check_upstream_receipt <name> <sum keys> <pin> <tracked>
 check_upstream_receipt() {
-    local name="$1" sum_keys="$2" line pin tracked to from key total disposed
+    local name="$1" sum_keys="$2" pin="$3" tracked="$4" line to from key total disposed
     line=$(grep -F "RAN|${name}|" "$audit_log" 2>/dev/null | tail -1 || true)
     if [ -z "$line" ]; then
         note_error "no RAN|${name}| receipt; run the ${name} check against the new pin and append its last line"
         return
     fi
     line=" ${line#*RAN|"${name}"|}"
-    # A missing file must reach the named error below, not end the script
-    # through pipefail with no message.
-    pin=$(sed -n 's/^upstream_commit=\([0-9a-f]\{12\}\).*/\1/p' "$baseline_file" 2>/dev/null | head -1 || true)
     to=$(receipt_field "$line" to)
     from=$(receipt_field "$line" from)
     if [ "$(receipt_field "$line" findings)" != "0" ]; then
@@ -260,9 +271,8 @@ check_upstream_receipt() {
         note_error "${name} receipt is for to=${to:-none}, not the baseline pin ${pin:-none}"
         return
     fi
-    tracked=$(sed -n 's/^# revision=\([0-9a-f]\{12\}\)[0-9a-f]*$/\1/p' "$tracked_manifest" 2>/dev/null | head -1 || true)
     if [ -z "$tracked" ]; then
-        note_error "${name}: rebuild/host/inherited-files.tsv names no '# revision=', so the tracked revision is unknown"
+        note_error "${name}: ${tracked_source}, so the tracked revision is unknown"
         return
     fi
     if [ "$from" != "$tracked" ]; then
@@ -289,11 +299,66 @@ check_upstream_receipt() {
     note_pass "${name} receipt: ${total} changes disposed, ${from}..${to}"
 }
 
-if [ "$vendor" = "ghostty" ] && [ -n "$audit_log" ] && [ -s "$audit_log" ]; then
+# The first match of a sed expression in a file. A missing file gives nothing,
+# so that it reaches a named error and does not end the script through pipefail.
+first_match() {
+    sed -n "$1" "$2" 2>/dev/null | head -1 || true
+}
+
+if [ "$has_log" = true ] && [ "$vendor" = "ghostty" ]; then
     echo ""
     echo "Tracked-host upstream receipts"
-    check_upstream_receipt "upstream-inherited-bump" "changed renamed removed added"
-    check_upstream_receipt "upstream-surface-bump" "added"
+    pin=$(first_match 's/^upstream_commit=\([0-9a-f]\{12\}\).*/\1/p' "$baseline_file")
+    tracked=$(first_match 's/^# revision=\([0-9a-f]\{12\}\)[0-9a-f]*$/\1/p' "$tracked_manifest")
+    tracked_source="rebuild/host/inherited-files.tsv names no '# revision='"
+    check_upstream_receipt "upstream-inherited-bump" "changed renamed removed added" "$pin" "$tracked"
+    check_upstream_receipt "upstream-surface-bump" "added" "$pin" "$tracked"
+fi
+
+# --- vt only: the additions of the release, and the tests of the pane on it ----
+# The log must carry the last line of `49-vendor-vt.ts --audit`, and the line
+# that 133-vt-pane.ts prints when every pane test passed in a mode.
+if [ "$has_log" = true ] && [ "$vendor" = "vt" ]; then
+    echo ""
+    echo "Library release receipts"
+    pin=$(first_match 's/^upstream_version=//p' "$baseline_file")
+    tracked=$(first_match 's/^additions_since=//p' "$baseline_file")
+    tracked_source="yen-terminal/.vt-baseline names no additions_since="
+    check_upstream_receipt "vt-additions" "added" "$pin" "$tracked"
+    additions=$(grep -F 'RAN|vt-additions|' "$audit_log" || true)
+    if [ "$ERRORS" -eq 0 ]; then
+        if [ "$(grep -Ec '^[[:space:]]*LAYER[[:space:]]+4[[:space:]]*:' "$audit_log")" -ne 1 ] ||
+            ! [[ "$additions" =~ ^RAN\|vt-additions\|from=[0-9.]+\ to=[0-9.]+\ added=[0-9]+\ removed=[0-9]+\ changed=[0-9]+\ disposed=[0-9]+\ findings=0$ ]]; then
+            note_error "expected one complete vt-additions receipt and one baseline"
+        elif [ "$(baseline_field "$additions" added)" != "$added" ]; then
+            note_error "baseline and vt-additions receipt addition counts differ"
+        elif ! surface=$(bun --no-env-file "$REPO_ROOT/scripts/49-vendor-vt.ts" --audit) ||
+            [ "${surface##*$'\n'}" != "$additions" ]; then
+            note_error "vt-additions must match the current signed sources"
+        fi
+    fi
+    tests=""
+    for mode in strict tsan; do
+        run=$(grep -E "^VT [^ ]+ ${mode} passed " "$audit_log" || true)
+        if ! [[ "$run" =~ ^VT\ ${pin//./\\.}\ ${mode}\ passed\ ([1-9][0-9]*)\ tests,\ isolated\ control\ verified$ ]]; then
+            note_error "no ${mode} pane run on ${pin:-the pinned release}; append exactly one result line"
+        elif [ -n "$tests" ] && [ "$tests" != "${BASH_REMATCH[1]}" ]; then
+            note_error "pane test counts differ"
+        else
+            tests="${BASH_REMATCH[1]}"
+            note_pass "${mode} pane run on ${pin}"
+        fi
+    done
+    if [ "$ERRORS" -eq 0 ]; then
+        recorded=$(grep -F 'RAN|vt-proof|' "$audit_log" || true)
+        if ! verified=$(bun --no-env-file "$REPO_ROOT/scripts/lib/vt-proof.ts") ||
+            [ "$verified" != "$recorded" ] ||
+            ! [[ "$verified" =~ ^RAN\|vt-proof\|version=${pin//./\\.}\ tests=${tests}\ replay=[0-9a-f]{64}\ pair=[0-9a-f]{64}$ ]]; then
+            note_error "vt-proof must match the verified replay and pane pair"
+        else
+            note_pass "vt-proof matched the replay and both pane runs"
+        fi
+    fi
 fi
 
 echo ""

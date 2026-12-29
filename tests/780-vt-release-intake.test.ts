@@ -1,10 +1,8 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
 	appendFileSync,
 	existsSync,
-	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -12,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { digest, releaseMaker, SUMS } from "./fixtures/vt-release";
 
 // zmx compiles the signed source release of the terminal library. The intake
 // checks the pinned digests and the signature first and unpacks nothing when
@@ -25,60 +24,21 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const VERSION = "9.8.7";
 const SOURCE = `libghostty-vt-${VERSION}`;
-const SUMS = "SHA256SUMS";
-
-function run(command: string, args: string[], cwd = root) {
-	const r = spawnSync(command, args, { cwd, encoding: "utf8" });
-	expect(r.status, `${command}: ${r.stdout}${r.stderr}`).toBe(0);
-}
-const digest = (path: string) =>
-	createHash("sha256").update(readFileSync(path)).digest("hex");
-
-function key(name: string): string {
-	const files = ["-p", `${name}.pub`, "-s", `${name}.key`];
-	// The release key is an Ed25519 key.
-	run("minisign", ["-G", "-E", "-W", "-f", ...files]);
-	return readFileSync(join(root, `${name}.pub`), "utf8").split("\n")[1] ?? "";
-}
-const publicKey = key("release");
-key("other");
-
-function sign(dir: string, name: string) {
-	const signature = `${SUMS}.minisig`;
-	rmSync(join(dir, signature), { force: true });
-	const secret = join(root, `${name}.key`);
-	run("minisign", ["-S", "-s", secret, "-x", signature, "-m", SUMS], dir);
-}
-
-function pack(dir: string, top: string, text: string) {
-	mkdirSync(join(root, "stage", top), { recursive: true });
-	writeFileSync(join(root, "stage", top, "file"), text);
-	const archive = join(dir, `${top}.tar.gz`);
-	run("tar", ["-czf", archive, "-C", join(root, "stage"), top]);
-}
-
-/** Checksums as the release lists them. */
-function list(dir: string) {
-	const names = [`${SOURCE}.tar.gz`, `${SOURCE}-deps.tar.gz`];
-	writeFileSync(
-		join(dir, SUMS),
-		names.map((name) => `${digest(join(dir, name))}  ${name}\n`).join(""),
-	);
-}
+const releases = releaseMaker(root);
 
 function release() {
 	const dir = mkdtempSync(join(root, "release-"));
-	pack(dir, SOURCE, "engine");
-	pack(dir, `${SOURCE}-deps`, "packages");
-	list(dir);
-	sign(dir, "release");
+	releases.tar(dir, SOURCE, { file: "engine" });
+	releases.tar(dir, `${SOURCE}-deps`, { file: "packages" });
+	releases.list(dir, [`${SOURCE}.tar.gz`, `${SOURCE}-deps.tar.gz`]);
+	releases.sign(dir, "release");
 	return dir;
 }
 
 function pinOf(dir: string) {
 	return {
 		version: VERSION,
-		publicKey,
+		publicKey: releases.publicKey,
 		signed: {
 			[SUMS]: {
 				sha256: digest(join(dir, SUMS)),
@@ -148,7 +108,7 @@ test.each([
 	[
 		"a list that another key signed, with that signature pinned",
 		(dir: string, pin: Pin) => {
-			sign(dir, "other");
+			releases.sign(dir, "other");
 			pin.signed = pinOf(dir).signed;
 		},
 		"has no valid signature of the pinned key",
@@ -156,7 +116,7 @@ test.each([
 	[
 		"an archive that the pin names and the signed list does not",
 		(dir: string, pin: Pin) => {
-			pack(dir, SOURCE, "another engine");
+			releases.tar(dir, SOURCE, { file: "another engine" });
 			pin.source = pinOf(dir).source;
 		},
 		`${SUMS} lists another digest for ${SOURCE}.tar.gz`,

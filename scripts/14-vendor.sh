@@ -10,6 +10,7 @@
 #                                       # pushed by the /update-yen vendor phase within the release window
 #   ./scripts/14-vendor.sh --force      # Force re-download all
 #   ./scripts/14-vendor.sh ghostty      # Update only Ghostty
+#   ./scripts/14-vendor.sh vt           # Update only the pin of libghostty-vt
 #   ./scripts/14-vendor.sh yazi         # Update only Yazi
 #   ./scripts/14-vendor.sh zmx          # Rebuild only zmx
 #   ./scripts/14-vendor.sh yazi --force # Update only Yazi (force)
@@ -675,12 +676,11 @@ start_vendor_status_prefetches() {
         fi
     fi
 
-    # Every non-source vendor, from the manifest. This replaced twelve
+    # Every bundled tool, from the manifest. This replaced twelve
     # hand-written per-vendor blocks; a vendor missing from that list fell back
     # to a synchronous fetch with no warning, so the omission cost latency and
     # said nothing.
-    for prefetch_key in $(vendor_manifest_keys); do
-        [ "$(vendor_manifest_field "$prefetch_key" type)" != "source" ] || continue
+    for prefetch_key in $(vendor_tool_keys); do
         if [ -z "$TARGET" ] || [ "$TARGET" = "$prefetch_key" ]; then
             queue_status_prefetch prefetch_binary_latest_tag \
                 "$prefetch_key" \
@@ -893,6 +893,49 @@ process_binary_vendor() {
     fi
 }
 
+# The signed library release. Its pin is yen-vt/vt-inputs.json; the baseline
+# names the same version for the audit.
+process_library_vendor() {
+    local key="$1" script current pinned latest
+    if [ -n "$TARGET" ] && [ "$TARGET" != "$key" ]; then
+        return
+    fi
+
+    VENDOR_COUNT=$((VENDOR_COUNT + 1))
+    print_vendor_header "$(vendor_manifest_index "$key")" \
+        "$(vendor_manifest_field "$key" title)" "$(vendor_manifest_field "$key" subtitle)"
+    script="$(vendor_script_path "$REPO_ROOT" "$key")"
+    current="$(baseline_value upstream_version "$(vendor_baseline_path "$REPO_ROOT" "$key")" || true)"
+    pinned="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$REPO_ROOT/yen-vt/vt-inputs.json")" || pinned=""
+    if [ -z "$current" ] || [ "$current" != "$pinned" ]; then
+        echo "  ! yen-vt/vt-inputs.json pins ${pinned:-nothing}, and the baseline names ${current:-nothing}"
+        ERROR_COUNT=$((ERROR_COUNT + 1))
+        return
+    fi
+    echo "  Current: $current"
+
+    if ! latest="$("$script" --newest)" || [ -z "$latest" ]; then
+        echo "  ? Could not read the newest release — status unknown"
+        record_unknown_status
+        if [ "$CHECK_ONLY" = false ]; then
+            ERROR_COUNT=$((ERROR_COUNT + 1))
+        fi
+    elif [ "$latest" = "$current" ] && [ "$FORCE" != true ]; then
+        echo "  Current ($current)"
+        CURRENT_COUNT=$((CURRENT_COUNT + 1))
+    elif [ "$CHECK_ONLY" = true ]; then
+        echo "  Update available: $current -> $latest"
+        echo "  (skipping — check only mode)"
+        BEHIND_COUNT=$((BEHIND_COUNT + 1))
+    elif "$script" "$latest"; then
+        UPDATE_COUNT=$((UPDATE_COUNT + 1))
+        echo "  Updated successfully"
+    else
+        ERROR_COUNT=$((ERROR_COUNT + 1))
+        echo "  ! Update failed"
+    fi
+}
+
 # ============================================================================
 # VENDOR: GHOSTTY (Source Vendor)
 #
@@ -995,15 +1038,18 @@ if [ -z "$TARGET" ] || [ "$TARGET" = "ghostty" ]; then
 fi
 
 # ============================================================================
-# BINARY VENDORS (Shared handler)
+# LIBRARY AND BINARY VENDORS
 # ============================================================================
 
-# Every non-source vendor, in manifest order. Replaces twelve hand-written
+# Every other vendor, in manifest order. Replaces twelve hand-written
 # call sites that each passed nine to eleven positional arguments; the run
 # index, baseline path, .version path, binary path and script path are all
 # derived from the record, so adding a vendor is one manifest line.
 for vendor_key in $(vendor_manifest_keys); do
-    [ "$(vendor_manifest_field "$vendor_key" type)" != "source" ] || continue
+    case "$(vendor_manifest_field "$vendor_key" type)" in
+        source) continue ;;
+        library) process_library_vendor "$vendor_key"; continue ;;
+    esac
 
     process_binary_vendor \
         "$(vendor_manifest_index "$vendor_key")" \

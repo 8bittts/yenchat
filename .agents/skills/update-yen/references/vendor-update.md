@@ -29,7 +29,19 @@ Install the reported Zig version before retrying.
 
 Skipped download when already at the upstream commit (`SKIP_DOWNLOAD=1`); there is no tarball cache beyond that.
 
-### Non-Ghostty Vendors
+### libghostty-vt (signed library release)
+
+`14-vendor.sh` calls `scripts/49-vendor-vt.ts <version>` with the newest `vt-*` tag.
+It downloads the release files to `~/.cache/yen-vendor/vt-<version>`, verifies both signatures and every listed digest, and writes `yen-vt/vt-inputs.json` and `yen-terminal/.vt-baseline`.
+A failure changes neither file.
+A tag without its files means that upstream still publishes the release: run the step again later.
+A signature that does not verify stops the run; tell the operator, and never change `publicKey` to pass.
+The full vendor run rebuilds zmx after the pin changes.
+A targeted `14-vendor.sh vt` updates only the pin and baseline.
+Run `bash scripts/14-vendor.sh zmx` next and confirm the recorded input ID matches `scripts/48-vendor-zmx.sh --print-input-id` before testing or staging.
+Resolve any unrecognized release tag or missing `minisign` before continuing.
+
+### Other Vendors
 
 An installed `.version` that differs from the baseline requires a verified download of the baseline version.
 After a pull that changes a pin at the same version, reinstall with the vendor script and `--force`; the result must reproduce the pinned digest.

@@ -244,8 +244,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Verify that the app starts in English on a Mac set to another language.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
-  - [ ] Slice 7: `/update-yen` updates the pin of the signed release and audits its additions.
-    It refuses an unknown release tag, compares its 2 receipts, prints each changed definition and names a missing `minisign`.
+  - [ ] Slice 7: integrate the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6) on `rebuild` and rehearse a full vendor update.
+    Check release tags, missing `minisign`, changed definitions and matching addition counts.
+    Verify the zmx input ID, replay and both pane runs on the same pin.
+    Keep issue 15464 open until a signed release includes its fix.
   - [ ] Slice 7: integrate the [theme review](02-design-system.md#upstream-theme-review) on `rebuild` and verify both vendor routes in a full rehearsal.
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
