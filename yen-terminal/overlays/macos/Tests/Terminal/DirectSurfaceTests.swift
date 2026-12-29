@@ -40,7 +40,7 @@ struct DirectSurfaceTests {
         init(_ command: String, direct: Bool = true) throws {
             UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
             defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
-            let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+            let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
             config.environmentVariables["PANE_TEST"] = "from the app"
@@ -602,6 +602,9 @@ struct DirectSurfaceTests {
         #expect(app.config.settings.values(.light).fontSize == 18)
     }
 
+    /// An engine pane frees itself later, and its app object must then still exist, as in the app.
+    private static var keptApp: YEN.App?
+
     /// The engine's app object serves only the engine's panes. Without it a reload and a new appearance still reach
     /// everything that listens, once each (src/App.zig updateConfig and colorSchemeEvent).
     @Test func theAppNeedsTheEnginesObjectOnlyForAnEnginePane() throws {
@@ -614,6 +617,7 @@ struct DirectSurfaceTests {
         let before = NSApp.effectiveAppearance.isDark
         NSApp.appearance = NSAppearance(named: .aqua)
         let app = YEN.App(configPath: folder + "/own")
+        Self.keptApp = app
         nonisolated(unsafe) var heard: [YEN.Config?] = []
         let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
             if $0.object == nil { heard.append($0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config) }

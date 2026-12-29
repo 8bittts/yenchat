@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 15 slices, and this table is the only count of it.
+The work left is the slices in this table, and the table is the only count of them.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 1 through 8 before starting another fix.
@@ -60,7 +60,6 @@ Close a line only after review, verification and integration on `rebuild`.
 | 1 | Pane safety: no crash or stall when a pane opens, closes or searches | [Phase 2](#phases) | now |
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
 | 3 | The inspector | [Phase 8](#phases) | now |
-| 4 | The app without the engine's app object: panes, global keys, shortcuts in menus | [Phase 9](#phases) | now |
 | 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
 | 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
@@ -187,7 +186,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
     Keep both position settings at `arrival` until a configured window proves the actual location.
   - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
-  - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
@@ -232,9 +230,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 4: `YEN.App`, the pane view and the pane factory work without the engine's app handle and callbacks.
-  - [ ] Slice 4: one key table of the app answers `global:` keys and keys that no pane takes, and a reverse lookup gives menus, palette and tabs their shortcuts.
-    A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).

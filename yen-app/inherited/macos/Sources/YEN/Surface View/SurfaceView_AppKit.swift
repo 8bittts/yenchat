@@ -221,7 +221,7 @@ extension YEN {
         // We need to support being a first responder so that we can get input events
         override var acceptsFirstResponder: Bool { return true }
 
-        init(_ app: yen_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
+        init(_ app: App, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
             self.markedText = NSMutableAttributedString()
 
             // Our initial config always is our application wide config.
@@ -1802,7 +1802,7 @@ extension YEN {
             // Decoding uses the global YEN app
             guard let del = NSApplication.shared.delegate,
                   let appDel = del as? AppDelegate,
-                  let app = appDel.yen.app else {
+                  appDel.yen.readiness == .ready else {
                 throw TerminalRestoreError.delegateInvalid
             }
 
@@ -1813,7 +1813,7 @@ extension YEN {
             let savedTitle = try container.decodeIfPresent(String.self, forKey: .title)
             let isUserSetTitle = try container.decodeIfPresent(Bool.self, forKey: .isUserSetTitle) ?? false
 
-            self.init(app, baseConfig: config, uuid: uuid)
+            self.init(appDel.yen, baseConfig: config, uuid: uuid)
 
             // Restore the saved title after initialization
             if let title = savedTitle {

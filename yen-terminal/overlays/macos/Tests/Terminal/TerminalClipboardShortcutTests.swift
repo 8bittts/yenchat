@@ -35,7 +35,7 @@ struct TerminalClipboardShortcutTests {
     /// Every view that observes the pane updates for each value it publishes, an equal one too.
     @MainActor
     @Test func aKeyPressPublishesTheBellOnlyWhenItRang() throws {
-        let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 60"
         let pane = YEN.SurfaceView(app, baseConfig: config)

@@ -68,7 +68,7 @@
 +
 @@ -232 +224 @@
 -        init(_ app: ghostty_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
-+        init(_ app: yen_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
++        init(_ app: App, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
 @@ -237 +229 @@
 -                self.derivedConfig = DerivedConfig(appDelegate.ghostty.config)
 +                self.derivedConfig = DerivedConfig(appDelegate.yen.config)
@@ -803,10 +803,13 @@
 +            // Decoding uses the global YEN app
 @@ -1905 +1805 @@
 -                  let app = appDel.ghostty.app else {
-+                  let app = appDel.yen.app else {
++                  appDel.yen.readiness == .ready else {
 @@ -1911 +1811 @@
 -            var config = Ghostty.SurfaceConfiguration()
 +            var config = YEN.SurfaceConfiguration()
+@@ -1916 +1816 @@
+-            self.init(app, baseConfig: config, uuid: uuid)
++            self.init(appDel.yen, baseConfig: config, uuid: uuid)
 @@ -1940 +1840 @@
 -extension Ghostty.SurfaceView {
 +extension YEN.SurfaceView {

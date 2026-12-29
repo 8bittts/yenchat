@@ -187,6 +187,9 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 `YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
 [`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [build with the direct library](#check-vt-at-debug-startup).
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
+`YEN.App` holds the settings and the readiness, and the view and the factory take it in place of the engine's app handle.
+A build with `--direct-panes` starts, reloads and follows the system's appearance without that handle, and `YEN.App.startEngine` makes it for the first engine pane.
+Every other build makes it at the start.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
 The input method uses cell offsets from the viewport.
