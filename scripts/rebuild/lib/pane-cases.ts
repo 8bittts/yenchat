@@ -137,7 +137,7 @@ export function caseArguments(dir: string, size: Size): string[][] {
 		["output", "output-1gib-mib-per-s", file("plain"), String(size.bigRepeat)],
 		["key", "key-to-frame", keys, "0"],
 		["key", "key-to-frame-delayed", keys, String(DELAY_US)],
-		...["one", "all", "pictures"].map((what) => [
+		...["one", "all", "mixed", "pictures"].map((what) => [
 			"paint",
 			what,
 			String(size.paintSeconds),
@@ -169,6 +169,21 @@ export interface CaseResult {
 	/** CPU seconds of the programs in the panes. */
 	programs: number;
 	history?: number;
+	/** The changes or scrolls that the pane was given. */
+	events?: number;
+	/** What the process used for all of `events`. */
+	cost?: { name: string; cpuMs: number; minstr: number };
+}
+
+// The engine also draws refreshes without a change, so a cost per frame would flatter it.
+function costValues(result: CaseResult): Record<string, number> {
+	const { cost, events = 0, frames } = result;
+	if (!cost) return {};
+	return {
+		[`${cost.name}-cpu-ms`]: cost.cpuMs / events,
+		[`${cost.name}-minstr`]: cost.minstr / events,
+		[`${cost.name}-frames`]: frames / events,
+	};
 }
 
 /** The one answer of a process that ended well. */
@@ -179,6 +194,7 @@ export function caseResult(status: number | null, output: string): CaseResult {
 			`the pane program ended with ${status} and ${lines.length} results: ${/^pane-host: .*$/m.exec(output)?.[0] ?? "no reason given"}`,
 		);
 	const result = JSON.parse((lines[0] as string).slice(7)) as CaseResult;
+	Object.assign(result.values, costValues(result));
 	const values = Object.entries(result.values);
 	if (values.length === 0) throw new Error("the pane program gave no value");
 	for (const [name, value] of values)
@@ -187,24 +203,26 @@ export function caseResult(status: number | null, output: string): CaseResult {
 	return result;
 }
 
-/** Both sides must show the same grid and keep the same history. */
-export function sameWork(
-	name: string,
-	a: Pick<CaseResult, "grid" | "history">,
-	b: Pick<CaseResult, "grid" | "history">,
-): void {
+type Work = Pick<CaseResult, "grid" | "history" | "events">;
+
+/** Both sides must show the same grid, keep the same history and get the same events. */
+export function sameWork(name: string, a: Work, b: Work): void {
 	if (a.grid !== b.grid)
 		throw new Error(`${name}: one side shows ${a.grid}, the other ${b.grid}`);
 	if (a.history !== b.history)
 		throw new Error(
 			`${name}: one side keeps ${a.history} lines, the other ${b.history}`,
 		);
+	if (a.events !== b.events)
+		throw new Error(
+			`${name}: one side got ${a.events} events, the other ${b.events}`,
+		);
 }
 
 /** Pairs inside one side that must differ, or the runner cannot see a slower pane. */
 export const CONTROLS: [slower: string, faster: string][] = [
 	["key-to-frame-delayed-ms", "key-to-frame-ms"],
-	["update-cpu-all-ms", "update-cpu-one-ms"],
+	["update-all-minstr", "update-one-minstr"],
 ];
 
 /** The controls that did not hold. Every run of the slower metric must be above every other run. */
@@ -229,6 +247,10 @@ const COUNTER: Limiter = {
 	limiter: "none: a counter over a fixed time, not a timing",
 	evidence: "the kernel's counters of the process",
 };
+const COUNT: Limiter = {
+	limiter: "none: a count per event, not a timing",
+	evidence: "the kernel's instruction counter and the completed frames",
+};
 const FOOTPRINT: Limiter = {
 	limiter: "none: a footprint after a fixed workload, not a timing",
 	evidence: "the kernel's footprint of the process, once a run",
@@ -245,8 +267,10 @@ export function paneLimiters(runs: MeasuredRun[]): Record<string, Limiter> {
 		Object.fromEntries(
 			metrics.filter((m) => m.startsWith(prefix)).map((m) => [m, limiter]),
 		);
+	const counted = metrics.filter((m) => /-(minstr|frames)$/.test(m));
 	return {
 		...cpuLimiters(runs),
+		...Object.fromEntries(counted.map((m) => [m, COUNT])),
 		...fixed("idle-", COUNTER),
 		...fixed("memory-", FOOTPRINT),
 		...fixed("screen-clock-", CLOCK),

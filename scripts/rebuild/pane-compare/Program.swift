@@ -29,7 +29,11 @@ struct Report: Codable {
     }
 }
 
-nonisolated func cpuTime(_ pid: pid_t) -> (cpu: UInt64, wakeups: UInt64, footprint: UInt64) {
+struct Usage {
+    let cpu, wakeups, footprint, instructions: UInt64
+}
+
+nonisolated func cpuTime(_ pid: pid_t) -> Usage {
     var usage = rusage_info_current()
     let status = withUnsafeMutablePointer(to: &usage) {
         $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_CURRENT, $0) }
@@ -38,7 +42,8 @@ nonisolated func cpuTime(_ pid: pid_t) -> (cpu: UInt64, wakeups: UInt64, footpri
     var base = mach_timebase_info_data_t()
     mach_timebase_info(&base)
     let ticks = usage.ri_user_time + usage.ri_system_time
-    return (ticks * UInt64(base.numer) / UInt64(base.denom), usage.ri_interrupt_wkups, usage.ri_phys_footprint)
+    return Usage(cpu: ticks * UInt64(base.numer) / UInt64(base.denom), wakeups: usage.ri_interrupt_wkups,
+                 footprint: usage.ri_phys_footprint, instructions: usage.ri_instructions)
 }
 
 private func put(_ bytes: UnsafeRawBufferPointer) {
@@ -109,7 +114,23 @@ private func echo(_ rest: [String], _ report: inout Report, _ path: String) thro
     try report.write(path)
 }
 
-/// Change one row, every row or one row beside pictures, 125 times a second.
+private let words = "the quick brown fox jumps over a lazy dog while seven wizards mix liquor in -> != quart jugs 漢字 é │ office"
+    .split(separator: " ")
+
+/// A row of words in changing styles, the same for the same `change`.
+private func mixed(_ change: Int, _ row: Int, _ columns: Int) -> String {
+    var out = "", width = 0, n = change * 7 + row * 13
+    while width < columns - 12 {
+        n = (n &* 1_103_515_245 &+ 12345) & 0x7FFF_FFFF
+        let word = words[(n >> 8) % words.count]
+        if n >> 4 & 3 == 0 { out += "\u{1B}[\(["0", "1", "38;5;\(n >> 12 & 255)", "3"][n >> 9 & 3])m" }
+        out += word + " "
+        width += word.count + (word == "漢字" ? 3 : 1)
+    }
+    return out + "\u{1B}[0m\u{1B}[K"
+}
+
+/// Change one row, every row, every row in mixed text or one row beside pictures, 125 times a second.
 private func paint(_ rest: [String], _ report: inout Report, _ path: String) throws {
     let columns = Int(report.grid.split(separator: "x")[0])!, rows = Int(report.grid.split(separator: "x")[1])!
     if rest[0] == "pictures" { pictures() }
@@ -117,10 +138,14 @@ private func paint(_ rest: [String], _ report: inout Report, _ path: String) thr
     report.start = now()
     let changes = Int(rest[1])! * 125
     for change in 0..<changes {
-        let row = String(repeating: String(change % 10), count: columns)
+        let same = String(repeating: String(change % 10), count: columns)
+        let text = switch rest[0] {
+        case "all": Array(repeating: same, count: rows)
+        case "mixed": (0..<rows).map { mixed(change, $0, columns) }
+        default: [same]
+        }
         // Synchronized output, so no frame holds half a change.
-        put("\u{1B}[?2026h\u{1B}[H" + (rest[0] == "all" ? Array(repeating: row, count: rows).joined(separator: "\r\n") : row)
-            + "\u{1B}[?2026l")
+        put("\u{1B}[?2026h\u{1B}[H" + text.joined(separator: "\r\n") + "\u{1B}[?2026l")
         report.updates += 1
         usleep(8000)
     }

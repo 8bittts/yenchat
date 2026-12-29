@@ -18,6 +18,23 @@ struct Result: Encodable {
     var programs = 0.0
     /// The lines that the pane kept of the numbered input.
     var history: Int?
+    /// The changes or scrolls that the pane was given.
+    var events: Int?
+    /// What this process used for all of `events`.
+    var cost: Cost?
+}
+
+struct Cost: Encodable {
+    let name: String
+    let cpuMs, minstr: Double
+
+    /// The use since `before`.
+    init(_ name: String, since before: Usage) {
+        let after = cpuTime(getpid())
+        self.name = name
+        cpuMs = Double(after.cpu - before.cpu) / 1e6
+        minstr = Double(after.instructions - before.instructions) / 1e6
+    }
 }
 
 let area = CGSize(width: 1000, height: 640)
@@ -132,27 +149,23 @@ nonisolated func milliseconds(_ from: UInt64, _ to: UInt64) -> Double { (Double(
     return result
 }
 
-/// paint <one|all|pictures> <seconds>
+/// paint <one|all|mixed|pictures> <seconds>
 @MainActor func paint(_ host: Host, _ arguments: [String]) async throws -> Result {
     let (pane, path) = host.open("paint", arguments[0], arguments[1])
     try await host.ready(pane)
     try await host.settle(1)
     let clock = arguments[0] == "one" ? try await Ticks.perSecond() : nil
-    let before = cpuTime(getpid()).cpu
+    let before = cpuTime(getpid())
     pane.send("g")
     let report = try await host.report(path)
-    let used = cpuTime(getpid()).cpu - before
+    let cost = Cost("update-\(arguments[0])", since: before)
     let frames = Frames.since(report.start).count
     guard frames > 0 else { throw Failure("no frame") }
-    let seconds = milliseconds(report.start, report.end) / 1000, name = "update-cpu-\(arguments[0])-ms"
-    var result = Result(grid: report.grid, frames: frames)
-    result.values[name] = Double(used) / 1e6 / Double(report.updates)
-    // The engine also draws refreshes without a change, so a cost per frame would flatter it.
-    result.values["frames-per-update-\(arguments[0])"] = Double(frames) / Double(report.updates)
-    result.programs = Double(report.cpu) / 1e9
-    for name in result.values.keys {
-        result.cores[name] = ["pane": Double(used) / 1e9 / seconds, "program": Double(report.cpu) / 1e9 / seconds]
-    }
+    let seconds = milliseconds(report.start, report.end) / 1000
+    var result = Result(grid: report.grid, frames: frames, programs: Double(report.cpu) / 1e9, events: report.updates,
+                        cost: cost)
+    result.cores[cost.name + "-cpu-ms"] = ["pane": cost.cpuMs / 1000 / seconds,
+                                           "program": Double(report.cpu) / 1e9 / seconds]
     result.values["screen-clock-per-s"] = clock
     return result
 }
@@ -179,7 +192,7 @@ nonisolated func milliseconds(_ from: UInt64, _ to: UInt64) -> Double { (Double(
     let (pane, report, history) = try await fill(host, arguments[0])
     try await host.settle(1)
     let bottom = pane.text
-    let before = cpuTime(getpid()).cpu, started = now(), events = Int(arguments[1])!
+    let before = cpuTime(getpid()), started = now(), events = Int(arguments[1])!
     var main = 0.0
     for _ in 0..<events {
         let call = now()
@@ -187,13 +200,13 @@ nonisolated func milliseconds(_ from: UInt64, _ to: UInt64) -> Double { (Double(
         main += milliseconds(call, now())
         try await Task.sleep(for: .milliseconds(8))
     }
-    let elapsed = milliseconds(started, now()) / 1000, used = cpuTime(getpid()).cpu - before
+    let elapsed = milliseconds(started, now()) / 1000, cost = Cost("scroll-event", since: before)
     let frames = Frames.since(started).count
     guard frames > 0, pane.text != bottom else { throw Failure("the view did not scroll") }
-    var result = Result(grid: report.grid, frames: frames, programs: Double(report.cpu) / 1e9, history: history)
-    result.values = ["scroll-frame-cpu-ms": Double(used) / 1e6 / Double(frames),
-                     "scroll-frames-per-s": Double(frames) / elapsed, "scroll-call-ms": main / Double(events)]
-    for name in result.values.keys { result.cores[name] = ["pane": Double(used) / 1e9 / elapsed] }
+    var result = Result(grid: report.grid, frames: frames, programs: Double(report.cpu) / 1e9, history: history,
+                        events: events, cost: cost)
+    result.values["scroll-call-ms"] = main / Double(events)
+    for name in ["scroll-event-cpu-ms", "scroll-call-ms"] { result.cores[name] = ["pane": cost.cpuMs / 1000 / elapsed] }
     return result
 }
 
