@@ -251,7 +251,12 @@ elif [ ! -d "$TERMINAL_DIR/customizations" ]; then
 elif ! command -v zig &>/dev/null; then
     fail "Zig not available"
 elif [ ! -f "$TERMINAL_DIR/ghostty/build.zig" ]; then
-    fail "ghostty/build.zig not found"
+    # The one opt-out of a generated tree (scripts/rebuild/lib/generated-tree.ts).
+    if [ "${YEN_ALLOW_MISSING_VENDOR_TREE:-}" = 1 ]; then
+        echo "SKIP|generated-tree|engine-source|yen-terminal/ghostty/build.zig is absent and YEN_ALLOW_MISSING_VENDOR_TREE=1: this check did not run"
+    else
+        fail "ghostty/build.zig not found"
+    fi
 fi
 
 # The host project the release builds, and the engine declarations it checks.
@@ -479,6 +484,7 @@ else
             DETAILS="$DETAILS\n$(grep -m 10 -E '\(fail\)|error:' <<< "$REGRESSION_OUT" || true)"
             gate_unit_skipped regression-tests "bun test failed"
         else
+            grep '^SKIP|generated-tree|' <<< "$REGRESSION_OUT" || true
             REGRESSION_PASS=$(printf '%s\n' "$REGRESSION_OUT" | grep -Eo '^[[:space:]]*[0-9]+ pass' | grep -Eo '[0-9]+' | tail -1)
             [ -n "$REGRESSION_PASS" ] || REGRESSION_PASS=0
             if [ "$REGRESSION_PASS" -eq 0 ]; then

@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
-import { HOST_DIR, MODEL_FILE, OVERLAYS, REF_TREE } from "./tracked-host";
+import { HOST_DIR, MODEL_FILE, OVERLAYS } from "./tracked-host";
 
 export interface HostInputs {
 	/** Tracked files under the input paths. */
@@ -22,12 +22,20 @@ export interface HostInputs {
 export interface WorkStamp extends HostInputs {
 	/** The xcodebuild action that ran. */
 	action: string;
-	/** The option that makes this a scratch build (`--trace-tools`), or null. */
+	/** The options that make this a scratch build (`--trace-tools`), or null. */
 	scratch: string | null;
 }
 
 /** The action that builds the app and its test bundle. */
 export const TEST_ACTION = "build-for-testing";
+
+/** The options of `54` whose build is not the tracked project with its pinned tools. */
+export function scratchOption(args: string[]): string | null {
+	const given = ["--without-engine", "--vt-release", "--trace-tools"].filter(
+		(option) => args.includes(option),
+	);
+	return given.join(" ") || null;
+}
 
 export function stampFile(configuration: string): string {
 	return `host-inputs.${configuration}.json`;
@@ -42,9 +50,10 @@ interface Model {
 
 /**
  * The tracked paths a host build reads: the host folder, the overlays, the
- * bundle phase script and each source of the bundle driver's view. The
- * view's `.git` link and its generated-tree sources (the engine artifact,
- * which `yen-app/engine*.json` declare by digest) are not tracked files.
+ * bundle phase script, each source of the bundle driver's view, and the
+ * sources and pins of the direct pane. The
+ * view's `.git` link is not a tracked file, and `yen-app/engine.json` and
+ * `yen-app/share.json` declare the engine artifact and the made resources by digest.
  */
 export function hostInputPaths(root: string): string[] {
 	const model = JSON.parse(
@@ -52,7 +61,7 @@ export function hostInputPaths(root: string): string[] {
 	) as Model;
 	const view = model.bundle.scripts
 		.flatMap((s) => s.view.map((v) => v.from))
-		.filter((p) => p !== ".git" && !`${p}/`.startsWith(`${REF_TREE}/`));
+		.filter((p) => p !== ".git");
 	return [
 		...new Set([
 			HOST_DIR,
@@ -60,6 +69,12 @@ export function hostInputPaths(root: string): string[] {
 			BUNDLE_PHASE,
 			"scripts/lib/yen-zstd.zig",
 			"scripts/rebuild/lib/history-decoder.ts",
+			"scripts/rebuild/lib/vt-pin.ts",
+			"scripts/rebuild/lib/vt-static.ts",
+			"yen-vt/Shader",
+			"yen-vt/Sources",
+			"yen-vt/shader-inputs.json",
+			"yen-vt/vt-inputs.json",
 			...view,
 		]),
 	].sort();

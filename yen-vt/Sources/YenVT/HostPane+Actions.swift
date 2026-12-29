@@ -15,7 +15,7 @@ extension HostPane {
 
     func perform(_ action: Action) -> Bool {
         defer { hideFinishedSequence() }
-        if let work = Self.appActions[action.name] ?? appAction(action) {
+        if let work = action.appWork {
             _ = delegate?.panePerform(work)
             return true
         }
@@ -27,22 +27,10 @@ extension HostPane {
 
     /// The app does its own work once, and a pane's work happens in each pane (src/App.zig performAllAction).
     func performEverywhere(_ action: Action) {
-        let once = Self.appActions[action.name] != nil || appAction(action) != nil
-        if once || ["ignore", "undo", "redo", "show_gtk_inspector"].contains(action.name) {
-            _ = perform(action)
-        } else {
-            _ = delegate?.panePerform(.everyPane(String(decoding: action.raw, as: UTF8.self)))
-        }
+        if let work = action.sharedWork { _ = delegate?.panePerform(work) }
     }
 
-    // MARK: Work for the app
-
-    /// The engine counts these as done whatever the app answers.
-    private static let appActions: [String: HostAction] = [
-        "new_window": .newWindow, "close_all_windows": .closeAllWindows,
-        "toggle_quick_terminal": .toggleQuickTerminal, "toggle_visibility": .toggleVisibility,
-        "check_for_updates": .checkForUpdates, "reload_config": .reloadConfig, "open_config": .openConfig, "quit": .quit,
-    ]
+    // MARK: Work for the window
 
     private static let windowActions: [String: HostAction] = [
         "new_tab": .newTab, "close_window": .closeWindow, "previous_tab": .selectTab(.previous),
@@ -60,14 +48,6 @@ extension HostPane {
     private static let directions: [String: HostDirection] = [
         "up": .up, "top": .up, "down": .down, "bottom": .down, "left": .left, "right": .right,
     ]
-
-    private func appAction(_ action: Action) -> HostAction? {
-        guard action.name == "set_window_theme" else { return nil }
-        let themes: [String: HostAction.WindowTheme] = [
-            "config": .config, "system": .system, "light": .light, "dark": .dark,
-        ]
-        return themes[action.text].map(HostAction.setWindowTheme)
-    }
 
     private func windowAction(_ action: Action) -> HostAction? {
         let value = action.text
@@ -141,12 +121,14 @@ extension HostPane {
         let data = action.parameter ?? []
         switch action.name {
         case "csi", "esc":
+            stopOutputIfSecret()
             let bytes = Array((action.name == "csi" ? "\u{1b}[" : "\u{1b}").utf8) + data
             // The engine's buffer holds 128 bytes.
             guard bytes.count <= 128 else { return false }
             try pane.sendDirectly(bytes)
         case "text":
             guard let bytes = Self.unescaped(data) else { return true }
+            stopOutputIfSecret()
             try pane.sendDirectly(bytes)
         case "copy_url_to_clipboard":
             guard let link = try pane.shownLink() else { return false }
@@ -290,6 +272,34 @@ extension HostPane {
 }
 
 extension BindingDeclaration.Action {
+    private static let appActions: [String: HostAction] = [
+        "new_window": .newWindow, "close_all_windows": .closeAllWindows,
+        "toggle_quick_terminal": .toggleQuickTerminal, "toggle_visibility": .toggleVisibility,
+        "check_for_updates": .checkForUpdates, "reload_config": .reloadConfig, "open_config": .openConfig, "quit": .quit,
+    ]
+    private static let themes: [String: HostAction.WindowTheme] = [
+        "config": .config, "system": .system, "light": .light, "dark": .dark,
+    ]
+
+    /// Work for the app, which the engine counts as done whatever the app answers.
+    var appWork: HostAction? {
+        name == "set_window_theme" ? Self.themes[text].map(HostAction.setWindowTheme) : Self.appActions[name]
+    }
+
+    /// The work of a key that is not for one pane: the app's own once, and any other in each pane.
+    var sharedWork: HostAction? {
+        if let appWork { return appWork }
+        return switch name {
+        case "undo": .undo
+        case "redo": .redo
+        case "ignore", "show_gtk_inspector": nil
+        default: .everyPane(String(decoding: raw, as: UTF8.self))
+        }
+    }
+
+    /// src/input/Binding.zig scope
+    var isForApp: Bool { if case .everyPane = sharedWork { false } else { true } }
+
     var text: String { String(decoding: parameter ?? [], as: UTF8.self) }
     var float: Float? { ConfigurationFloat.spelling(text).flatMap(Float.init) }
     func number<T: FixedWidthInteger>(as _: T.Type) -> T? { BindingActionParameter.number(text) }

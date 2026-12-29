@@ -120,8 +120,6 @@ def inventory():
     digest = manifest["themes"]["sha256"]
     require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest), "Missing direct archive digest")
     before = pinned(manifest)
-    engine = pinned(json.loads((ROOT / "yen-app/engine-share.json").read_text()))
-    require(engine == before, "The engine and direct theme inventories differ")
     local = dependency((ROOT / "yen-terminal/ghostty/build.zig.zon").read_text())
     require(local[0] == manifest["themes"]["archive"], "The engine moved the theme pin")
     return manifest["themes"], local, before

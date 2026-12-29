@@ -1,6 +1,6 @@
 import AppKit
 import YENKit
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import YenVT
 #endif
 
@@ -11,7 +11,7 @@ extension YEN {
 
     /// The exit status of a `+action` that YEN answers itself, or nil when the engine must look at the arguments.
     static func answerAction(_ arguments: [UnsafeMutablePointer<CChar>?]) -> Int32? {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         let names = arguments.dropFirst().compactMap { $0.map { String(cString: $0) } }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         return MainActor.assumeIsolated {
@@ -31,7 +31,7 @@ extension YEN {
     }
 
     struct PaneFactory {
-        let app: yen_app_t
+        let app: App
 
         @MainActor func make(_ config: SurfaceConfiguration?, uuid: UUID? = nil) -> SurfaceView {
             SurfaceView(app, baseConfig: config, uuid: uuid)
@@ -39,7 +39,7 @@ extension YEN {
 
         /// Start the pane that a view shows. Nil when it could not start.
         @MainActor func open(_ config: SurfaceConfiguration, in view: SurfaceView) -> (any Surface)? {
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if DirectSurface.isEnabled {
                 do { return try DirectSurface(config, in: view) } catch {
                     logger.error("A direct pane could not be made: \(error, privacy: .public)")
@@ -47,14 +47,16 @@ extension YEN {
                 }
             }
             #endif
+            guard let app = app.startEngine() else { return nil }
             return config.withCValue(view: view) { yen_surface_new(app, &$0) }.map(EngineSurface.init(cSurface:))
         }
     }
 }
 
 extension YEN.App {
-    var paneFactory: YEN.PaneFactory? { app.map { YEN.PaneFactory(app: $0) } }
+    var paneFactory: YEN.PaneFactory? { readiness == .ready ? YEN.PaneFactory(app: self) : nil }
 
+    #if !YEN_TYPED_CONFIG
     var hasGlobalKeybinds: Bool {
         guard let app else { return false }
         return yen_app_has_global_keybinds(app)
@@ -70,14 +72,22 @@ extension YEN.App {
             return yen_config_key_is_binding(config, key) && yen_app_key(app, key)
         }
     }
+    #endif
 
     func setDarkMode(_ dark: Bool) {
+        #if YEN_DIRECT_PANES
+        guard let app else {
+            if dark != (config.scheme == .dark) { reloadConfig(soft: true) }
+            return
+        }
+        #else
         guard let app else { return }
+        #endif
         yen_app_set_color_scheme(app, dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
     }
 
     @MainActor func blurBackground(of window: NSWindow) {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         WindowBlur.set(config.settings.values(config.scheme), on: window)
         #else
         guard let app else { return }

@@ -109,11 +109,18 @@ export function brandingTree(repoRoot: string): string {
 	return root;
 }
 
-export function runBranding(root: string): { status: number; out: string } {
+export function runBranding(
+	root: string,
+	env: Record<string, string> = {},
+): { status: number; out: string } {
 	const r = spawnSync(
 		"/bin/bash",
 		[join(root, "scripts/04-verify-branding.sh")],
-		{ encoding: "utf8", cwd: root },
+		{
+			encoding: "utf8",
+			cwd: root,
+			env: { ...process.env, YEN_ALLOW_MISSING_VENDOR_TREE: "", ...env },
+		},
 	);
 	return { status: r.status ?? -1, out: `${r.stdout}${r.stderr}` };
 }

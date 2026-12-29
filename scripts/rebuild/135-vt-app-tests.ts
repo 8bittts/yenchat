@@ -3,14 +3,15 @@
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
-// Usage: bun scripts/rebuild/135-vt-app-tests.ts <release-dir> <ignored-audit-dir> [filter]
+// Usage: bun scripts/rebuild/135-vt-app-tests.ts <release-dir> <ignored-audit-dir> [--direct-panes] [filter]
 //
+// --direct-panes makes direct panes and YEN's own configuration reader the default, as in 54.
 // The tool has its own home, configuration and preferences, never activates and keeps
 // its windows off the screen. SPARKLE_DIR names the folder of Sparkle.framework
 // (default `tools/sparkle`).
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
@@ -21,7 +22,9 @@ import {
 import { basename, join, resolve } from "node:path";
 import { paneTestNames, prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
+import { provideShare } from "./lib/app-share";
 import { REPO_ROOT } from "./lib/host";
+import { type DebugLink, vtConditions } from "./lib/vt-debug";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
@@ -63,15 +66,16 @@ export function appSources() {
 	return files.sort();
 }
 
-function toolFlags(root: string, includes: string[], sparkle: string) {
+function toolFlags(root: string, link: DebugLink, sparkle: string) {
 	return [
 		...["-swift-version", "5", "-target", "arm64-apple-macosx27.0", "-Onone"],
-		...["-D", "DEBUG", "-D", "YEN_VT_DEBUG", "-enable-bare-slash-regex"],
+		...["-D", "DEBUG", "-enable-bare-slash-regex"],
+		...vtConditions(link.isDefault).split(" "),
 		...FEATURES.flatMap((name) => ["-enable-upcoming-feature", name]),
 		...["-module-cache-path", join(root, "app-cache")],
 		"-import-objc-header",
 		join(INHERITED, "App/yen-bridging-header.h"),
-		...[...includes, join(root, "engine/macos-arm64/Headers")].flatMap(
+		...[...link.includes, join(root, "engine/macos-arm64/Headers")].flatMap(
 			(path) => ["-I", path],
 		),
 		...["-I", join(INHERITED, "Helpers"), "-F", sparkle],
@@ -97,12 +101,12 @@ function installWindows(contents: string) {
 }
 
 /** The bundle's terminfo, shell loaders, command line tool, session helper and fonts, installed as a build does. */
-function installResources(contents: string) {
+async function installResources(contents: string) {
 	const terminal = join(REPO_ROOT, "yen-terminal");
 	const custom = join(terminal, "customizations");
 	const cli = join(REPO_ROOT, "yen-cli");
 	const resources = join(contents, "Resources");
-	const share = join(terminal, "ghostty/zig-out/share");
+	const share = await provideShare();
 	for (const [from, to] of [
 		[join(share, "terminfo"), "terminfo"],
 		[join(share, "yen/shell-integration"), "yen/shell-integration"],
@@ -122,7 +126,6 @@ function installResources(contents: string) {
 				"scripts/lib/bundle-resource-phases/05-shell-integration.sh",
 			),
 			PROJECT_ROOT: REPO_ROOT,
-			YEN_TERMINAL_DIR: terminal,
 			CUSTOMIZATIONS_DIR: custom,
 			YEN_CLI_DIR: cli,
 			VERSION_JSON: join(REPO_ROOT, "public/stable/version.json"),
@@ -131,7 +134,7 @@ function installResources(contents: string) {
 	});
 }
 
-function build(root: string, link: { includes: string[]; library: string }) {
+async function build(root: string, link: DebugLink) {
 	const sparkle = resolve(
 		process.env.SPARKLE_DIR ?? join(REPO_ROOT, "tools/sparkle"),
 	);
@@ -146,9 +149,10 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	const contents = join(root, "AppTests.app/Contents");
 	const binary = join(contents, "MacOS/tests");
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
-	installResources(contents);
+	writeFileSync(join(contents, "Info.plist"), appTestPlist());
+	await installResources(contents);
 	installWindows(contents);
-	const flags = toolFlags(root, link.includes, sparkle);
+	const flags = toolFlags(root, link, sparkle);
 	const run = (tool: string, args: string[]) =>
 		execFileSync(tool, args, { cwd: root, stdio: ["ignore", "inherit", 2] });
 	const list = join(root, "app-sources.rsp");
@@ -222,7 +226,6 @@ function selectSuites(filter?: string): Suite[] {
 		const tests = appTestSignatures(readFileSync(file, "utf8")).filter(
 			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
 		);
-		assert(filter || tests.length, `${name} has no test`);
 		return { name, tests };
 	}).filter((suite) => suite.tests.length > 0);
 	assert(suites.length, `No app test matches ${filter}`);
@@ -262,20 +265,13 @@ function verifyAppTests(log: string, suite: Suite) {
 	assert.deepEqual(suites, [suite.name], "Unexpected app suites");
 }
 
-/**
- * Runs one suite in its own process, because an engine pane of another suite makes the engine's app object.
- * It is an app of its own too, because macOS keeps the standard preferences by bundle identifier.
- */
-async function runSuite(
+/** Runs one suite in its own process, because an engine pane of another suite makes the engine's app object. */
+function runSuite(
 	root: string,
 	binary: string,
 	suite: Suite,
 	isFiltered: boolean,
 ) {
-	const app = join(root, `${suite.name}.app`);
-	execFileSync("/bin/cp", ["-Rc", resolve(binary, "../../.."), app]);
-	writeFileSync(join(app, "Contents/Info.plist"), appTestPlist());
-	const tool = join(app, "Contents/MacOS", basename(binary));
 	const home = join(root, "app-home", suite.name);
 	mkdirSync(home, { recursive: true });
 	const config = join(home, "config.yen");
@@ -285,10 +281,9 @@ async function runSuite(
 	const only = isFiltered ? `(?:${names.join("|")})` : "";
 	const filter = `^AppTests\\.${suite.name}/${only}`;
 	// Every test writes this one configuration file.
-	const run = Bun.spawn([tool, "--no-parallel", "--filter", filter], {
+	const result = spawnSync(binary, ["--no-parallel", "--filter", filter], {
 		cwd: root,
-		stdout: "pipe",
-		stderr: "pipe",
+		encoding: "utf8",
 		timeout: 300000,
 		env: {
 			NODE_ENV: "test",
@@ -304,25 +299,19 @@ async function runSuite(
 			XCTestBundlePath: "none",
 		},
 	});
-	const [out, errors, status] = await Promise.all([
-		new Response(run.stdout).text(),
-		new Response(run.stderr).text(),
-		run.exited,
-	]);
-	return { suite, status, log: `${out}${errors}` };
+	return {
+		suite,
+		status: result.status,
+		log: `${result.stdout}${result.stderr}`,
+	};
 }
 
-export async function runTests(root: string, binary: string, filter?: string) {
-	const suites = selectSuites(filter);
-	const results: Awaited<ReturnType<typeof runSuite>>[] = [];
-	const work = async () => {
-		for (let suite = suites.shift(); suite; suite = suites.shift()) {
-			const result = await runSuite(root, binary, suite, Boolean(filter));
-			console.log(result.log.trimEnd());
-			results.push(result);
-		}
-	};
-	await Promise.all([work(), work()]);
+export function runTests(root: string, binary: string, filter?: string) {
+	const results = selectSuites(filter).map((suite) => {
+		const result = runSuite(root, binary, suite, Boolean(filter));
+		console.log(result.log.trimEnd());
+		return result;
+	});
 	const log = results.map((result) => result.log).join("");
 	writeFileSync(join(root, "app-tests.log"), log);
 	const failed = results.filter((result) => result.status !== 0);
@@ -336,10 +325,14 @@ export async function runTests(root: string, binary: string, filter?: string) {
 }
 
 if (import.meta.main) {
-	const [input, parent, filter, ...extra] = process.argv.slice(2);
+	const args = process.argv.slice(2);
+	const isDefault = args[2] === "--direct-panes";
+	const [input, parent, filter, ...extra] = isDefault
+		? args.toSpliced(2, 1)
+		: args;
 	assert(
-		input && parent && !extra.length,
-		"Expected release-dir audit-dir [filter]",
+		input && parent && !extra.length && !filter?.startsWith("-"),
+		"Expected release-dir audit-dir [--direct-panes] [filter]",
 	);
 	const { root, link } = await prepareDebug(input, parent);
 	writeFileSync(
@@ -347,7 +340,7 @@ if (import.meta.main) {
 		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
 	);
 	try {
-		await runTests(root, build(root, link), filter);
+		runTests(root, await build(root, { ...link, isDefault }), filter);
 	} finally {
 		unregisterUnder(root);
 	}

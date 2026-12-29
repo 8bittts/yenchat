@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
@@ -60,6 +61,57 @@ test("VT flags never reach a candidate or test action", () => {
 			library: "/$(OTHER)",
 		}),
 	).toThrow();
+});
+test("one option makes direct panes the default, in a Debug or a Release app", () => {
+	const direct = [...args, "--direct-panes"];
+	expect(vt.vtRequest(direct)).toBe("signed");
+	expect(vt.vtRequest(["--direct-panes", ...args])).toBe("signed");
+	const release = direct.with(1, "ReleaseLocal");
+	expect(vt.vtRequest(release)).toBe("signed");
+	for (const invalid of [
+		["--direct-panes"],
+		["--config", "ReleaseLocal", "--action", "build", "--direct-panes"],
+		[...direct, "--direct-panes"],
+		direct.with(1, "Release"),
+		direct.with(3, "build-for-testing"),
+	])
+		expect(() => vt.vtRequest(invalid)).toThrow();
+	const swift = (config: string, isDefault: boolean) =>
+		xcodebuildArgs("/scratch", config, "build", { ...link, isDefault }).find(
+			(arg) => arg.startsWith("OTHER_SWIFT_FLAGS="),
+		);
+	for (const config of ["Debug", "ReleaseLocal"])
+		expect(swift(config, true)).toBe(
+			'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -D YEN_DIRECT_PANES -D YEN_TYPED_CONFIG -I "/test folder/modules" -I "/test folder/headers"',
+		);
+	expect(swift("Debug", false)).not.toMatch(/YEN_DIRECT_PANES|YEN_TYPED/);
+	expect(() => swift("ReleaseLocal", false)).toThrow();
+	expect(() => swift("Release", true)).toThrow();
+});
+test("no source of the app limits a direct pane to a Debug build", () => {
+	const limited = ["yen-app/inherited", "yen-terminal/overlays"].flatMap(
+		(root) =>
+			[...new Bun.Glob("macos/**/*.swift").scanSync({ cwd: root })].filter(
+				(file) =>
+					/#if .*DEBUG && YEN_VT_DEBUG/.test(
+						readFileSync(join(root, file), "utf8"),
+					),
+			),
+	);
+	expect(limited).toEqual([]);
+});
+test("only a build with the library gives Hide Find Bar a key", () => {
+	const delegate = "yen-terminal/overlays/macos/Sources/App/AppDelegate.swift";
+	const source = (option: string) =>
+		spawnSync("/usr/bin/unifdef", [option, delegate], { encoding: "utf8" })
+			.stdout;
+	const plain = source("-UYEN_VT_DEBUG");
+	const item = /"end_search": (\w+),/.exec(plain)?.[1];
+	const getter = `private var ${item}: NSMenuItem?`;
+	expect(plain).toContain(`${getter} {\n        nil\n    }`);
+	expect(source("-DYEN_VT_DEBUG")).toContain(
+		`${getter} {\n        menuHideFindBar\n    }`,
+	);
 });
 test("ordinary products cannot share a work folder with a VT build", () => {
 	const root = mkdtempSync(join(tmpdir(), "yen-vt-work-"));

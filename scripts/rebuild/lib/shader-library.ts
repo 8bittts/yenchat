@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
+import { withFolderLock } from "./folder-lock";
 import { REPO_ROOT } from "./host";
 import { fileHashes, verifyInput } from "./vt-inputs";
 
@@ -60,9 +61,11 @@ export async function provideShaderFramework(
 	pin = readShaderPins().library,
 ) {
 	const library = join(root, shaderSlice, shaderLibrary);
-	if (!existsSync(library) || sha256(readFileSync(library)) !== pin)
-		await build();
-	return verifyShaderFramework(root, pin);
+	return withFolderLock(dirname(root), 600, async () => {
+		if (!existsSync(library) || sha256(readFileSync(library)) !== pin)
+			await build();
+		return verifyShaderFramework(root, pin);
+	});
 }
 
 /** Text that a shipped file must not hold: a home, temporary or build path, or the upstream name. */

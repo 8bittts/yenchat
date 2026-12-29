@@ -538,7 +538,21 @@ function addMainGroups(
 }
 
 /** The project text: the model's settings, resources and scripts over the synchronized folders. */
-export function renderProject(model: ProjectModel): string {
+/** Take YENKit out of the project, and let it stand outside `base`, the folder its paths start at. */
+function removeEngine(objects: Record<string, PDict>, base: string): void {
+	const engine: string[] = [ID.engineRef, ID.engineBuild];
+	for (const id of engine) delete objects[id];
+	for (const object of Object.values(objects))
+		for (const key of ["children", "files"]) {
+			const list = object[key];
+			if (Array.isArray(list))
+				object[key] = list.filter((id) => !engine.includes(String(id)));
+		}
+	(objects[ID.project] as PDict).projectDirPath = base;
+}
+
+/** The project file; with `base` it is of an app without the engine, for a copy outside yen-app. */
+export function renderProject(model: ProjectModel, base?: string): string {
 	const objects: Record<string, PDict> = {};
 	const names = new Map<string, string>();
 	addGroups(objects, names);
@@ -549,6 +563,7 @@ export function renderProject(model: ProjectModel): string {
 		addTarget(objects, model, name, names);
 	addProject(objects, model);
 	addMainGroups(objects, model, names);
+	if (base) removeEngine(objects, base);
 	return writePbxproj(
 		{ rootObject: ID.project, objectVersion: "70" },
 		objects,

@@ -545,6 +545,10 @@ export const ACTION_PROOFS = [
 		"resize_split equalize_splits",
 	),
 	effect(
+		"DirectSurfaceTests.theInspectorActionShowsAndHidesIt DirectWindowTests.theInspectorActionShowsThePanelsOfADirectPane DirectSurfaceTests.eachInspectorPanelShowsItsValues",
+		"inspector",
+	),
+	effect(
 		`${WINDOW_REQUEST} DirectWindowTests.aZoomedPaneFillsTheWindow`,
 		"toggle_split_zoom",
 	),

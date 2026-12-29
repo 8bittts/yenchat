@@ -33,7 +33,7 @@ struct ServiceNotificationResponseRoutingTests {
     /// Focus and close remove the notifications a pane has recorded, as in Ghostty.
     @MainActor
     @Test func aPaneRecordsItsNotificationUntilItGainsFocus() throws {
-        let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 60"
         let pane = YEN.SurfaceView(app, baseConfig: config)

@@ -90,7 +90,7 @@ function verified(copy: string): string[] {
 }
 
 /** The log of 27, with each mode's full result line before the closing line. */
-function memoryRun(
+export function memoryRun(
 	logs: string,
 	debugWork: string,
 ): WindowRecord["settings_memory"] {

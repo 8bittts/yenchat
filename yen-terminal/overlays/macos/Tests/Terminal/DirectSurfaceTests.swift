@@ -1,14 +1,27 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import AppKit
+import SwiftUI
 import Testing
 import YENKit
 import YenVT
 @testable import YEN
 
+/// The tests put no window on the screen, so a test says when it can be seen.
+private final class CoveredWindow: NSWindow {
+    var isSeen = false {
+        didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
+    }
+    override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
+}
+
 /// Panes on YEN's own engine behind the app's own view, in windows that never reach the screen.
 @MainActor
 @Suite(.serialized)
-struct DirectSurfaceTests {
+struct DirectSurfaceTests: DirectAppTests {
+    let app: YEN.App
+
+    init() throws { app = try #require((NSApp.delegate as? AppDelegate)?.yen) }
+
     /// The app's view with a stand-in for the system's input method.
     private final class TypingView: YEN.SurfaceView {
         var inputMethod: (NSEvent) -> Void = { _ in }
@@ -33,14 +46,14 @@ struct DirectSurfaceTests {
     @MainActor
     private final class Pane {
         let view: TypingView
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: .titled,
-                              backing: .buffered, defer: true)
+        let window = CoveredWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: .titled,
+                                   backing: .buffered, defer: true)
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
 
         init(_ command: String, direct: Bool = true) throws {
             UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
             defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
-            let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+            let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
             config.environmentVariables["PANE_TEST"] = "from the app"
@@ -56,8 +69,8 @@ struct DirectSurfaceTests {
             await until { self.view.surfaceModel?.contents(visibleOnly: false).contains(text) == true }
         }
 
-        func until(_ condition: () -> Bool) async -> Bool {
-            let end = ContinuousClock.now + .seconds(20)
+        func until(within limit: Duration = .seconds(20), _ condition: () -> Bool) async -> Bool {
+            let end = ContinuousClock.now + limit
             while !condition() {
                 guard ContinuousClock.now < end else { return false }
                 try? await Task.sleep(for: .milliseconds(20))
@@ -359,6 +372,22 @@ struct DirectSurfaceTests {
         }
     }
 
+    /// `YENDirectPanes` can put a pane on the engine in every build with direct panes.
+    @Test func workForEveryPaneReachesAPaneOnTheEngine() async throws {
+        UserDefaults.yen.set(false, forKey: YEN.DirectSurface.settingKey)
+        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 60"
+        let controller = TerminalController.newWindow(app, withBaseConfig: config)
+        keep(controller)
+        defer { close(controller) }
+        try #require(await until { controller.focusedSurface?.window != nil })
+        let pane = try #require(controller.focusedSurface?.surfaceModel as? YEN.EngineSurface)
+        let before = try #require(pane.splitConfiguration().fontSize)
+        #expect(YEN.DirectSurface.application(.everyPane("increase_font_size:2")))
+        #expect(await until { pane.splitConfiguration().fontSize == before + 2 })
+    }
+
     /// What VoiceOver reads from a pane: the text, its lines and ranges, and the selection.
     private struct Spoken: Equatable {
         let text, selected: String?
@@ -602,6 +631,65 @@ struct DirectSurfaceTests {
         #expect(app.config.settings.values(.light).fontSize == 18)
     }
 
+    /// An engine pane frees itself later, and its app object must then still exist, as in the app.
+    private static var keptApp: YEN.App?
+
+    /// The engine's app object serves only the engine's panes. Without it a reload and a new appearance still reach
+    /// everything that listens, once each (src/App.zig updateConfig and colorSchemeEvent).
+    @Test func theAppNeedsTheEnginesObjectOnlyForAnEnginePane() throws {
+        let shared = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let folder = NSTemporaryDirectory() + "app-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, text) in [("day", "background = #ffffff\n"), ("night", "background = #101010\n"), ("own", "")] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name)"))
+        }
+        let before = NSApp.effectiveAppearance.isDark
+        NSApp.appearance = NSAppearance(named: .aqua)
+        let app = YEN.App(configPath: folder + "/own")
+        Self.keptApp = app
+        nonisolated(unsafe) var heard: [YEN.Config?] = []
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            if $0.object == nil { heard.append($0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config) }
+        }
+        defer {
+            NotificationCenter.default.removeObserver(token)
+            NSApp.appearance = nil
+            shared.setDarkMode(before)
+            shared.reloadConfig()
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        func green() -> Int? {
+            NSColor(app.config.backgroundColor).usingColorSpace(.sRGB).map { Int(($0.greenComponent * 255).rounded()) }
+        }
+        #expect(app.readiness == .ready && app.paneFactory != nil)
+
+        try Data("theme = light:\(folder)/day,dark:\(folder)/night\n".utf8).write(to: URL(fileURLWithPath: folder + "/own"))
+        app.reloadConfig()
+        #expect(heard.count == 1 && heard.last! === app.config && green() == 255)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        for _ in 1...2 { app.setDarkMode(true) }
+        #expect(heard.count == 2 && heard.last! === app.config && green() == 16)
+
+        func pane(direct: Bool) -> YEN.SurfaceView? {
+            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
+            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            var config = YEN.SurfaceConfiguration()
+            config.command = "/bin/sleep 60"
+            return app.paneFactory?.make(config)
+        }
+        #expect(pane(direct: true)?.surfaceModel is YEN.DirectSurface)
+        #if YEN_DIRECT_PANES
+        #expect(app.app == nil)
+        #endif
+        #expect(pane(direct: false)?.surfaceModel is YEN.EngineSurface)
+        #expect(app.app != nil && green() == 16)
+
+        // Both kinds of pane hear a reload once.
+        heard = []
+        app.reloadConfig()
+        #expect(heard.count == 1 && heard.last! === app.config && green() == 16)
+    }
+
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
     private func hexPane(_ modes: String = "", direct: Bool = true) async throws -> Pane {
         let script = #"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#
@@ -758,6 +846,178 @@ struct DirectSurfaceTests {
         #expect(pane.surface?.contents(visibleOnly: false).contains("two") == false)
         question.complete()
         #expect(await pane.shows("two"))
+    }
+
+    @Test func theInspectorActionShowsAndHidesIt() async throws {
+        let pane = try Pane("/bin/cat")
+        defer { pane.surface?.host.close() }
+        let surface = try #require(pane.surface)
+        surface.send(.toggleInspector)
+        #expect(pane.view.inspectorVisible)
+        #expect(surface.perform(action: "inspector:show") && pane.view.inspectorVisible)
+        #expect(surface.perform(action: "inspector:hide") && !pane.view.inspectorVisible)
+        #expect(surface.perform(action: "inspector:toggle") && pane.view.inspectorVisible)
+    }
+
+    /// Each row speaks its label and its value, so VoiceOver finds what the view shows.
+    @Test(arguments: [
+        (YEN.DirectInspectorView.Panel.terminal, "Event Mode", "button"), (.terminal, "?2004", "bracketed_paste, on"),
+        (.screen, "Position (x, y)", "(5, 0)"), (.cell, "Codepoint", "U+0052 R"), (.pages, "Viewport", "active"),
+        (.surface, "Click State", "none"),
+    ]) func eachInspectorPanelShowsItsValues(panel: YEN.DirectInspectorView.Panel, label: String, value: String) async throws {
+        let pane = try Pane(#"/bin/sh -c "printf '\\033[H\\033[2J\\033[3J\\033[?1002;2004hREADY'; sleep 60""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        try await inspecting(pane, panel) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains("\(label), \(value)") }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test func theInspectorReadsOnceInACoveredWindowAndGoesOnWhenItIsSeen() async throws {
+        let pane = try Pane(#"/bin/sh -c "stty raw -echo; printf '\\033[H\\033[2J\\033[3JREADY'; exec cat -v""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        try await inspecting(pane, .screen) { inspector in
+            @MainActor func at(_ column: Int) -> Bool { spoken(in: inspector).contains("Position (x, y), (\(column), 0)") }
+            #expect(await pane.until { at(5) }, "\(spoken(in: inspector))")
+            host.send(text: "a")
+            #expect(await pane.shows("READYa"))
+            #expect(await !pane.until(within: .milliseconds(600)) { at(6) })
+            pane.window.isSeen = true
+            #expect(await pane.until { at(6) }, "\(spoken(in: inspector))")
+            pane.window.isSeen = false
+            try await Task.sleep(for: .milliseconds(300))
+            host.send(text: "b")
+            #expect(await pane.shows("READYab"))
+            #expect(await !pane.until(within: .milliseconds(600)) { at(7) })
+            // The pane moves to another window and has none for a moment.
+            pane.view.removeFromSuperview()
+            try await Task.sleep(for: .milliseconds(300))
+            let other = CoveredWindow(contentRect: pane.window.frame, styleMask: .titled, backing: .buffered, defer: true)
+            other.isReleasedWhenClosed = false
+            other.isSeen = true
+            other.contentView?.addSubview(pane.view)
+            #expect(await pane.until { at(7) }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test func theKeyboardPanelShowsEachKeyAndKeepsNoneAfterwards() async throws {
+        let pane = try Pane("/bin/sh -c \"stty raw -echo; printf READY; exec cat -v\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordKeys(true) { false }
+        for text in ["a", "a"] { _ = host.send(HostKey(keyCode: 0, action: .press, text: text, unshifted: 0x61)) }
+        let key = "Press: key_a, UTF-8: U+61  PTY: a"
+        try await inspecting(pane, .keyboard) { inspector in
+            #expect(await pane.until { spoken(in: inspector).filter { $0 == key }.count == 2 }, "\(spoken(in: inspector))")
+        }
+        #expect(await pane.until { host.recordedKeys.isEmpty }, "A closed panel keeps no keys")
+    }
+
+    @Test func theTerminalIOPanelShowsEachEventAndKeepsNoneAfterwards() async throws {
+        let pane = try Pane(#"/bin/sh -c "stty raw -echo; printf READY; exec cat""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        pane.window.isSeen = true
+        try await inspecting(pane, .output) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Waiting for output") } }, "\(spoken(in: inspector))")
+            host.send(text: "a\u{7}")
+            #expect(await pane.until { spoken(in: inspector).contains("2  execute, BEL (0x7)") }, "\(spoken(in: inspector))")
+            #expect(!spoken(in: inspector).contains { $0.contains("print, ") }, "Text shows only when the person asks for it")
+        }
+        #expect(await pane.until { host.recordedOutput.isEmpty }, "A closed panel keeps no output")
+    }
+
+    @Test func theTerminalIOPanelSaysWhyItKeepsNothing() async throws {
+        let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; read -r line; stty echo; sleep 60\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        pane.window.isSeen = true
+        try await inspecting(pane, .output) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording is paused") } }, "\(spoken(in: inspector))")
+            host.send(text: "secret\r")
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording stopped") } }, "\(spoken(in: inspector))")
+            #expect(await pane.until { host.canResumeOutput && !spoken(in: inspector).contains { $0.contains("You can resume when") } })
+        }
+    }
+
+    @Test func theTerminalIOPanelSaysWhenResumeWorks() async throws {
+        let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; exec sleep 60\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        pane.window.isSeen = true
+        try await inspecting(pane, .output) { inspector in
+            host.send(text: "secret\r")
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("You can resume when") } }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test(arguments: [YEN.DirectInspectorView.Panel.keyboard, .output])
+    func aRecordingPanelSaysThatTheProgramHasEnded(panel: YEN.DirectInspectorView.Panel) async throws {
+        let pane = try Pane("/bin/sh -c \"echo READY\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.until { pane.surface?.host.processExited == true })
+        try await inspecting(pane, panel) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("The program has ended") } }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test func theTerminalIOPanelKeepsNothingWhileItsWindowIsCovered() async throws {
+        let pane = try Pane(#"/bin/sh -c "stty raw -echo; printf READY; exec cat""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        try await inspecting(pane, .output) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Waiting for output") } }, "\(spoken(in: inspector))")
+            host.send(text: "a\u{7}")
+            #expect(await pane.shows("READYa"))
+            pane.window.isSeen = true
+            try await Task.sleep(for: .milliseconds(300))
+            host.send(text: "b\r")
+            #expect(await pane.until { !host.recordedOutput.isEmpty })
+            #expect(host.recordedOutput.map(\.text) == ["CR (0xD)"])
+        }
+    }
+
+    /// A segmented control with 7 names is wider than a narrow split.
+    @Test func theInspectorFitsInANarrowSplit() throws {
+        let pane = try Pane("/bin/sleep 60")
+        defer { pane.surface?.host.close() }
+        let host = try #require(pane.surface?.host)
+        for panel in YEN.DirectInspectorView.Panel.allCases {
+            let width = NSHostingController(rootView: YEN.DirectInspectorView(pane: host, panel: panel))
+                .sizeThatFits(in: CGSize(width: 240, height: 600)).width
+            #expect(width <= 240, "\(panel.rawValue): \(width)")
+        }
+    }
+
+    @Test func theKeyboardPanelSaysThatAPasswordPausesIt() async throws {
+        let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; read -r line\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        try await inspecting(pane, .keyboard) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording is paused") } },
+                    "\(spoken(in: inspector))")
+        }
+    }
+
+    private func inspecting(_ pane: Pane, _ panel: YEN.DirectInspectorView.Panel,
+                            _ body: (NSView) async throws -> Void) async throws {
+        let host = try #require(pane.surface?.host)
+        let inspector = NSHostingView(rootView: YEN.DirectInspectorView(pane: host, panel: panel))
+        inspector.frame = NSRect(x: 0, y: 0, width: 600, height: 3000)
+        pane.window.contentView?.addSubview(inspector)
+        try await asAccessibilityClient { try await body(inspector) }
+        inspector.removeFromSuperview()
     }
 
     @Test func aClipboardQuestionShowsAPictureAndCanBeRemembered() throws {

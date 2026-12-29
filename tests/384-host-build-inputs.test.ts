@@ -18,9 +18,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
 	buildDeclaredEngine,
+	hostOptions,
 	hostScript,
+	keepTrace,
+	stampLine,
 } from "../scripts/rebuild/86-candidate-root";
 import {
+	CANDIDATE_HOST_TOOLS,
 	HOST_BUNDLE,
 	HOST_WORK,
 } from "../scripts/rebuild/lib/candidate-root-build";
@@ -60,7 +64,7 @@ function checkout(
 	dirs.push(dir);
 	put(join(dir, "yen-app/YEN.xcodeproj/project.pbxproj"));
 	put(join(dir, "yen-app/engine.json"), "{}\n");
-	put(join(dir, "yen-app/engine-share.json"), "{}\n");
+	put(join(dir, "yen-app/share.json"), "{}\n");
 	put(join(dir, "scripts/lib/host-app.sh"), readFileSync(LIBRARY, "utf8"));
 	if (log) put(join(dir, "app.log"), log.map((l) => `${l}\n`).join(""));
 	mkdirSync(join(dir, METADATA), { recursive: true });
@@ -93,26 +97,24 @@ function buildHost(dir: string, option = "--clean") {
 
 /** The host step of the candidate build (86), as 86 writes it. */
 const buildCandidate = (dir: string) =>
-	bash(
-		dir,
-		hostScript(dir, join(dir, "work"), ["--clean", "--disk-margin-gib", "3"]),
-	);
+	bash(dir, hostScript(dir, join(dir, "work"), hostOptions(false, null)));
 
 /** The build phase of build-release.sh. */
-function buildRelease(dir: string) {
+function buildRelease(dir: string, withoutEngine = false) {
 	const intents = "yen-terminal/overlays/macos/Sources/Features/App Intents";
 	for (const name of ["KeybindIntent", "GetTerminalDetailsIntent"])
 		put(
 			join(dir, intents, `${name}.swift`),
 			readFileSync(join(root, intents, `${name}.swift`), "utf8"),
 		);
-	mkdirSync(join(dir, "yen-terminal/ghostty"), { recursive: true });
+	if (!withoutEngine)
+		mkdirSync(join(dir, "yen-terminal/ghostty"), { recursive: true });
 	mkdirSync(join(dir, "yen-terminal/customizations"), { recursive: true });
 	return bash(
 		dir,
 		`set -eo pipefail
 REPO_ROOT="$1" YEN_HOST_WORK="$1/work" SCRIPT_DIR="$1/yen-terminal/customizations"
-LOCAL_BUILD=false VERSION=2.000 VERSION_SEMVER=2.0.0
+LOCAL_BUILD=false WITHOUT_ENGINE=${withoutEngine} VERSION=2.000 VERSION_SEMVER=2.0.0
 source "$1/scripts/lib/host-app.sh"
 zip_notify() { :; }
 setup_zig_sdk_workaround() { :; }
@@ -156,10 +158,86 @@ describe("the host build", () => {
 		expect(called(dir, "bun")).toBe(command(dir));
 	});
 
+	test("without the engine, builds no engine, admits none and needs no engine tree", () => {
+		const own = command("DIR").replace(
+			"--admit-rebuilt-engine",
+			"--without-engine",
+		);
+		for (const build of [
+			(dir: string) => buildHost(dir, "--without-engine --clean"),
+			(dir: string) => buildRelease(dir, true),
+			(dir: string) =>
+				bash(dir, hostScript(dir, join(dir, "work"), hostOptions(true, null))),
+		]) {
+			const dir = checkout(RECEIPTS);
+			const r = build(dir);
+			expect(r.status, r.stderr).toBe(0);
+			expect(called(dir, "bun").replace(" --disk-margin-gib 3", "")).toBe(
+				own.replaceAll("DIR", dir),
+			);
+			expect(existsSync(join(dir, "zig-called"))).toBe(false);
+			expect(existsSync(join(dir, "yen-terminal/ghostty"))).toBe(false);
+		}
+	});
+
+	test("the candidate waits for the stamp of the build that it asked for", () => {
+		const line = (scratch: string) =>
+			`RAN|tracked-build|stamped host inputs files=12 scratch=${scratch}\n`;
+		const kinds = [
+			[false, null, "none"],
+			[false, "/t", "--trace-tools"],
+			[true, null, "--without-engine"],
+			[true, "/t", "--without-engine --trace-tools"],
+		] as const;
+		for (const [without, traced, scratch] of kinds)
+			for (const [, , other] of kinds)
+				expect(
+					stampLine(hostOptions(without, traced)).test(line(other)),
+					`${scratch} on ${other}`,
+				).toBe(scratch === other);
+	});
+
+	test("a trace without the engine leaves the pinned host tools, which the engine build needs too", () => {
+		const repo = mkdtempSync(join(tmpdir(), "yen-trace-"));
+		dirs.push(repo);
+		const clean = join(repo, "root");
+		mkdirSync(clean);
+		const pins = join(repo, CANDIDATE_HOST_TOOLS);
+		put(pins, "with msgfmt\n");
+		const own = keepTrace(repo, clean, true, "without msgfmt\n");
+		expect(readFileSync(pins, "utf8")).toBe("with msgfmt\n");
+		expect(own).toBe(join(clean, "host-tools-trace.json"));
+		expect(readFileSync(own, "utf8")).toBe("without msgfmt\n");
+		expect(keepTrace(repo, clean, false, "whole\n")).toBe(CANDIDATE_HOST_TOOLS);
+		expect(readFileSync(pins, "utf8")).toBe("whole\n");
+	});
+
+	test("a direct test build makes the app's resources first, and stops without them", () => {
+		for (const status of [0, 1]) {
+			const dir = checkout("", status);
+			const calls = join(dir, "calls");
+			for (const tool of ["bun", "xcodebuild"])
+				put(
+					join(dir, "bin", tool),
+					`#!/bin/bash\necho "${tool} \${1##*/}" >> "${calls}"\n${tool === "bun" ? `case "$1" in *143-app-share.ts) exit ${status};; esac` : ""}\n`,
+					0o755,
+				);
+			const r = bash(
+				dir,
+				'REPO_ROOT="$1"; source "$REPO_ROOT/scripts/lib/host-app.sh"; yen_build_for_testing -quiet',
+			);
+			expect(r.status, r.stderr).toBe(status);
+			const ran = readFileSync(calls, "utf8").trim().split("\n");
+			expect(ran.indexOf("bun 143-app-share.ts")).toBeGreaterThan(-1);
+			expect(ran.includes("xcodebuild -quiet")).toBe(status === 0);
+			if (status === 0) expect(ran.at(-1)).toBe("xcodebuild -quiet");
+		}
+	});
+
 	test("stops before xcodebuild without an input it checks the engine with", () => {
 		for (const gone of [
 			"yen-app/engine.json",
-			"yen-app/engine-share.json",
+			"yen-app/share.json",
 			"yen-app/YEN.xcodeproj/project.pbxproj",
 		]) {
 			const dir = checkout(RECEIPTS);

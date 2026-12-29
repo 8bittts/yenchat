@@ -1,6 +1,6 @@
 import SwiftUI
 import YENKit
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import YenVT
 #endif
 
@@ -42,12 +42,12 @@ extension YEN {
 
         convenience init(at path: String? = nil, finalize: Bool = true) {
             self.init(config: Self.loadConfig(at: path, finalize: finalize))
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             settings = Self.typedSettings(at: path)
             #endif
         }
 
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         /// The files of the last load, and the appearance this value answers for.
         private(set) var settings = HostSettings(font: Data(), fallbacks: .none)
         private(set) var scheme = YenVT.ColorScheme.light
@@ -123,6 +123,7 @@ extension YEN {
             return cfg
         }
 
+        #if !YEN_TYPED_CONFIG
         // MARK: - Keybindings
 
         /// Return the key equivalent for the given action. The action is the name of the action
@@ -140,7 +141,6 @@ extension YEN {
             return yen_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
         }
 
-        #if !YEN_TYPED_CONFIG
         // MARK: - Configuration Values
 
         /// For all of the configuration values below, see the associated YEN documentation for

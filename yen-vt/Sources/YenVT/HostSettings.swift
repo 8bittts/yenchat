@@ -22,6 +22,7 @@ public struct HostSettings: Sendable {
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
+        var shortcuts: [String: HostTrigger] = [:]
         var input = InputSettings()
         var paint = PaintSettings()
         /// Every other setting.
@@ -121,6 +122,7 @@ extension HostSettings.Resolved {
         windowResizeAllowed = values.vtWindowResizeAllowed
         notifications = values.desktopNotifications
         bindings = ConfigurationBindings(file)
+        shortcuts = BindingMap(bindings.root).hostShortcuts
         input = InputSettings(values)
         paint = PaintSettings(values)
         self.values = values

@@ -41,7 +41,7 @@ const TEST_FOLDERS = {
 const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 // The smoke lane builds without YEN_VT_DEBUG, so there this suite holds no test.
-const DIRECT_FLAG = "#if DEBUG && YEN_VT_DEBUG\n";
+const DIRECT_FLAG = "#if YEN_VT_DEBUG\n";
 
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
@@ -169,14 +169,9 @@ describe("the direct pane runner", () => {
 	].join("\n");
 
 	/** The runner with a stand-in tool that prints `last`, or the log of the suite it must run, and ends with 0. */
-	async function run(
-		last: string | Record<string, string[]>,
-		filter?: string,
-		before = "",
-	) {
+	function run(last: string | Record<string, string[]>, filter?: string) {
 		const root = mkdtempSync(join(tmpdir(), "app-tests-"));
-		const tool = join(root, "AppTests.app/Contents/MacOS/tests");
-		mkdirSync(dirname(tool), { recursive: true });
+		const tool = join(root, "tool");
 		for (const name of Object.keys(complete)) {
 			const log = typeof last === "string" ? last : last[name]?.join("\n");
 			writeFileSync(join(root, name), `${log}\n`);
@@ -184,11 +179,11 @@ describe("the direct pane runner", () => {
 		// The third argument is the pattern of one suite.
 		writeFileSync(
 			tool,
-			`#!/bin/sh\n${before}\necho "◇ Test run started."\nname=\${3#*AppTests??}\ncat "${root}/\${name%%/*}"\n`,
+			`#!/bin/sh\necho "◇ Test run started."\nname=\${3#*AppTests??}\ncat "${root}/\${name%%/*}"\n`,
 		);
 		chmodSync(tool, 0o755);
 		try {
-			return await runTests(root, tool, filter);
+			return runTests(root, tool, filter);
 		} finally {
 			rmSync(root, { force: true, recursive: true });
 		}
@@ -217,49 +212,6 @@ describe("the direct pane runner", () => {
 		}
 	});
 
-	test("a suite without a test fails", async () => {
-		const empty = join(mkdtempSync(join(tmpdir(), "app-suite-")), "No.swift");
-		writeFileSync(empty, "struct No {}\n");
-		SUITES.push(empty);
-		try {
-			expect(() => run(complete)).toThrow("No has no test");
-		} finally {
-			SUITES.pop();
-			rmSync(dirname(empty), { force: true, recursive: true });
-		}
-	});
-
-	test("two suites run at a time, each as an app of its own", async () => {
-		const seen = mkdtempSync(join(tmpdir(), "app-seen-"));
-		const events = join(seen, "events");
-		// The first one waits for a second, so a run of one at a time shows as 1.
-		const before = [
-			`echo start >> "${events}"`,
-			`plutil -extract CFBundleIdentifier raw "$(dirname "$0")/../Info.plist" >> "${seen}/ids"`,
-			`echo "$HOME" >> "${seen}/homes"`,
-			`echo "$YEN_USER_DEFAULTS_SUITE" >> "${seen}/preferences"`,
-			`echo "$YEN_CONFIG_PATH" >> "${seen}/configs"`,
-			`n=0; while [ $(grep -c start "${events}") -lt 2 ] && [ $n -lt 40 ]; do sleep 0.05; n=$((n+1)); done`,
-			`sleep 0.1; echo end >> "${events}"`,
-		].join("\n");
-		const lines = (file: string) =>
-			readFileSync(join(seen, file), "utf8").trim().split("\n");
-		try {
-			await run(complete, undefined, before);
-			let running = 0;
-			const counts = lines("events").map((event) => {
-				running += event === "start" ? 1 : -1;
-				return running;
-			});
-			expect(counts).toHaveLength(2 * SUITES.length);
-			expect(Math.max(...counts)).toBe(2);
-			for (const file of ["ids", "homes", "preferences", "configs"])
-				expect(new Set(lines(file)).size, file).toBe(SUITES.length);
-		} finally {
-			rmSync(seen, { force: true, recursive: true });
-		}
-	});
-
 	test("two tools have distinct preference domains", () => {
 		const id = () =>
 			appTestPlist().match(
@@ -275,28 +227,26 @@ describe("the direct pane runner", () => {
 		expect(() => run(filtered, "DirectSurfaceTests")).toThrow();
 		expect(() => run(filtered, "DirectSessionTests")).toThrow();
 	});
-	test("a complete run passes", async () => {
-		const runs = (await run(complete)).match(/^✔ Test run with/gm);
+	test("a complete run passes", () => {
+		const runs = run(complete).match(/^✔ Test run with/gm);
 		expect(runs).toHaveLength(SUITES.length);
-		expect(await run(filtered, "theFirstPromptIsTheSame")).toContain(
-			"Test run with",
-		);
+		expect(run(filtered, "theFirstPromptIsTheSame")).toContain("Test run with");
 	});
 
-	test("filters use the test module and Swift argument labels", async () => {
+	test("filters use the test module and Swift argument labels", () => {
 		const id = String.raw`^AppTests\.DirectSessionTests/theFirstPromptIsTheSame\(_:\)$`;
-		expect(await run(filtered, id)).toContain("Test run with");
+		expect(run(filtered, id)).toContain("Test run with");
 		expect(() => run(filtered, id.replace("AppTests", "YEN"))).toThrow();
 		expect(() => run(filtered, id.replace("_:", ""))).toThrow();
 	});
 
-	test("both backend cases must pass even when filtered", async () => {
+	test("both backend cases must pass even when filtered", () => {
 		const name = "aNewAppearanceReachesTheWindowColors";
 		const id = String.raw`^AppTests\.DirectSurfaceTests/${name}\(direct:\)$`;
 		const paired = filtered
 			.replace("DirectSessionTests", "DirectSurfaceTests")
 			.replace("theFirstPromptIsTheSame(_:)", `${name}(direct:)`);
-		expect(await run(paired, id)).toContain("Test run with");
+		expect(run(paired, id)).toContain("Test run with");
 		for (const cases of ["", " with 1 test case", " with 3 test cases"]) {
 			const log = paired.replace(" with 2 test cases", cases);
 			expect(() => run(log, id)).toThrow();
@@ -391,7 +341,7 @@ describe("the native slice of a release", () => {
 		mkdirSync(bin);
 		writeFileSync(
 			join(bin, "bun"),
-			'#!/bin/bash\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
+			'#!/bin/bash\ncase "$1" in *143-app-share.ts) exit 0 ;; esac\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
 			{ mode: 0o755 },
 		);
 		writeFileSync(

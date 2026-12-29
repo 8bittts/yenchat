@@ -30,9 +30,9 @@ export const REF_TREE = "yen-terminal/ghostty";
 export const OVERLAYS = "yen-terminal/overlays";
 export const ENGINE_ARTIFACT = `${REF_TREE}/macos/YENKit.xcframework`;
 export const ENGINE_HEADERS = `${ENGINE_ARTIFACT}/macos-arm64/Headers`;
-/** The engine build's install folder, which the bundle copies resources from. */
-export const ENGINE_SHARE = `${REF_TREE}/zig-out/share`;
-export const ENGINE_SHARE_FILE = `${HOST_DIR}/engine-share.json`;
+/** The terminal resources of the bundle (`scripts/rebuild/lib/app-share.ts`), and their digests. */
+export const SHARE = `${HOST_DIR}/share`;
+export const SHARE_FILE = `${HOST_DIR}/share.json`;
 
 export type FileClass =
 	| "inherited"

@@ -3,124 +3,20 @@ import GhosttyVt
 /// The key bindings as the engine lists them: in the order of its map, which moves the last entry into the place
 /// of a removed one.
 struct CLIBindings: Sendable {
-    private struct Leaf: Sendable {
-        let flags: Set<BindingDeclaration.Flag>
-        var actions: [String]
-    }
-
-    private enum Node: Sendable { case leader(Map), leaf(Leaf) }
-
-    private struct Map: Sendable {
-        var entries: [(trigger: BindingTrigger, name: String, node: Node)] = []
-
-        func index(_ trigger: BindingTrigger) -> Int? { entries.firstIndex { $0.trigger == trigger } }
-
-        mutating func remove(_ trigger: BindingTrigger) {
-            guard let index = index(trigger) else { return }
-            entries.swapAt(index, entries.count - 1)
-            entries.removeLast()
-        }
-
-        mutating func put(_ step: BindingTrigger.Parsed, _ node: Node) {
-            if let index = index(step.trigger) {
-                entries[index].node = node
-            } else {
-                entries.append((step.trigger, step.trigger.name(step.spelling), node))
-            }
-        }
-
-        /// Puts the leaf, or removes the binding without one. True when the leader above is now empty.
-        mutating func apply(_ path: ArraySlice<BindingTrigger.Parsed>, _ leaf: Leaf?) -> Bool {
-            guard let step = path.first else { return false }
-            if path.count == 1 {
-                if let leaf { put(step, .leaf(leaf)) } else { remove(step.trigger) }
-                return leaf == nil && entries.isEmpty
-            }
-            let old = index(step.trigger).map { entries[$0].node }
-            if case .leader(var map) = old {
-                let emptied = map.apply(path.dropFirst(), leaf)
-                put(step, .leader(map))
-                guard emptied else { return false }
-                remove(step.trigger)
-                return entries.isEmpty
-            }
-            remove(step.trigger)
-            var map = Map()
-            _ = map.apply(path.dropFirst(), leaf)
-            // Without a leader an unbound sequence of two keys gives the first key its action again, at the end.
-            guard leaf == nil && path.count == 2 else {
-                put(step, .leader(map))
-                return false
-            }
-            if let old { put(step, old) }
-            return false
-        }
-
-        mutating func chain(_ path: ArraySlice<BindingTrigger.Parsed>, _ action: String) {
-            guard let step = path.first, let index = index(step.trigger) else { return }
-            switch entries[index].node {
-            case .leaf(var leaf):
-                leaf.actions.append(action)
-                entries[index].node = .leaf(leaf)
-            case .leader(var map):
-                map.chain(path.dropFirst(), action)
-                entries[index].node = .leader(map)
-            }
-        }
-
-        var rows: [Row] {
-            entries.flatMap { entry -> [Row] in
-                let step = Step(entry.trigger, name: entry.name)
-                switch entry.node {
-                case .leader(let map): return map.rows.map { Row(chord: [step] + $0.chord, actions: $0.actions) }
-                case .leaf(let leaf): return [Row(chord: [step], actions: leaf.actions.map(Shown.text))]
-                }
-            }
-        }
-
-        func lines(_ prefix: String, flags: Bool) -> [String] {
-            entries.flatMap { entry -> [String] in
-                switch entry.node {
-                case .leader(let map): return map.lines(prefix + entry.name + ">", flags: flags)
-                case .leaf(let leaf):
-                    let shown = flags ? leaf.flags.map(\.rawValue).sorted().map { $0 + ":" }.joined() : ""
-                    return ["\(shown)\(prefix)\(entry.name)=\(leaf.actions[0])"]
-                        + leaf.actions.dropFirst().map { "chain=" + $0 }
-                }
-            }
-        }
-    }
-
-    private let root: Map
-    private let tables: [(name: String, map: Map)]
+    private let root: BindingMap
+    private let tables: [(name: String, map: BindingMap)]
 
     init(_ bindings: ConfigurationBindings) {
-        root = Self.map(bindings.root)
+        root = BindingMap(bindings.root)
         tables = bindings.tableNames.map { name in
-            (Shown.latin(name) + "/", bindings.table(named: name).map(Self.map) ?? Map())
+            (Shown.latin(name) + "/", bindings.table(named: name).map(BindingMap.init) ?? BindingMap())
         }
-    }
-
-    private static func map(_ table: BindingTable) -> Map {
-        var map = Map()
-        var last: [BindingTrigger.Parsed] = []
-        for declaration in table.log {
-            let action = declaration.action
-            switch declaration.target {
-            case .chain: map.chain(last[...], action.shown)
-            case .triggers(let path):
-                last = path
-                let leaf = Leaf(flags: declaration.flags, actions: [action.shown])
-                _ = map.apply(path[...], action.name == "unbind" ? nil : leaf)
-            }
-        }
-        return map
     }
 
     var isEmpty: Bool { root.entries.isEmpty && tables.isEmpty }
     var lines: [String] { isEmpty ? [""] : groups.flatMap(\.self) + tableLines }
     /// The lines of each key in the root.
-    var groups: [[String]] { root.entries.map { Map(entries: [$0]).lines("", flags: false) } }
+    var groups: [[String]] { root.entries.map { BindingMap(entries: [$0]).lines("", flags: false) } }
     var tableLines: [String] { tables.flatMap { $0.map.lines($0.name, flags: false) } }
 
     /// One line of the list on a terminal.
@@ -167,14 +63,38 @@ struct CLIBindings: Sendable {
     /// Equal for the same bindings in another order. The engine compares the flags, which it does not print.
     var identity: [String] {
         ([(name: "", map: root)] + tables).map { name, map in
-            name + map.entries.map { Map(entries: [$0]).lines("", flags: true).sorted().joined(separator: "\n") }
+            name + map.entries.map { BindingMap(entries: [$0]).lines("", flags: true).sorted().joined(separator: "\n") }
                 .sorted().joined(separator: "\n")
         }.sorted()
     }
 }
 
+private extension BindingMap {
+    var rows: [CLIBindings.Row] {
+        entries.flatMap { entry -> [CLIBindings.Row] in
+            let step = CLIBindings.Step(entry.trigger, name: entry.name)
+            switch entry.node {
+            case .leader(let map): return map.rows.map { CLIBindings.Row(chord: [step] + $0.chord, actions: $0.actions) }
+            case .leaf(let leaf): return [CLIBindings.Row(chord: [step], actions: leaf.actions.map(Shown.text))]
+            }
+        }
+    }
+
+    func lines(_ prefix: String, flags: Bool) -> [String] {
+        entries.flatMap { entry -> [String] in
+            switch entry.node {
+            case .leader(let map): return map.lines(prefix + entry.name + ">", flags: flags)
+            case .leaf(let leaf):
+                let shown = flags ? leaf.flags.map(\.rawValue).sorted().map { $0 + ":" }.joined() : ""
+                return ["\(shown)\(prefix)\(entry.name)=\(leaf.actions[0])"]
+                    + leaf.actions.dropFirst().map { "chain=" + $0 }
+            }
+        }
+    }
+}
+
 extension BindingTrigger {
-    private static let keyNames = Dictionary(uniqueKeysWithValues: physicalKeys.map { ($1.rawValue, $0) })
+    static let keyNames = Dictionary(uniqueKeysWithValues: physicalKeys.map { ($1.rawValue, $0) })
 
     /// The engine's spelling: its order of the modifiers and its own name of the key.
     func name(_ spelling: String) -> String {

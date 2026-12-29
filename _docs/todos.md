@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 15 slices, and this table is the only count of it.
+The work left is these 13 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 1 through 8 before starting another fix.
@@ -59,8 +59,6 @@ Close a line only after review, verification and integration on `rebuild`.
 |---|-------|-------|-----------|
 | 1 | Pane safety: no crash or stall when a pane opens, closes or searches | [Phase 2](#phases) | now |
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 3 | The inspector | [Phase 8](#phases) | now |
-| 4 | The app without the engine's app object: panes, global keys, shortcuts in menus | [Phase 9](#phases) | now |
 | 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
 | 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
@@ -148,15 +146,14 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
   - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
-  - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
-    Check both pane modes and Debug startup after integration.
-    Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
+  - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
     3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
     4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
     5. A collapsed split returns with its last frame during synchronized output.
+    6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
@@ -175,12 +172,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Report the numbers to the operator in both cases.
   Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
-  Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`; only the inspector action is open.
+  Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`.
   - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
     Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
   - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
-  - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
@@ -212,35 +208,30 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
     Keep a new allocator only if a quiet Mac shows a gain over the library's own.
   - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
-  - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.
-    Keys stay in memory only, at most 50, never during a password prompt or secure input, and closing the panel clears them.
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 4: `YEN.App`, the pane view and the pane factory work without the engine's app handle and callbacks.
-  - [ ] Slice 4: one key table of the app answers `global:` keys and keys that no pane takes, and a reverse lookup gives menus, palette and tabs their shortcuts.
-    A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
-  - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).
-    Verify concurrent app builds in a fresh checkout without the engine.
-    Keep all seven shell files, the Nushell export check and the ban on extra theme folders.
-  - [ ] Slice 6: remove translations and the empty `man` folder from the shipped bundle and correct the notices for each library that leaves.
-    Verify that the app starts in English on a Mac set to another language.
-  - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
-  - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
-  - [ ] Slice 7: integrate the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6) on `rebuild` and rehearse a full vendor update.
-    Check release tags, missing `minisign`, changed definitions and matching addition counts.
-    Verify the zmx input ID, replay and both pane runs on the same pin.
-    Keep issue 15464 open until a signed release includes its fix.
-  - [ ] Slice 7: integrate the [theme review](02-design-system.md#upstream-theme-review) on `rebuild` and verify both vendor routes in a full rehearsal.
+  - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
+  - [ ] Slice 7: remove each `import YENKit` from the app with slice 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
+    The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
+    `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
+  - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
+    The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
+    The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
+  - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
+    Verify the zmx input ID, the replay and both pane runs on the same pin.
+  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal.
+    The operator's answer for `2.000` is under [The build that ships](#the-build-that-ships).
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
-    Take the engine's libraries out of the notice lists, and make the vendor phase of `/update-yen` work without the mirror.
+    Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
+    Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
   This phase and the work after it do not wait for the fix of upstream issue 15464, but the release does: `2.000` ships only when a signed release holds the fix and a stream of that issue passes in the comparison and in both pane runs.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.
@@ -265,6 +256,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
+  Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
@@ -287,6 +279,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
     `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
   - Remove its paths from these tests, which pass without it: `153`, `211`, `231`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641`, `702`, `740` and `794`.
   - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts`, `manual/26` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
+  - Give `RemoteHostsPaletteContractTests`, `TerminalPresentationSettingsTests`, `WindowBorderRenderingPolicyTests` and `TerminalViewContainerTests` types of YEN, because each uses a type of the engine's wrapper files.
   - Give `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests` and `DirectWindowTests` recorded answers of the engine in place of a live engine pane or reader, because each compares with one.
   - Remove the engine's types from `CommandEntityIdentityTests`, `IntentPermissionTests`, `SurfaceView_SearchStateTests`, `TerminalChromeAppearanceTests` and the helper `TemporaryConfig`, on which `AppMenuShortcutControllerTests`, `ConfigTests`, `SettingsPaneTests` and `TerminalCommandPalettePresentationTests` also depend.
 
@@ -341,6 +334,8 @@ This work makes YEN worse if the signed build comes from another path than the t
 - [ ] `signed` Build and notarize the final candidate after the native lanes and both design walks pass.
   Run the release gate and verify that every negative control fails as expected.
   Replace the earlier candidate records and renew the guest evidence for this image.
+  In its vendor run, the operator's answer to the theme review for `2.000` is "keep", for the 84 changes of `ghostty-themes-release-20261221-150527-81b7607.tgz` (3 changed, 81 added, none removed).
+  When the review lists the same archive and changes, the run records that answer itself with `--keep`, because each record is tied to one run; ask the operator only when the list differs.
   Require [all three runtime captures](16-rebuild.md#captures) and their rows to pass `102 --check` and `13-runtime-capture-rows.ts --check` on the final candidate.
 
 From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.

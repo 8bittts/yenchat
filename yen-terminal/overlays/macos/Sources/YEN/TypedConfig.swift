@@ -1,4 +1,4 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import SwiftUI
 import YenVT
 
@@ -48,12 +48,26 @@ extension YEN.Config: YEN.TypedConfig {
 extension YEN.Config {
     /// The engine's errors, and those that only YEN's own reader has, such as a file above its limit.
     var allErrors: [String] {
+        #if YEN_DIRECT_PANES
+        return settings.errors(scheme)
+        #else
         let known = errors
         return known + settings.errors(scheme).filter { error in
             // The engine's text ends at a NUL byte, and has no `file:line:` when it read the lines again for a theme.
             let text = error.prefix { $0 != "\0" }
             return !known.contains { text == $0 || text.hasSuffix(":" + $0) }
         }
+        #endif
+    }
+
+    /// The Find items also work from the search field, where no pane performs their `performable:` keys.
+    /// A focused pane takes such a key before the menu does.
+    @MainActor func menuShortcut(for action: String) -> KeyboardShortcut? {
+        if let shortcut = keyboardShortcut(for: action) { return shortcut }
+        guard ["navigate_search:next", "navigate_search:previous", "end_search"].contains(action) else { return nil }
+        guard let shortcut = settings.performableShortcut(for: action, scheme)?.shortcut else { return nil }
+        // A file can bind the same key in another way, such as by its place on the keyboard.
+        return settings.triggers(besides: action, scheme).contains { $0.shortcut == shortcut } ? nil : shortcut
     }
 
     static func typedSettings(at path: String?) -> HostSettings {

@@ -1,4 +1,4 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import AppKit
 import Testing
 import YENKit
@@ -15,6 +15,26 @@ import YenVT
         NotificationCenter.default.addObserver(NSApp.delegate as Any, selector: Selector(selector), name: name, object: nil)
     }
 }()
+
+/// What a view and the views in it say. SwiftUI's elements answer the accessibility selectors without the protocol.
+@MainActor func spoken(in element: Any) -> [String] {
+    (element as? NSView)?.layoutSubtreeIfNeeded()
+    func ask(_ selector: Selector) -> Any? {
+        guard let element = element as? NSObject, element.responds(to: selector) else { return nil }
+        return element.perform(selector)?.takeUnretainedValue()
+    }
+    let own = ask(#selector(NSAccessibilityProtocol.accessibilityValue)) as? String
+    let children = ask(#selector(NSAccessibilityProtocol.accessibilityChildren)) as? [Any] ?? []
+    return [own].compactMap(\.self) + children.flatMap(spoken)
+}
+
+/// SwiftUI builds its accessibility elements only for a client.
+@MainActor func asAccessibilityClient(_ body: () async throws -> Void) async rethrows {
+    let client = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+    NSApp.accessibilitySetValue(true, forAttribute: client)
+    defer { NSApp.accessibilitySetValue(false, forAttribute: client) }
+    try await body()
+}
 
 /// What a suite needs to drive the app's own windows with panes on YEN's own engine.
 @MainActor

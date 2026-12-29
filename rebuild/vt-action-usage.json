@@ -2,7 +2,7 @@
 	"ignore": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift performPaneAction"
 		],
 		"tests": [
 			"HostKeyTests.anIgnoredKeyIsNeitherSentNorUsed"
@@ -545,12 +545,15 @@
 		]
 	},
 	"inspector": {
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"owner": "b-zmx",
-		"need": "Build the inspector of a direct pane: DirectEvents refuses it."
+		"tests": [
+			"DirectSurfaceTests.theInspectorActionShowsAndHidesIt",
+			"DirectWindowTests.theInspectorActionShowsThePanelsOfADirectPane",
+			"DirectSurfaceTests.eachInspectorPanelShowsItsValues"
+		]
 	},
 	"show_gtk_inspector": {
 		"answer": "not on macOS",
@@ -585,7 +588,7 @@
 	"set_window_theme": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift appAction"
+			"HostPane+Actions.swift appWork"
 		],
 		"tests": [
 			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
@@ -740,7 +743,7 @@
 	"undo": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift windowActions"
 		],
 		"tests": [
 			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
@@ -750,7 +753,7 @@
 	"redo": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift windowActions"
 		],
 		"tests": [
 			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",

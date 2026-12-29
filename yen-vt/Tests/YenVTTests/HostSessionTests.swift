@@ -121,6 +121,33 @@ struct HostSessionPasswordTests {
         }
     }
 
+    /// Without the record nobody can say what the program inside the session reads.
+    @Test func theInspectorKeepsAKeyOnlyWhenTheSessionsTerminalAnswers() async throws {
+        for record in [false, true] {
+            try await prompts(record: record) { host, terminal, _ in
+                terminal.echo(true)
+                host.pane.recordKeys(true) { false }
+                #expect(host.pane.keyRecordingIsPaused != record)
+                _ = host.pane.send(.letter("a"))
+                #expect(host.pane.recordedKeys.count == (record ? 1 : 0))
+            }
+        }
+    }
+
+    @Test func theInspectorKeepsOutputOnlyWhenTheSessionsTerminalAnswers() async throws {
+        for (record, echo) in [(false, true), (true, false), (true, true)] {
+            try await prompts(record: record) { host, terminal, _ in
+                terminal.echo(echo)
+                host.pane.recordOutput(true, text: true) { false }
+                #expect(host.pane.outputRecording == (record && echo ? .on : .secret))
+                let output = try #require(host.pane.pane?.output)
+                for _ in 0..<150 { try Array("~".utf8).withUnsafeBytes { try output.feed($0) { true } } }
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(host.pane.recordedOutput.contains { $0.text.contains("~") } == (record && echo))
+            }
+        }
+    }
+
     @Test func theQuestionEndsWithTheSession() async throws {
         try await prompts(record: true) { host, terminal, _ in
             terminal.echo(false)

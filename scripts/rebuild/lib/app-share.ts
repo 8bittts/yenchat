@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import {
-	closeSync,
-	constants,
+	chmodSync,
 	cpSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
-	openSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
@@ -18,11 +16,15 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
+import { withFolderLock } from "./folder-lock";
 import { mustRun, REPO_ROOT } from "./host";
-import { type EngineDecl, engineFindings, HOST_DIR } from "./tracked-host";
-
-export const SHARE = `${HOST_DIR}/share`;
-export const SHARE_FILE = `${HOST_DIR}/share.json`;
+import {
+	type EngineDecl,
+	engineFindings,
+	HOST_DIR,
+	SHARE,
+	SHARE_FILE,
+} from "./tracked-host";
 
 /** The folders of yen-app/share that git does not hold. */
 const MADE = ["terminfo", "yen"];
@@ -69,15 +71,25 @@ function patched(root: string, text: string, name: string): string {
 	return text.replace(from, () => to);
 }
 
-async function themeArchive(url: string, pin: string) {
+async function download(url: string, seconds: number): Promise<Buffer> {
+	const signal = AbortSignal.timeout(seconds * 1000);
+	try {
+		const response = await fetch(url, { signal });
+		if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+		return Buffer.from(await response.arrayBuffer());
+	} catch (error) {
+		if (!signal.aborted) throw error;
+		throw new Error(`${url} gave no whole archive in ${seconds} seconds`);
+	}
+}
+
+async function themeArchive(url: string, pin: string, seconds: number) {
 	const file = join(cache(), basename(url));
 	if (existsSync(file)) {
 		const bytes = readFileSync(file);
 		if (sha256(bytes) === pin) return bytes;
 	}
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-	const archive = Buffer.from(await response.arrayBuffer());
+	const archive = await download(url, seconds);
 	assert.equal(sha256(archive), pin, `${url} does not have its pinned digest`);
 	mkdirSync(dirname(file), { recursive: true });
 	const staging = mkdtempSync(join(dirname(file), ".themes-"));
@@ -197,6 +209,16 @@ function checkLayout(dir: string, decl: Share) {
 	}
 }
 
+/** Xcode copies the modes into the app, so they must not follow the caller's umask or checkout. */
+function setModes(dir: string) {
+	chmodSync(dir, 0o755);
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) setModes(path);
+		else chmodSync(path, 0o644);
+	}
+}
+
 function install(root: string, work: string, out: string, decl: Share) {
 	const moved: string[] = [];
 	const installed: string[] = [];
@@ -249,33 +271,26 @@ function makeShare(root: string, decl: Share, themes: Buffer) {
 		);
 		checkLayout(join(root, SHARE), decl);
 		if (engineFindings(root, decl).length > 0) install(root, work, out, decl);
+		setModes(join(root, SHARE));
 	} finally {
 		rmSync(work, { recursive: true, force: true });
 	}
 }
 
-export async function provideShare(root = REPO_ROOT): Promise<string> {
+export async function provideShare(
+	root = REPO_ROOT,
+	fetchSeconds = 60,
+): Promise<string> {
 	const dir = join(root, SHARE);
 	assert(lstatSync(dir).isDirectory(), "Expected a resource directory");
-	// lockf shares the open directory description with this process. Closing it releases the lock even after a crash.
-	const fd = openSync(
-		dir,
-		constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-	);
-	try {
-		const status = await Bun.spawn(["/usr/bin/lockf", "-s", "-t", "120", "0"], {
-			stdin: fd,
-			stdout: "ignore",
-			stderr: "inherit",
-		}).exited;
-		assert.equal(status, 0, "Could not lock the resource directory");
+	return withFolderLock(dir, 120, async () => {
 		const decl = declaration(root);
 		const { archive, sha256: pin } = decl.themes;
 		assert(
 			archive && /^[a-f0-9]{64}$/.test(pin),
 			"The themes have no pinned archive",
 		);
-		const themes = await themeArchive(archive, pin);
+		const themes = await themeArchive(archive, pin, fetchSeconds);
 		assert.deepEqual(
 			declaration(root),
 			decl,
@@ -284,7 +299,5 @@ export async function provideShare(root = REPO_ROOT): Promise<string> {
 		checkLayout(dir, decl);
 		makeShare(root, decl, themes);
 		return dir;
-	} finally {
-		closeSync(fd);
-	}
+	});
 }

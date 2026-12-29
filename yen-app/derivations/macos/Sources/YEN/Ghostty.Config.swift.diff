@@ -3,7 +3,7 @@
 @@ -2 +2,4 @@
 -import GhosttyKit
 +import YENKit
-+#if DEBUG && YEN_VT_DEBUG
++#if YEN_VT_DEBUG
 +import YenVT
 +#endif
 @@ -4,2 +7,2 @@
@@ -30,13 +30,13 @@
 -        init(config: ghostty_config_t?) {
 +        init(config: yen_config_t?) {
 @@ -41,0 +45,3 @@
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            settings = Self.typedSettings(at: path)
 +            #endif
 @@ -44,2 +50,9 @@
 -        convenience init(clone config: ghostty_config_t) {
 -            self.init(config: ghostty_config_clone(config))
-+        #if DEBUG && YEN_VT_DEBUG
++        #if YEN_VT_DEBUG
 +        /// The files of the last load, and the appearance this value answers for.
 +        private(set) var settings = HostSettings(font: Data(), fallbacks: .none)
 +        private(set) var scheme = YenVT.ColorScheme.light
@@ -87,20 +87,20 @@
 @@ -97 +116 @@
 -                    let diag = ghostty_config_get_diagnostic(cfg, UInt32(i))
 +                    let diag = yen_config_get_diagnostic(cfg, UInt32(i))
-@@ -110 +129 @@
+@@ -106,0 +126 @@
++        #if !YEN_TYPED_CONFIG
+@@ -110 +130 @@
 -        /// in the Ghostty configuration. For example `keybind = cmd+q=quit` in Ghostty
 +        /// in the YEN configuration. For example `keybind = cmd+q=quit` in YEN
-@@ -116 +135 @@
+@@ -116 +136 @@
 -            return Ghostty.keyboardShortcut(for: trigger)
 +            return YEN.keyboardShortcut(for: trigger)
-@@ -119 +138 @@
+@@ -119 +139 @@
 -        func keybindTrigger(for action: String) -> ghostty_input_trigger_s? {
 +        func keybindTrigger(for action: String) -> yen_input_trigger_s? {
-@@ -121 +140 @@
+@@ -121 +141 @@
 -            return ghostty_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
 +            return yen_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
-@@ -123,0 +143 @@
-+        #if !YEN_TYPED_CONFIG
 @@ -126 +146 @@
 -        /// For all of the configuration values below, see the associated Ghostty documentation for
 +        /// For all of the configuration values below, see the associated YEN documentation for

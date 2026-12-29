@@ -93,7 +93,7 @@ final class SettingsLayoutApplier {
 
         // Create new surface views for the layout
         guard let factory = controller.yen.paneFactory else {
-            YEN.logger.warning("layout: yen.app is nil")
+            YEN.logger.warning("layout: the app is not ready")
             showLayoutStatus("Layout failed", severity: .error, duration: 3, targetWindow: controller.window)
             return
         }

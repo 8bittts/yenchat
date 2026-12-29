@@ -1,4 +1,4 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import AppKit
 import YENKit
 import YenVT
@@ -8,7 +8,13 @@ extension YEN {
     @MainActor
     final class DirectSurface {
         static let settingKey = "YENDirectPanes"
-        static var isEnabled: Bool { UserDefaults.yen.bool(forKey: settingKey) }
+        static var isEnabled: Bool {
+            #if YEN_DIRECT_PANES
+            UserDefaults.yen.object(forKey: settingKey) == nil || UserDefaults.yen.bool(forKey: settingKey)
+            #else
+            UserDefaults.yen.bool(forKey: settingKey)
+            #endif
+        }
 
         private static let live = NSHashTable<DirectSurface>.weakObjects()
         static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
@@ -49,6 +55,10 @@ extension YEN {
                 guard let view = pane.view else { continue }
                 let standalone = view.window != nil && view.window?.windowController == nil
                 guard standalone || current.contains(view.id) else { continue }
+                _ = pane.perform(action: action)
+            }
+            // `YENDirectPanes` can still put a pane on the engine.
+            for pane in controllers.flatMap({ $0.surfaceTree.compactMap(\.surfaceModel) }) where !(pane is DirectSurface) {
                 _ = pane.perform(action: action)
             }
         }
@@ -252,7 +262,7 @@ private extension YEN.Input.Mods {
     var host: UInt16 { UInt16(truncatingIfNeeded: rawValue) }
 }
 
-private extension YEN.Input.RawKey {
+extension YEN.Input.RawKey {
     var host: HostKey {
         let step: KeyInput.Action = switch action {
         case .press: .press

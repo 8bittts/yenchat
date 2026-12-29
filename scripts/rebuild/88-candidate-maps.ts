@@ -2,10 +2,11 @@
 // Clean-root builds and maps → Candidate root).
 //
 // Reads only committed records: the candidate receipt, audit and controls
-// (`86`, `87`) and `yen-app/engine.json`. The run
+// (`86`, `87`), `yen-app/engine.json` and `yen-vt/vt-inputs.json`. The run
 // fails when a record is no evidence for this tree (`recordFindings`): other
 // host inputs, a receipt whose commit, source step and bundle stamp disagree,
 // an engine that was not admitted or differs outside its debug sections, a
+// released library that is not the pinned one or not the app's only engine, a
 // LaunchServices record left, an isolation failure, an audit or controls of
 // another bundle, an audit finding, a vendored binary that is not the commit's
 // pin, or a control that did not fail for its reason alone.
@@ -30,6 +31,7 @@ import {
 import { REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
 import { ENGINE_FILE, type EngineDecl } from "./lib/tracked-host";
+import { vtPin } from "./lib/vt-pin";
 
 function readJson<T>(path: string): T {
 	const full = join(REPO_ROOT, path);
@@ -49,6 +51,7 @@ function main(): void {
 		controls,
 		current: hostInputs(REPO_ROOT),
 		decl,
+		vt: vtPin(),
 		pins,
 	});
 	if (findings.length > 0) {
@@ -56,7 +59,7 @@ function main(): void {
 		throw new Error(`${findings.length} findings`);
 	}
 	console.log(
-		`RAN|candidate-records|findings=0 bundle_paths=${audit.bundle_paths} vendored=${pins.length} controls=${controls.controls.length}`,
+		`RAN|candidate-records|findings=0 engine=${record.library ? "released-library" : "own"} bundle_paths=${audit.bundle_paths} vendored=${pins.length} controls=${controls.controls.length}`,
 	);
 }
 

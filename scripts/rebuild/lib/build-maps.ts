@@ -138,10 +138,11 @@ export function vendoredCopies(
 	return { findings, accepted };
 }
 
-/** The engine archive the main executable links, from the link task of the build description. */
+/** The engine archive the main executable links (the one whose path matches `name`), from the link task of the build description. */
 export function engineArchive(
 	root: string,
 	description: string,
+	name = /YENKit|ghostty|libyen/i,
 ): { path: string; sha256: string } | null {
 	const manifest = JSON.parse(
 		readFileSync(join(root, description, "manifest.json"), "utf8"),
@@ -157,7 +158,7 @@ export function engineArchive(
 				? readFileSync(fileList, "utf8").split("\n")
 				: []),
 		].filter((a) => /\.a$/.test(a) && existsSync(a));
-		const lib = archives.find((a) => /YENKit|ghostty|libyen/i.test(a));
+		const lib = archives.find((a) => name.test(a));
 		if (lib)
 			return {
 				path: lib.startsWith(root) ? lib.slice(root.length + 1) : basename(lib),

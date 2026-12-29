@@ -78,7 +78,7 @@ if [ -f "$ZIG_ZON" ] && [ "${YEN_SKIP_ZIG_VERSION_CHECK:-}" != "1" ]; then
 fi
 
 # ============================================================================
-# CHECK GETTEXT TOOLS (locale catalog rebranding)
+# CHECK GETTEXT (the engine build compiles its catalogs)
 # ============================================================================
 
 if ! command -v msgfmt &> /dev/null; then
@@ -87,10 +87,4 @@ if ! command -v msgfmt &> /dev/null; then
     exit 1
 fi
 
-if ! command -v msgunfmt &> /dev/null; then
-    echo "  ✗ msgunfmt not found"
-    echo "    Install gettext: brew install gettext"
-    exit 1
-fi
-
-echo "  ✓ gettext tools available (msgfmt/msgunfmt)"
+echo "  ✓ gettext available (msgfmt)"
