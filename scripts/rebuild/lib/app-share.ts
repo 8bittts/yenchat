@@ -71,15 +71,25 @@ function patched(root: string, text: string, name: string): string {
 	return text.replace(from, () => to);
 }
 
-async function themeArchive(url: string, pin: string) {
+async function download(url: string, seconds: number): Promise<Buffer> {
+	const signal = AbortSignal.timeout(seconds * 1000);
+	try {
+		const response = await fetch(url, { signal });
+		if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+		return Buffer.from(await response.arrayBuffer());
+	} catch (error) {
+		if (!signal.aborted) throw error;
+		throw new Error(`${url} gave no whole archive in ${seconds} seconds`);
+	}
+}
+
+async function themeArchive(url: string, pin: string, seconds: number) {
 	const file = join(cache(), basename(url));
 	if (existsSync(file)) {
 		const bytes = readFileSync(file);
 		if (sha256(bytes) === pin) return bytes;
 	}
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-	const archive = Buffer.from(await response.arrayBuffer());
+	const archive = await download(url, seconds);
 	assert.equal(sha256(archive), pin, `${url} does not have its pinned digest`);
 	mkdirSync(dirname(file), { recursive: true });
 	const staging = mkdtempSync(join(dirname(file), ".themes-"));
@@ -269,7 +279,7 @@ function makeShare(root: string, decl: Share, themes: Buffer) {
 
 export async function provideShare(
 	root = REPO_ROOT,
-	_fetchSeconds = 60,
+	fetchSeconds = 60,
 ): Promise<string> {
 	const dir = join(root, SHARE);
 	assert(lstatSync(dir).isDirectory(), "Expected a resource directory");
@@ -280,7 +290,7 @@ export async function provideShare(
 			archive && /^[a-f0-9]{64}$/.test(pin),
 			"The themes have no pinned archive",
 		);
-		const themes = await themeArchive(archive, pin);
+		const themes = await themeArchive(archive, pin, fetchSeconds);
 		assert.deepEqual(
 			declaration(root),
 			decl,
