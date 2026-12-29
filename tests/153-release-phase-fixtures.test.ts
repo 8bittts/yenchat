@@ -298,7 +298,7 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}
 		}));
 
-	test("only --without-engine acknowledges an absent engine tree to the gates", () =>
+	test("only --without-engine acknowledges an absent engine tree to the gates, and puts no Zig cache in it", () =>
 		fixture((root) => {
 			installOrchestrator(root);
 			const phase = join(
@@ -309,15 +309,17 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 				phase,
 				`${readFileSync(phase, "utf8")}
 echo "without=$WITHOUT_ENGINE known=$(/usr/bin/printenv YEN_ALLOW_MISSING_VENDOR_TREE)"
+echo "cache=$(/usr/bin/printenv ZIG_GLOBAL_CACHE_DIR | sed "s|$PWD/||")"
 `,
 			);
+			// The Zig cache of an engine build lies in the engine tree.
 			for (const [option, line] of [
-				["", "without=false known=\n"],
-				["--without-engine", "without=true known=1\n"],
+				["", "without=false known=\ncache=ghostty/.yen-zig-global-cache\n"],
+				["--without-engine", "without=true known=1\ncache=\n"],
 			]) {
 				const r = shell(
 					root,
-					`unset YEN_ALLOW_MISSING_VENDOR_TREE; bash yen-terminal/customizations/build-release.sh --local ${option}`,
+					`unset YEN_ALLOW_MISSING_VENDOR_TREE ZIG_GLOBAL_CACHE_DIR; bash yen-terminal/customizations/build-release.sh --local ${option}`,
 				);
 				expect(r.status, r.stderr).toBe(0);
 				expect(r.stdout).toContain(line as string);
