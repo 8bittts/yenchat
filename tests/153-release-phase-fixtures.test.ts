@@ -334,6 +334,15 @@ source "$1/02-prepare.sh"; source "$1/03-overlays.sh"; echo NEXT_PHASE`,
 			expect(built.stdout).toContain("NEXT_PHASE");
 			expect(built.stdout).not.toContain("PREPARED");
 			expect(existsSync(join(root, "yen-terminal/ghostty"))).toBe(false);
+
+			// An engine that stands beside it stays as its own build left it.
+			const library = join(
+				root,
+				"yen-terminal/ghostty/macos/YENKit.xcframework/library.a",
+			);
+			write(library, "engine");
+			expect(run(true).status).toBe(0);
+			expect(existsSync(library)).toBe(true);
 		}));
 
 	/** Run the build phase of a real build-release.sh whose host build exits with this status. */
