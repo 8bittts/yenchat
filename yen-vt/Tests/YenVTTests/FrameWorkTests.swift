@@ -66,6 +66,19 @@ struct FrameWorkTests {
         #expect(try drawn([italic, bold, regular]) == drawn([regular]))
     }
 
+    // `constraintWidth` in renderer/cell.zig: an icon may cover the cell after it only while that cell is empty.
+    @Test func anIconFollowsTheRoomBesideIt() throws {
+        let font = try PhysicalFont(data: TextReference.font("JetBrainsMono-Regular.ttf"), points: 13, scale: 2,
+                                    settings: nil, styles: .init(fallbacks: TextReference.fallbacks)), icon = "\u{E8EF}"
+        func drawn(_ texts: [String]) throws -> [UInt8] {
+            let screen = try PhysicalDoubleUnderlineTests.Screen(font)
+            return try texts.map { try screen.readback("\u{1b}[?25l\r" + $0).rgba }.last!
+        }
+        let alone = icon + "  ", beside = icon + "xx"
+        #expect(try drawn([alone]) == drawn([beside, alone]))
+        #expect(try drawn([beside]) == drawn([alone, beside]))
+    }
+
     // datastruct/cache_table.zig: a full bucket drops the run that was not used for the longest time.
     @Test func aRunThatShowsInEveryFrameStaysShaped() {
         let runs = ShapedRuns(), prompt = TextRun(face: .sprite, units: [.init(scalar: 0x24, cell: 0)])

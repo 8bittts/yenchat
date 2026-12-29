@@ -55,6 +55,31 @@ struct FaceListTests {
         #expect(family(used.face(arrowStyle, arrow).font) == "Menlo")
     }
 
+    // font/shaper/run.zig: a run ends inside fi, fl and st, where the selection changes, and around the cursor.
+    @Test(arguments: [
+        (nil, nil, [0, 2, 5, 10]), (3...6, nil, [0, 2, 3, 5, 7, 10]), (nil, 8, [0, 2, 5, 8, 9, 10]),
+        (0...12, 0, [0, 1, 2, 5, 10]),
+    ] as [(ClosedRange<Int>?, Int?, [Int])])
+    func aRunEndsWhereTheEngineEndsIt(selection: ClosedRange<Int>?, cursor: Int?, starts: [Int]) throws {
+        let grid = try PhysicalFont(data: TextReference.font("JetBrainsMono-Regular.ttf"), points: 13, scale: 2,
+                                    settings: nil, styles: .init(fallbacks: TextReference.fallbacks))
+        let text = "xfi flax stop"
+        let cells = text.map { CellModel(text: String($0), foreground: nil, background: nil, flags: 0, wide: 0) }
+        let row = RowModel(id: 1, revision: 1, cells: cells, selection: selection)
+        let faces = try FaceList(grid)
+        // The list learns the characters in the first round.
+        for _ in 0..<2 {
+            var found = [Int](), kept = ""
+            RunSplitter(row: row, cursor: cursor, faces: faces).forEach { start, run in
+                found.append(start)
+                #expect(run.units.map(\.cell) == Array(run.units.indices))
+                kept += String(String.UnicodeScalarView(run.units.compactMap { Unicode.Scalar($0.scalar) }))
+            }
+            #expect(found == starts)
+            #expect(kept == text)
+        }
+    }
+
     @Test func theHostHearsOfEachMissingFont() throws {
         var missing = [String]()
         _ = FallbackFonts(TextReference.shipped) { missing.append($0) }
