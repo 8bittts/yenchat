@@ -180,9 +180,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`; only the inspector action is open.
-  - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
-    Compare the path that Open Config opens with the engine's.
-    This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
   - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
     Keep both position settings at `arrival` until a configured window proves the actual location.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
@@ -229,7 +226,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
+  - [ ] Slice 5: the shortcut that a key sequence or a menu shows (`HostTrigger`) and `flagsChanged` of the pane view use Swift values instead of the engine's triggers and modifiers.
+    Then remove the exceptions in `tests/798-swift-values.test.ts`; `EngineValues.swift` goes with the engine.
   - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).
     Verify concurrent app builds in a fresh checkout without the engine.
     Keep all seven shell files, the Nushell export check and the ban on extra theme folders.

@@ -189,6 +189,7 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
 `YEN.App` holds the settings and the readiness, and the view and the factory take it in place of the engine's app handle.
 A build with `--direct-panes` starts, reloads and follows the system's appearance without that handle, and `YEN.App.startEngine` makes it for the first engine pane.
+Only that pane makes the engine read the user's files, so a file that hangs the engine does not stop the launch.
 Every other build makes it at the start.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
@@ -214,6 +215,7 @@ The library never compresses history on its own: 250 ms after the last change th
 A step holds the terminal until it returns, because the pane can close while the step runs.
 Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
+Put each conversion between an app value and an engine type in `EngineValues.swift`; a direct pane uses only the app's values (`tests/798`).
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.
 [`HostPane+Input.swift`](../yen-vt/Sources/YenVT/HostPane+Input.swift) resolves pane key sequences and sends unconsumed input to the program.
