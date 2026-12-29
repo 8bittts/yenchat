@@ -170,9 +170,13 @@ struct HostStartTests {
         let slow = SlowStart(place, error: .host("no terminal"))
         let host = try HostFixture("true")
         slow.hold(host)
+        HostPane.isFirst = true
         #expect(host.pane.start() != nil)
+        #expect(!HostPane.isFirst)
         slow.finish()
         #expect(await host.until { host.closed == [true] })
+        // The next pane is then the first one, and `initial-command` belongs to that one.
+        #expect(HostPane.isFirst)
         #expect(failures(host).count == 1 && failures(host)[0].contains("no terminal"))
         #expect(host.pane.pane == nil && host.pane.view.subviews.isEmpty && !host.pane.hasStarted)
         host.pane.close()
@@ -300,6 +304,6 @@ struct HostStartTests {
         for pane in panes where pane.childPID > 0 {
             #expect(kill(pane.childPID, 0) == -1 && errno == ESRCH)
         }
-        #expect(hosts.allSatisfy { failures($0).isEmpty })
+        #expect(hosts.flatMap(failures) == [])
     }
 }

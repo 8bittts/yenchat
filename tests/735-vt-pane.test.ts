@@ -477,12 +477,12 @@ test.skipIf(process.platform !== "darwin")(
 );
 
 test.skipIf(process.platform !== "darwin")(
-	"PTY start leaves a terminal without its own node before grantpt can hang",
+	"PTY start leaves a terminal that is not its own before grantpt can hang",
 	() => {
 		const result = checkChild(join(import.meta.dir, "735-vt-pty-node.c"));
-		expect(result.match(/started 1,/g)).toHaveLength(4);
-		expect(result.match(/granted bad 0,/g)).toHaveLength(6);
-		expect(result.match(/private 1,/g)).toHaveLength(4);
+		expect(result.match(/started 1,/g)).toHaveLength(6);
+		expect(result.match(/granted bad 0,/g)).toHaveLength(9);
+		expect(result.match(/private 1,/g)).toHaveLength(6);
 	},
 	30000,
 );
