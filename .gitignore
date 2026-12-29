@@ -113,3 +113,8 @@ plugins/
 # env / secrets — never commit; keep examples committable
 .env*
 !.env.example
+
+# Resources of the app that scripts/rebuild/143-app-share.ts makes from pinned sources
+/yen-app/share/terminfo/
+/yen-app/share/yen/
+/yen-app/.share-*/
