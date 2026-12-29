@@ -23,7 +23,6 @@ final class LiveSearch: @unchecked Sendable {
         var needle = ""
         var report: @Sendable (SearchProgress) -> Void = { _ in }
         var shown = SearchProgress()
-        var chosen: Cells?
         var catchesUp = false
         var pause = LiveSearch.pause
     }
@@ -39,7 +38,12 @@ final class LiveSearch: @unchecked Sendable {
         }
     }
 
-    /// Each feed of a finished scan, and each selection, checks every match against the page list while it holds
+    private struct Chosen {
+        let start, end: TrackedCell
+        let size: [UInt16]
+    }
+
+    /// Each feed of a finished scan checks every match against the page list while it holds
     /// the terminal (src/terminal/search/screen.zig pruneHistory). _docs/16-rebuild.md has the measured cost.
     private static let limit = 10_000
     private static let pause = Duration.milliseconds(100)
@@ -50,18 +54,27 @@ final class LiveSearch: @unchecked Sendable {
     private let queue = DispatchQueue(label: "yen-vt.find", qos: .userInitiated)
     // Owned by the scan queue.
     private var handle: GhosttySearch?
+    private var needle = ""
     /// How many matches the scan had when it first came to rest.
     private var rest: Int?
     private var stopped = false
+    private var restarted = false
     private var alternate = false
+    /// The chosen match of the main and of the other screen. The scan queue changes them on the terminal queue,
+    /// so both can read them. The library forgets its own one when output pushes it into the scrollback
+    /// (src/terminal/search/screen.zig reloadActive, "No match").
+    private var chosen: [Bool: Chosen] = [:]
     // Owned by the terminal queue.
+    private let view: ViewSearch
     private var seen: UInt64?
     private(set) var rowLookups = 0
     private(set) var feeds = 0
+    var viewSearches: Int { view.created }
 
     init(core: TerminalCore, redraw: @escaping @Sendable () -> Void) {
         self.core = core
         self.redraw = redraw
+        view = ViewSearch(core: core)
     }
 
     deinit {
@@ -91,26 +104,13 @@ final class LiveSearch: @unchecked Sendable {
     /// The scan cannot serve here: each feed checks every match that it holds, and it misses rows that
     /// arrived in a page it knows.
     func highlights() -> [Int: [SearchHighlight]] {
-        let (needle, chosen) = mailbox.withLock { ($0.needle, $0.chosen) }
+        let needle = mailbox.withLock { $0.needle }
         guard !needle.isEmpty else { return [:] }
         if core.compressionActivity() != seen { changed() }
-        let found = try? core.onQueue("search_feed") { t in
-            var view: GhosttySearch?
-            defer { ghostty_search_free(view) }
-            try vt(ghostty_search_new(nil, &view, t), "search_new")
-            guard let view else { throw VTError.host("No search was created") }
-            try Self.set(needle, on: view)
-            try vt(ghostty_search_feed(view), "search_feed")
-            return try marks(view, chosen: chosen, t)
+        let marks = try? core.onQueue("search_feed") { t in
+            try marks(view.matches(of: needle), chosen: chosenCells(), t)
         }
-        return found ?? [:]
-    }
-
-    private static func set(_ needle: String, on handle: GhosttySearch) throws {
-        try Array(needle.utf8).withUnsafeBufferPointer { bytes in
-            var needle = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
-            try vt(ghostty_search_set(handle, GHOSTTY_SEARCH_OPT_NEEDLE, &needle), "search_set(NEEDLE)")
-        }
+        return marks ?? [:]
     }
 
     /// Call it on the terminal queue after output. The scan reads the terminal again a little later, and it
@@ -165,12 +165,7 @@ final class LiveSearch: @unchecked Sendable {
         case .needle(let text):
             try start(text)
         case .select(let next):
-            try choose(next: next)
-            if try hasGrown(total()) {
-                try startAgain()
-                while try advance() {}
-                try choose(next: next)
-            }
+            try move(older: next)
         case .catchUp:
             return try core.perform { _ in
                 defer { mailbox.withLock { $0.catchesUp = false } }
@@ -180,30 +175,102 @@ final class LiveSearch: @unchecked Sendable {
         redraw()
     }
 
-    private func choose(next: Bool) throws {
-        _ = try core.perform { _ in
-            alternate = try core.onAlternateScreen()
-            return try vtValue(next ? ghostty_search_select_next(handle) : ghostty_search_select_prev(handle), "search_select")
+    /// Choose the next older or newer match, or the one at the other end of the scrollback after the last one.
+    /// It looks at one part of the scrollback at a time, so the terminal is free in between.
+    private func move(older: Bool) throws {
+        var part: TrackedCell?
+        var wraps = false, knowsPages = false
+        var goesOn = true
+        while goesOn, needle == mailbox.withLock({ $0.needle }) {
+            goesOn = try core.perform { _ in
+                let rows = Int(try core.scrollbar().total)
+                let end = ScreenPoint(row: older ? rows : -1, column: 0)
+                let origin = try wraps ? end : chosenNow()?.start.point ?? end
+                if !older, origin == end, let oldest = try oldestOfAStoppedScan() {
+                    try choose(oldest)
+                    return false
+                }
+                // Output can have removed the part.
+                let row = part.map { $0.point?.row ?? 0 } ?? min(max(origin.row, 0), rows - 1)
+                switch try view.step(of: needle, from: origin, at: row, older: older) {
+                case .found(let match):
+                    try choose(match)
+                    return false
+                case .beyond(var row):
+                    if !knowsPages, !stopped, let pages = try pagesWithMatches() {
+                        knowsPages = true
+                        guard let next = older ? pages.filter({ $0 <= row }).max() : pages.filter({ $0 >= row }).min() else { break }
+                        row = next
+                    }
+                    part = try TrackedCell(core, x: 0, y: UInt32(row))
+                    return true
+                case .none: break
+                }
+                defer { (part, wraps, knowsPages) = (nil, true, false) }
+                return !wraps && origin != end
+            }
         }
     }
 
+    /// The step from the newest match goes to the oldest one with a number, not through all of the scrollback.
+    private func oldestOfAStoppedScan() throws -> GhosttySelection? {
+        guard stopped, !alternate else { return nil }
+        try feed()
+        return try matches().last
+    }
+
+    /// src/terminal/search/terminal.zig select: rows in view stay, and any other match comes to the top.
+    private func choose(_ match: GhosttySelection) throws {
+        let start = try view.point(match.start), end = try view.point(match.end)
+        chosen[try core.onAlternateScreen()] = try Chosen(
+            start: TrackedCell(core, x: start.column, y: UInt32(start.row)),
+            end: TrackedCell(core, x: end.column, y: UInt32(end.row)), size: [core.geometry.cols, core.geometry.rows])
+        let bar = try core.scrollbar(), first = Int(bar.offset)
+        if end.row < first || start.row >= first + Int(bar.len) { try view.show(row: start.row) }
+    }
+
+    /// Another size starts the search again, without a chosen match (src/terminal/search/screen.zig
+    /// resetIfDimensionsChanged).
+    private func chosenNow() throws -> Chosen? {
+        let chosen = chosen[try core.onAlternateScreen()]
+        return chosen?.size == [core.geometry.cols, core.geometry.rows] ? chosen : nil
+    }
+
+    private func chosenCells() throws -> Cells? {
+        guard let chosen = try chosenNow(), let start = chosen.start.place, let end = chosen.end.place else { return nil }
+        return Cells(GhosttySelection(start: start, end: end, rectangle: false))
+    }
+
+    /// A row of each page with matches, or nil while the scan does not know every match.
+    private func pagesWithMatches() throws -> [Int]? {
+        try feed()
+        guard try status() == GHOSTTY_SEARCH_STATUS_COMPLETE else { return nil }
+        var pages: Set<UInt> = []
+        return try matches().filter { pages.insert(UInt(bitPattern: $0.start.node)).inserted }.map { try view.point($0.start).row }
+    }
+
     private func start(_ needle: String) throws {
-        (rest, stopped) = (nil, false)
+        (rest, stopped, restarted) = (nil, false, false)
         try core.perform { t in
+            // The library compares the same way and then keeps its matches.
+            if needle.asciiLowercase != self.needle.asciiLowercase { chosen = [:] }
+            if needle.isEmpty { view.end() }
+            self.needle = needle
             if handle == nil { try vt(ghostty_search_new(nil, &handle, t), "search_new") }
             guard let handle else { throw VTError.host("No search was created") }
-            try Self.set(needle, on: handle)
+            try ViewSearch.set(needle, on: handle)
             if needle.isEmpty { report(SearchProgress()) } else { try feed() }
         }
     }
 
-    /// Forget every match, also the chosen one, and scan from the newest row again.
+    /// Forget every match and scan from the newest row again.
     private func startAgain() throws {
         core.perform { _ in
             ghostty_search_free(handle)
             handle = nil
         }
         try start(mailbox.withLock { $0.needle })
+        restarted = true
     }
 
     private func advance() throws -> Bool {
@@ -216,7 +283,7 @@ final class LiveSearch: @unchecked Sendable {
         var status = GHOSTTY_SEARCH_STATUS_RUNNING
         // Without a tick the feeds only read the newest page, and they check no match.
         if stopped {
-            try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_STATUS, &status), "search_get(STATUS)")
+            status = try self.status()
         } else {
             try vt(ghostty_search_tick(handle, &status), "search_tick")
         }
@@ -225,10 +292,18 @@ final class LiveSearch: @unchecked Sendable {
             try startAgain()
             return true
         }
-        stopped = status != GHOSTTY_SEARCH_STATUS_COMPLETE && total > Self.limit
-        if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED, !stopped { try feed() }
-        try reportMatches(total: stopped ? nil : total)
+        let isFull = total > Self.limit
+        stopped = stopped && isFull && status != GHOSTTY_SEARCH_STATUS_COMPLETE
+        if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED {
+            try feed()
+            // Only this feed tells whether older pages are left.
+            status = try self.status()
+            if status == GHOSTTY_SEARCH_STATUS_COMPLETE { return true }
+            stopped = isFull
+        }
         let done = stopped || status == GHOSTTY_SEARCH_STATUS_COMPLETE
+        // A count that starts again would show a part of a total that the person already saw.
+        try reportMatches(total: stopped || (restarted && !done) ? nil : total)
         if done, rest == nil { rest = total }
         return !done
     }
@@ -246,6 +321,16 @@ final class LiveSearch: @unchecked Sendable {
     /// Whether output has added too many matches since the scan came to rest.
     private func hasGrown(_ total: Int) -> Bool { !alternate && rest.map { total > $0 + Self.limit } == true }
 
+    private func status() throws -> GhosttySearchStatus {
+        var status = GHOSTTY_SEARCH_STATUS_RUNNING
+        try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_STATUS, &status), "search_get(STATUS)")
+        return status
+    }
+
+    private func matches() throws -> [GhosttySelection] {
+        try selections(of: handle, GHOSTTY_SEARCH_DATA_MATCHES)
+    }
+
     private func total() throws -> Int {
         var total = 0
         try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &total), "search_get(TOTAL_MATCHES)")
@@ -253,41 +338,28 @@ final class LiveSearch: @unchecked Sendable {
     }
 
     private func reportMatches(total: Int?) throws {
-        var selected = 0
-        var match = GhosttySelection()
-        let some = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_INDEX, &selected),
-                               "search_get(SELECTED_INDEX)")
-        let chosen = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &match),
-                                 "search_get(SELECTED_MATCH)") ? Cells(match) : nil
-        report(SearchProgress(total: total, selected: some ? selected : nil), chosen: chosen)
+        // The library lists the newest match first.
+        let cells = try core.perform { _ in try chosenCells() }
+        let index = try cells.flatMap { cells in try matches().firstIndex { Cells($0) == cells } }
+        let progress = SearchProgress(total: total, selected: index)
+        report(progress)
     }
 
-    private func report(_ progress: SearchProgress, chosen: Cells? = nil) {
-        let (report, moved) = mailbox.withLock { box in
-            defer { (box.shown, box.chosen) = (progress, chosen) }
-            return (box.shown == progress ? nil : box.report, box.chosen != chosen)
+    private func report(_ progress: SearchProgress) {
+        let report = mailbox.withLock { box in
+            defer { box.shown = progress }
+            return box.shown == progress ? nil : box.report
         }
-        report?(progress)
-        if report != nil || moved { redraw() }
+        guard let report else { return }
+        report(progress)
+        redraw()
     }
 
     // MARK: Matches
 
-    private func marks(_ handle: GhosttySearch, chosen: Cells?, _ t: GhosttyTerminal) throws -> [Int: [SearchHighlight]] {
+    private func marks(_ found: [GhosttySelection], chosen: Cells?, _ t: GhosttyTerminal) throws -> [Int: [SearchHighlight]] {
         var marks: [Int: [SearchHighlight]] = [:]
         var rows: [PageRow: Int?] = [:]
-        var list = GhosttySelectionBuffer(ptr: nil, cap: 0, len: 0)
-        let status = ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &list)
-        guard status == GHOSTTY_OUT_OF_SPACE else {
-            try vt(status, "search_get(VIEWPORT_MATCHES size)")
-            return marks
-        }
-        var found = [GhosttySelection](repeating: GhosttySelection(), count: list.len)
-        try found.withUnsafeMutableBufferPointer { buffer in
-            list = GhosttySelectionBuffer(ptr: buffer.baseAddress, cap: buffer.count, len: 0)
-            try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &list),
-                   "search_get(VIEWPORT_MATCHES)")
-        }
         // The chosen one comes first on its row.
         for match in found where Cells(match) == chosen { try mark(match, selected: true, t, rows: &rows, in: &marks) }
         for match in found { try mark(match, selected: false, t, rows: &rows, in: &marks) }
@@ -325,4 +397,8 @@ final class LiveSearch: @unchecked Sendable {
             marks[row, default: []].append(SearchHighlight(columns: columns, selected: selected))
         }
     }
+}
+
+private extension String {
+    var asciiLowercase: [UInt8] { utf8.map { (0x41...0x5a).contains($0) ? $0 | 0x20 : $0 } }
 }

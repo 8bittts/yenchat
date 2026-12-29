@@ -392,6 +392,19 @@ struct LiveSearchTests {
         #expect(waitUntil(5) { bar.last == SearchProgress(total: 3, selected: 2) })
     }
 
+    /// A new search of the view reads the newest page twice, so only a new page needs one.
+    @Test func framesShareTheSearchOfTheView() throws {
+        let pane = try pane("cat\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        for _ in 0..<50 {
+            pane.writeOutput("cat\r\n")
+            #expect(try marks(pane).count == 4 || pane.scrollbackRows() == 0)
+        }
+        #expect(pane.core.perform { _ in pane.find.viewSearches } == 1)
+    }
+
     /// What a frame marks depends on its rows alone, whatever came before it.
     @Test func eachFrameMarksExactlyTheMatchesInItsRows() throws {
         let pane = try pane("", rows: 6)
