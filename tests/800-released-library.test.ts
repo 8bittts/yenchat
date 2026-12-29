@@ -12,6 +12,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
 import { hostArgs } from "../scripts/rebuild/87-candidate-audit";
+import { candidateArchive } from "../scripts/rebuild/lib/candidate-gates";
+import {
+	CONTROLS,
+	controlsOf,
+} from "../scripts/rebuild/lib/candidate-gates-controls";
+import {
+	GATES,
+	type GateContext,
+} from "../scripts/rebuild/lib/candidate-gates-run";
 import {
 	libraryAuditFindings,
 	linkedLibrary,
@@ -253,5 +262,100 @@ describe("the audit of a root without the engine", () => {
 				detail: "the link names no released library",
 			},
 		]);
+	});
+});
+
+describe("the candidate gates without the engine", () => {
+	const RECEIPTS = "rebuild/build/candidate";
+	const gate = () => {
+		const run = GATES.find((g) => g.id === "engine-artifact");
+		if (!run) throw new Error("no engine gate");
+		const inputs = join(dir, "inputs");
+		const ctx: GateContext = {
+			...{ root: dir, scratch: dir, inputs, library: true },
+			...{ app: "", built: "", allowlist: "" },
+		};
+		return { ctx, issues: () => run.run(ctx, run).issues };
+	};
+
+	test("judge the library by the pinned release, and each change to it fails for its reason", () => {
+		put(join(dir, "yen-vt/vt-inputs.json"), JSON.stringify(pin));
+		const object = join(dir, "vt.o");
+		put(join(dir, "vt.c"), "int ghostty_terminal_new(void) { return 0; }\n");
+		mustRun("/usr/bin/clang", ["-c", join(dir, "vt.c"), "-o", object]);
+		const archive = join(release, SLICE, "libghostty-vt.a");
+		rmSync(archive);
+		mustRun("/usr/bin/ar", ["-crs", archive, object]);
+		rmSync(join(release, ZIP));
+		mustRun("/usr/bin/zip", ["-qr", ZIP, "ghostty-vt.xcframework"], {
+			cwd: release,
+		});
+		const digest = sha256(readFileSync(join(release, ZIP)));
+		pin.signed = { [ZIP]: { sha256: digest, signature: "" } };
+		put(join(dir, "yen-vt/vt-inputs.json"), JSON.stringify(pin));
+		const { ctx, issues } = gate();
+		const staged = join(ctx.inputs, "yen-vt/release");
+		const stage = () => {
+			rmSync(staged, { recursive: true, force: true });
+			cpSync(release, staged, { recursive: true });
+		};
+		stage();
+		expect(issues()).toEqual([]);
+		const seen = controlsOf(true).flatMap((control) => {
+			if (!Object.keys(control.expect).includes("engine-artifact")) return [];
+			stage();
+			control.apply(ctx.inputs, ctx);
+			expect(issues(), control.id).toEqual(
+				control.expect["engine-artifact"] ?? [],
+			);
+			for (const path of control.paths)
+				expect(path.startsWith("yen-vt/release/"), path).toBe(true);
+			return [control.id];
+		});
+		expect(seen).toEqual([
+			"engine-missing",
+			"engine-changed-header",
+			"engine-changed-symbol",
+			"engine-undeclared",
+		]);
+		rmSync(ctx.inputs, { recursive: true });
+		expect(issues()).toEqual([`library: missing ${ZIP}`]);
+	});
+
+	test("change only those controls, and keep every id and subject", () => {
+		const facts = (library: boolean) =>
+			controlsOf(library).map((c) => [c.id, c.kind, c.subject]);
+		expect(facts(true)).toEqual(facts(false));
+		expect(controlsOf(false)).toEqual(CONTROLS);
+		const other = controlsOf(true).filter((c, i) => c !== CONTROLS[i]);
+		expect(other).toHaveLength(4);
+	});
+
+	test("read from the receipt which of the two the candidate holds", () => {
+		const digest = "a".repeat(64);
+		const facts = { commit: "c", manifest_sha256: "m", files: 1 };
+		put(
+			join(dir, RECEIPTS, "pack.json"),
+			JSON.stringify({
+				...facts,
+				host_inputs: "h",
+				symbols_sha256: digest,
+				tar_sha256: digest,
+			}),
+		);
+		const receipt = (terminal: object) =>
+			put(
+				join(dir, RECEIPTS, "root.json"),
+				JSON.stringify({
+					commit: "c",
+					host_inputs: { sha256: "h" },
+					bundle: { files: 1, manifest_sha256: "m" },
+					...terminal,
+				}),
+			);
+		receipt({ engine: {} });
+		expect(candidateArchive(dir)).not.toHaveProperty("library");
+		receipt({ engine: null, library: { version: "9.9.9" } });
+		expect(candidateArchive(dir).library).toBe("9.9.9");
 	});
 });
