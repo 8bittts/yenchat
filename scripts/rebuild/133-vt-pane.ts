@@ -285,16 +285,15 @@ export function forkDeadlock(stacks: string) {
 	);
 }
 
-function deadlocked(pid: number) {
-	const { stdout } = spawnSync(
-		"/usr/bin/sample",
-		[`${pid}`, "1", "100", "-mayDie"],
-		{ encoding: "utf8" },
-	);
-	return forkDeadlock(stdout);
-}
+const sampled = (pid: number) =>
+	spawnSync("/usr/bin/sample", [`${pid}`, "1", "100", "-mayDie"], {
+		encoding: "utf8",
+	}).stdout;
 
-/** Run a command into a new log. Return its exit status, or name the sanitizer's deadlock. */
+/**
+ * Run a command into a new log. Return its exit status, or name the sanitizer's deadlock.
+ * The stacks of a run that it stops stand beside the log.
+ */
 export async function watched(
 	cmd: string[],
 	log: string,
@@ -321,8 +320,10 @@ export async function watched(
 		if (ended) return ended[0] as number | null;
 		assert(child.pid);
 		const tree = [child.pid, ...descendants(child.pid)];
-		const deadlock = tree.some(deadlocked);
+		const stacks = tree.map(sampled);
+		const deadlock = stacks.some(forkDeadlock);
 		if (!deadlock && Date.now() < end) continue;
+		writeFileSync(`${log}.stall.txt`, stacks.join("\n"), { flag: "wx" });
 		spawnSync("/bin/kill", ["-KILL", ...tree.map(String)]);
 		await exit;
 		if (deadlock) return "deadlock";
