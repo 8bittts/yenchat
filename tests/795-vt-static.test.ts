@@ -267,7 +267,7 @@ describe("the build settings of an app without the engine", () => {
 	test("link each archive and find each module", () => {
 		expect(staticSettings(link)).toEqual([
 			"ENABLE_DEBUG_DYLIB=NO",
-			'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -D YEN_DIRECT_PANES -D YEN_TYPED_CONFIG -I "/w/modules" -I "/w/a b/Headers"',
+			'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -D YEN_DIRECT_PANES -D YEN_TYPED_CONFIG -D YEN_WITHOUT_ENGINE -I "/w/modules" -I "/w/a b/Headers"',
 			'OTHER_LDFLAGS=$(inherited) "/w/libYenVT.a" "/w/libghostty-vt.a" -lc++',
 		]);
 	});
