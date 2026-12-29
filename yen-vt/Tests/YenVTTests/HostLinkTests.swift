@@ -122,7 +122,17 @@ struct HostLinkTests {
         #expect(hovers(host) == left)
         _ = host.pane.press(.left, down: false, mods: command)
         #expect(hovers(host) == [])
+        // Nor does one that ends where it began.
+        try move(host, 6, 0)
+        _ = hovers(host)
+        _ = host.pane.press(.left, down: true, mods: command)
+        try move(host, 2, 1)
+        try move(host, 6, 0)
+        _ = hovers(host)
+        _ = host.pane.press(.left, down: false, mods: command)
+        #expect(hovers(host) == [])
         try move(host, 6, 0, mods: 0)
+        #expect(hovers(host) == left)
         #expect(!click(host, mods: 0))
         #expect(hovers(host) == [])
     }
