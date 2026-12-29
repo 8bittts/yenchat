@@ -29,7 +29,7 @@ struct DirectSessionTests {
                 let start = ["zsh", "bash"].contains(shell) ? #"exec -l /bin/\#(shell) "$@""# : "exec /bin/sleep 60"
                 let script = """
                 #!/bin/bash
-                { printf '%s\\0' "$@"; printf '\\n\\0'; /usr/bin/env -0; } > "$PANE_DUMP.part"
+                { printf '%s\\0' "$@"; printf '\\n\\0'; /usr/bin/env -0; printf 'FILE_LIMIT=%s\\0' "$(ulimit -n)"; } > "$PANE_DUMP.part"
                 private='\(root)/home'
                 # Shell setup names the account's own history file, and an interactive Bash writes it at exit.
                 export HOME="$private" HISTFILE="$private/.history" XDG_CONFIG_HOME="$private/config"
