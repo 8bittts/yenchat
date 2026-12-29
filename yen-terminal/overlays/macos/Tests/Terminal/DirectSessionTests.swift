@@ -81,7 +81,7 @@ struct DirectSessionTests {
         var text: String { surface?.contents(visibleOnly: false) ?? "" }
 
         init(_ command: String, direct: Bool, environment: [String: String]) throws {
-            let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+            let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             // Before the view, so that both of its panes run on the same engine, as in the app.
             UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
             defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }

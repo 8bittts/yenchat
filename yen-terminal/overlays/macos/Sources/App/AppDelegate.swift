@@ -852,6 +852,7 @@ class AppDelegate: NSObject,
             "scroll_to_selection": menuScrollToSelection,
             "navigate_search:next": menuFindNext,
             "navigate_search:previous": menuFindPrevious,
+            "end_search": menuHideFindBar,
 
             "toggle_split_zoom": menuZoomSplit,
             "goto_split:previous": menuPreviousSplit,

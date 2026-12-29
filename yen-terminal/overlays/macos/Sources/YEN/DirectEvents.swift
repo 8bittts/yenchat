@@ -206,10 +206,9 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .paste(let clipboard):
             guard let text = Self.board(clipboard).getOpinionatedStringContents() else { return false }
             pasteText(text)
-        case .everyPane(let work): Self.performEverywhere(work)
         case .closeAllWindows, .toggleVisibility, .toggleQuickTerminal, .setWindowTheme, .openConfig, .reloadConfig,
-             .checkForUpdates, .quit:
-            return application(action)
+             .checkForUpdates, .quit, .everyPane:
+            return Self.application(action)
         }
         return true
     }
@@ -294,12 +293,18 @@ extension YEN.DirectSurface: HostPaneDelegate {
         return true
     }
 
-    private func application(_ action: HostAction) -> Bool {
+    /// Work that needs no pane, for a key in one or for a key that no pane took.
+    @discardableResult
+    static func application(_ action: HostAction) -> Bool {
         guard let delegate = NSApp.delegate as? AppDelegate else { return false }
         switch action {
+        case .newWindow: NotificationCenter.default.post(name: YEN.Notification.yenNewWindow, object: nil)
+        case .undo: delegate.undoManager.undo()
+        case .redo: delegate.undoManager.redo()
+        case .everyPane(let work): performEverywhere(work)
         case .closeAllWindows: delegate.closeAllWindows(nil)
-        case .toggleVisibility: delegate.toggleVisibility(self)
-        case .toggleQuickTerminal: delegate.toggleQuickTerminal(self)
+        case .toggleVisibility: delegate.toggleVisibility(delegate)
+        case .toggleQuickTerminal: delegate.toggleQuickTerminal(delegate)
         case .openConfig: delegate.yen.openConfig()
         case .reloadConfig: delegate.yen.reloadConfig()
         case .checkForUpdates: delegate.checkForUpdates(nil)
@@ -355,7 +360,7 @@ private extension HostKeyTable {
     }
 }
 
-private extension HostTrigger {
+extension HostTrigger {
     var engine: yen_input_trigger_s {
         var trigger = yen_input_trigger_s()
         switch self {

@@ -40,7 +40,7 @@ struct DirectSurfaceTests {
         init(_ command: String, direct: Bool = true) throws {
             UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
             defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
-            let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+            let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
             config.environmentVariables["PANE_TEST"] = "from the app"
@@ -648,6 +648,65 @@ struct DirectSurfaceTests {
         // The typed switch changes where these two come from.
         #expect(app.config.backgroundOpacity == 0.5)
         #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.5 })
+    }
+
+    /// An engine pane frees itself later, and its app object must then still exist, as in the app.
+    private static var keptApp: YEN.App?
+
+    /// The engine's app object serves only the engine's panes. Without it a reload and a new appearance still reach
+    /// everything that listens, once each (src/App.zig updateConfig and colorSchemeEvent).
+    @Test func theAppNeedsTheEnginesObjectOnlyForAnEnginePane() throws {
+        let shared = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let folder = NSTemporaryDirectory() + "app-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, text) in [("day", "background = #ffffff\n"), ("night", "background = #101010\n"), ("own", "")] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name)"))
+        }
+        let before = NSApp.effectiveAppearance.isDark
+        NSApp.appearance = NSAppearance(named: .aqua)
+        let app = YEN.App(configPath: folder + "/own")
+        Self.keptApp = app
+        nonisolated(unsafe) var heard: [YEN.Config?] = []
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            if $0.object == nil { heard.append($0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config) }
+        }
+        defer {
+            NotificationCenter.default.removeObserver(token)
+            NSApp.appearance = nil
+            shared.setDarkMode(before)
+            shared.reloadConfig()
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        func green() -> Int? {
+            NSColor(app.config.backgroundColor).usingColorSpace(.sRGB).map { Int(($0.greenComponent * 255).rounded()) }
+        }
+        #expect(app.readiness == .ready && app.paneFactory != nil)
+
+        try Data("theme = light:\(folder)/day,dark:\(folder)/night\n".utf8).write(to: URL(fileURLWithPath: folder + "/own"))
+        app.reloadConfig()
+        #expect(heard.count == 1 && heard.last! === app.config && green() == 255)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        for _ in 1...2 { app.setDarkMode(true) }
+        #expect(heard.count == 2 && heard.last! === app.config && green() == 16)
+
+        func pane(direct: Bool) -> YEN.SurfaceView? {
+            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
+            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            var config = YEN.SurfaceConfiguration()
+            config.command = "/bin/sleep 60"
+            return app.paneFactory?.make(config)
+        }
+        #expect(pane(direct: true)?.surfaceModel is YEN.DirectSurface)
+        #if YEN_DIRECT_PANES
+        #expect(app.app == nil)
+        #endif
+        #expect(pane(direct: false)?.surfaceModel is YEN.EngineSurface)
+        #expect(app.app != nil && green() == 16)
+
+        // Both kinds of pane hear a reload once.
+        heard = []
+        app.reloadConfig()
+        #expect(heard.count == 1 && heard.last! === app.config && green() == 16)
     }
 
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.

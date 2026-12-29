@@ -261,7 +261,7 @@ extension YEN.Input.MouseButton {
     }
 }
 
-private extension YEN.Input.RawKey {
+extension YEN.Input.RawKey {
     var host: HostKey {
         let step: KeyInput.Action = switch action {
         case .press: .press

@@ -129,20 +129,20 @@
 @@ -97 +156 @@
 -                    let diag = ghostty_config_get_diagnostic(cfg, UInt32(i))
 +                    let diag = yen_config_get_diagnostic(cfg, UInt32(i))
-@@ -110 +169 @@
+@@ -106,0 +166 @@
++        #if !YEN_TYPED_CONFIG
+@@ -110 +170 @@
 -        /// in the Ghostty configuration. For example `keybind = cmd+q=quit` in Ghostty
 +        /// in the YEN configuration. For example `keybind = cmd+q=quit` in YEN
-@@ -116 +175 @@
+@@ -116 +176 @@
 -            return Ghostty.keyboardShortcut(for: trigger)
 +            return YEN.keyboardShortcut(for: trigger)
-@@ -119 +178 @@
+@@ -119 +179 @@
 -        func keybindTrigger(for action: String) -> ghostty_input_trigger_s? {
 +        func keybindTrigger(for action: String) -> yen_input_trigger_s? {
-@@ -121 +180 @@
+@@ -121 +181 @@
 -            return ghostty_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
 +            return yen_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
-@@ -123,0 +183 @@
-+        #if !YEN_TYPED_CONFIG
 @@ -126 +186 @@
 -        /// For all of the configuration values below, see the associated Ghostty documentation for
 +        /// For all of the configuration values below, see the associated YEN documentation for

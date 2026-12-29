@@ -3,6 +3,9 @@ import UniformTypeIdentifiers
 import UserNotifications
 import YENKit
 import AppKit
+#if YEN_VT_DEBUG
+import YenVT
+#endif
 
 protocol YENAppDelegate: AnyObject {
     /// Called when a callback needs access to a specific surface. This should return nil
@@ -36,6 +39,7 @@ extension YEN {
         private var configPath: String?
         /// The yen app instance. We only have one of these for the entire app, although I guess
         /// in theory you can have multiple... I don't know why you would...
+        /// A build with direct panes as the default makes it for the first engine pane.
         @Published var app: yen_app_t? {
             didSet {
                 guard let old = oldValue else { return }
@@ -56,10 +60,18 @@ extension YEN {
             self.configPath = configPath
             // Initialize the global configuration.
             self.config = Config(at: configPath)
-            guard let cConfig = self.config.config else {
-                readiness = .error
-                return
-            }
+            #if YEN_DIRECT_PANES
+            let ready = config.loaded
+            #else
+            let ready = startEngine() != nil
+            #endif
+            readiness = ready ? .ready : .error
+        }
+
+        /// The engine's app object, made now when there is none.
+        func startEngine() -> yen_app_t? {
+            if let app { return app }
+            guard let cConfig = self.config.config else { return nil }
 
             // Create our "runtime" config. The "runtime" is the configuration that yen
             // uses to interface with the application runtime environment.
@@ -90,8 +102,7 @@ extension YEN {
             // Create the yen app.
             guard let app = yen_app_new(&runtime_cfg, cConfig) else {
                 logger.critical("yen_app_new failed")
-                readiness = .error
-                return
+                return nil
             }
             self.app = app
             // Set our initial focus state
@@ -113,7 +124,11 @@ extension YEN {
                 selector: #selector(applicationDidResignActive(notification:)),
                 name: NSApplication.didResignActiveNotification,
                 object: nil)
-            self.readiness = .ready
+            #if YEN_DIRECT_PANES
+            // It starts light, and the app told it no appearance before.
+            yen_app_set_color_scheme(app, config.scheme == .dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
+            #endif
+            return app
         }
 
         deinit {
@@ -148,7 +163,15 @@ extension YEN {
 
         /// Reload the configuration.
         func reloadConfig(soft: Bool = false) {
+            #if YEN_DIRECT_PANES
+            guard let app = self.app else {
+                let next = soft ? config : Config(at: configPath)
+                configDidChange(Config(next, scheme: Self.scheme))
+                return
+            }
+            #else
             guard let app = self.app else { return }
+            #endif
 
             // Soft updates just call with our existing config
             if soft {
@@ -179,7 +202,28 @@ extension YEN {
             defer { reloading = outer }
             update()
         }
+
+        private static var scheme: YenVT.ColorScheme { NSApplication.shared.effectiveAppearance.isDark ? .dark : .light }
         #endif
+
+        /// Tell everything that shows the app's settings about new ones.
+        private func configDidChange(_ config: Config) {
+            NotificationCenter.default.post(
+                name: .yenConfigDidChange,
+                object: nil,
+                userInfo: [
+                    SwiftUI.Notification.Name.YENConfigChangeKey: config,
+                ]
+            )
+
+            // We also REPLACE our app-level config when this happens. This lets
+            // all the various things that depend on this but are still theme specific
+            // such as split border color work.
+            self.config = config
+            #if YEN_VT_DEBUG
+            MainActor.assumeIsolated { DirectSurface.applyEverywhere(config) }
+            #endif
+        }
 
         // MARK: Notifications
 
@@ -2296,32 +2340,15 @@ extension YEN {
                 let owner = Unmanaged<App>.fromOpaque(data).takeUnretainedValue()
                 let config = Config(
                     clone: v.config, settings: (owner.reloading ?? owner.config).settings,
-                    scheme: NSApplication.shared.effectiveAppearance.isDark ? .dark : .light)
+                    scheme: scheme)
                 #else
                 let config = Config(clone: v.config)
                 #endif
 
                 switch target.tag {
                 case YEN_TARGET_APP:
-                    // Notify the world that the app config changed
-                    NotificationCenter.default.post(
-                        name: .yenConfigDidChange,
-                        object: nil,
-                        userInfo: [
-                            SwiftUI.Notification.Name.YENConfigChangeKey: config,
-                        ]
-                    )
-
-                    // We also REPLACE our app-level config when this happens. This lets
-                    // all the various things that depend on this but are still theme specific
-                    // such as split border color work.
                     guard let app_ud = yen_app_userdata(app) else { return }
-                    let yen = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
-                    yen.config = config
-                    #if YEN_VT_DEBUG
-                    MainActor.assumeIsolated { DirectSurface.applyEverywhere(config) }
-                    #endif
-
+                    Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue().configDidChange(config)
                     return
 
                 case YEN_TARGET_SURFACE:

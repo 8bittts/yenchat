@@ -241,24 +241,32 @@ struct TypedConfigTests {
         #expect(dark.splitDividerColor != light.splitDividerColor)
     }
 
-    /// `chain=` on the first line can hang the engine or end it, so an app with YEN's own reader must start without the engine's.
+    /// `chain=` on the first line can hang the engine or end it, so an app with YEN's own reader must start and reload without it.
     @Test func onlyAnEnginePaneMakesTheEngineReadTheFiles() throws {
         let path = NSTemporaryDirectory() + "typed-\(UUID().uuidString).yen"
         defer { unlink(path) }
-        try Data("keybind = chain=new_tab\ntitle = first\nfont-size = big\n".utf8).write(to: URL(fileURLWithPath: path))
-        #if YEN_TYPED_CONFIG
-        let config = YEN.Config(at: path)
-        #expect(config.loaded && config.title == "first")
-        #expect(config.errors == config.settings.errors(.light) && config.errors.count == 1)
+        func write(_ title: String, chain: Bool = true) throws {
+            let lines = (chain ? "keybind = chain=new_tab\nfont-size = big\n" : "") + "title = \(title)\n"
+            try Data(lines.utf8).write(to: URL(fileURLWithPath: path))
+        }
+        try write("first")
+        #if YEN_DIRECT_PANES
+        let shared = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        // The reload below also reaches everything that listens to the shared app.
+        defer { shared.reloadConfig() }
+        let app = YEN.App(configPath: path)
+        #expect(app.readiness == .ready && app.config.title == "first")
+        try write("second")
+        app.reloadConfig()
+        #expect(app.app == nil && app.config.title == "second")
+        #expect(app.config.allErrors.count == 1 && app.config.allErrors == app.config.settings.errors(.light))
         // The engine reads the file when a pane asks for its copy, so it has the text of that time.
-        try Data("title = second\n".utf8).write(to: URL(fileURLWithPath: path))
-        let copy = try #require(config.config)
+        try write("third", chain: false)
+        let copy = try #require(app.config.config)
         var title: UnsafePointer<Int8>?
         #expect(yen_config_get(copy, &title, "title", 5))
-        #expect(try String(cString: #require(title)) == "second")
-        #expect(config.title == "first" && config.config == copy)
-        let dark = YEN.Config(config, scheme: .dark)
-        #expect(dark.loaded && dark.scheme == .dark && dark.title == "first" && dark.errors == config.errors)
+        #expect(try String(cString: #require(title)) == "third")
+        #expect(app.config.title == "second" && app.config.config == copy)
         #else
         #expect(Typed(path).title == "first")
         #endif
@@ -344,6 +352,64 @@ struct TypedConfigTests {
         #expect(same.map(\.name) == [])
     }
 
+    /// The 2 known cases in which the engine leaves a menu a key that no longer runs its action.
+    private static func staleKey(_ key: KeyboardShortcut, _ lines: [String]) -> String? {
+        let spellings: [KeyboardShortcut: [String]] = [
+            .init("a", modifiers: .command): ["super+a", "super+A"], .init("b", modifiers: .command): ["super+b"],
+            .init("1", modifiers: .command): ["super+1", "super+digit_1"], .init("ä", modifiers: .control): ["ctrl+ä"],
+            .init(.return, modifiers: .shift): ["shift+enter"], .init(.home, modifiers: .command): ["super+home"],
+        ]
+        let names = spellings[key] ?? []
+        /// A line names the key alone or as the first of a sequence.
+        func used(_ name: String, by flag: Substring? = nil) -> Bool {
+            lines.contains { line in
+                let trigger = line.dropFirst("keybind = ".count).prefix { $0 != "=" }.split(separator: ":")
+                return trigger.last?.split(separator: ">").first == name[...] && flag.map(trigger.dropLast().contains) != false
+            }
+        }
+        if names.contains(where: { used($0, by: "performable") }) { return "performable" }
+        return names.first == "super+a" && names.allSatisfy({ used($0) }) ? "two cases" : nil
+    }
+
+    /// Menus, the palette and tabs ask for the key of an action. The order of the lines decides it, so many orders run.
+    @Test func eachActionHasTheKeyThatTheEngineGivesAMenu() throws {
+        let actions = ["new_window", "new_tab", "goto_tab:1", "new_split:auto", "last_tab"]
+        let keys = ["super+a", "super+A", "super+b", "super+1", "super+digit_1", "ctrl+ä", "shift+enter", "super+home",
+                    "super+a>super+b", "super+a>b", "table/super+b", "catch_all"]
+        let flags = ["", "", "", "performable:", "global:", "unconsumed:"]
+        var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
+        func pick<Value>(_ values: [Value]) -> Value {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return values[Int(seed >> 33) % values.count]
+        }
+        let path = NSTemporaryDirectory() + "keys-\(UUID().uuidString).yen"
+        defer { unlink(path) }
+        var found = 0, stale: Set<String> = []
+        for round in 0..<120 {
+            let lines = (round % 3 == 0 ? [] : ["keybind = clear"]) + (0..<(round / 4)).map { _ in
+                if pick([true, false, false, false, false]) { return "keybind = chain=\(pick(actions))" }
+                return "keybind = \(pick(flags))\(pick(keys))=\(pick(actions + ["new_split", "unbind", "unbind"]))"
+            }
+            try Data(lines.joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: path))
+            let config = YEN.Config(at: path)
+            try #require(config.loaded)
+            for action in actions + ["no_action"] {
+                let expected = config.keyboardShortcut(for: action)
+                let actual = config.settings.shortcut(for: action, .light).flatMap { YEN.keyboardShortcut(for: $0.engine) }
+                if expected != nil { found += 1 }
+                if actual == nil, let expected, let reason = Self.staleKey(expected, lines) {
+                    stale.insert(reason)
+                    continue
+                }
+                #expect(actual == expected, "\(action) after\n\(lines.joined(separator: "\n"))")
+            }
+        }
+        #expect(found > 150)
+        #if !YEN_TYPED_CONFIG
+        #expect(stale == ["two cases", "performable"])
+        #endif
+    }
+
     @Test(arguments: [
         "background-blur = macos-glass-regular", "background-blur = macos-glass-clear", "background-blur = true",
         "background = #f0f0f0", "background = #000000\nunfocused-split-fill =", "unfocused-split-opacity = 0",
@@ -411,7 +477,7 @@ struct TypedConfigTests {
             app.reloadConfig()
         }
         NSApp.appearance = NSAppearance(named: .darkAqua)
-        yen_app_set_color_scheme(try #require(app.app), YEN_COLOR_SCHEME_DARK)
+        yen_app_set_color_scheme(try #require(app.startEngine()), YEN_COLOR_SCHEME_DARK)
         try Data(text.replacing("PATH", with: theme).utf8).write(to: URL(fileURLWithPath: path))
         app.reloadConfig()
         try #require(app.config.scheme == .dark && app.config.errors.count == count)

@@ -83,7 +83,12 @@ final class AppMenuShortcutController {
     private func syncMenuShortcut(_ config: YEN.Config, action: String, menuItem: NSMenuItem?) {
         guard let menu = menuItem else { return }
 
-        guard let shortcut = config.keyboardShortcut(for: action) else {
+        #if YEN_VT_DEBUG
+        let shortcut = config.menuShortcut(for: action)
+        #else
+        let shortcut = config.keyboardShortcut(for: action)
+        #endif
+        guard let shortcut else {
             menu.keyEquivalent = ""
             menu.keyEquivalentModifierMask = []
             return

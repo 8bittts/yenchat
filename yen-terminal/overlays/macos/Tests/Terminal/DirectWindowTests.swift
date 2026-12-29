@@ -149,6 +149,71 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    // MARK: Find
+
+    /// The key as the keyboard sends it. AppKit gives it to the views of the key window and then to the menu.
+    private func press(_ code: CGKeyCode, _ mods: CGEventFlags, _ window: NSWindow, _ menu: NSMenu) throws -> String? {
+        let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+        key.flags = mods
+        let event = try #require(NSEvent(cgEvent: key))
+        if window.performKeyEquivalent(with: event) { return "pane" }
+        return menu.performKeyEquivalent(with: event) ? "menu" : nil
+    }
+
+    /// Config.zig: Command-G, Shift-Command-G and Shift-Command-F are `performable:`, so a pane without a search leaves them
+    /// to its program. The engine then gives the menu no key, and the search field had none.
+    @Test func theFindKeysWorkInTheSearchFieldAndStayWithTheProgramWithoutASearch() async throws {
+        let delegate = try #require(NSApp.delegate as? AppDelegate), menu = NSMenu()
+        let items = ["menuFindNext": "findNext:", "menuFindPrevious": "findPrevious:", "menuHideFindBar": "findHide:"]
+        for (outlet, action) in items {
+            delegate.setValue(menu.addItem(withTitle: outlet, action: Selector(action), keyEquivalent: ""), forKey: outlet)
+        }
+        defer { items.keys.forEach { delegate.setValue(nil, forKey: $0) } }
+        // The program asks for the Kitty protocol, which has a code for the Command key.
+        try configure(#"command = /bin/sh -c 'stty raw -echo; printf "\033[>1ucat cat cat READY"; exec cat -v'"#)
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        let keyWindow: @convention(block) (NSApplication) -> NSWindow? = { _ in window }
+        let isKey: @convention(block) (NSWindow) -> Bool = { $0 === window }
+        let restore = [try replace(NSApplication.self, #selector(getter: NSApplication.keyWindow), keyWindow),
+                       try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey)]
+        defer { restore.forEach { $0() } }
+        #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
+        #expect(await until { menu.items.allSatisfy { !$0.keyEquivalent.isEmpty } }, "\(menu.items.map(\.keyEquivalent))")
+
+        let g = CGKeyCode(0x05), f = CGKeyCode(0x03), shifted: CGEventFlags = [.maskCommand, .maskShift]
+        #expect(window.makeFirstResponder(pane))
+        controller.syncFocusToSurfaceTree()
+        #expect(pane.focused)
+        #expect(try press(g, .maskCommand, window, menu) == "pane")
+        #expect(try press(g, shifted, window, menu) == "pane")
+        #expect(try press(f, shifted, window, menu) == "pane")
+        #expect(await until { surface.contents(visibleOnly: true).contains("^[[103;9u^[[103;10u^[[102;10u") },
+                "\(surface.contents(visibleOnly: true))")
+
+        #expect(surface.perform(action: "start_search"))
+        let search = try #require(pane.searchState)
+        search.setNeedle("cat")
+        #expect(await until { search.total == 3 })
+        var field: NSView?
+        #expect(await until {
+            field = views(window.contentView).first { ($0 as? NSTextField)?.isEditable == true }
+            return field != nil
+        })
+        #expect(window.makeFirstResponder(field) && window.firstResponder is NSText)
+        #expect(try press(g, .maskCommand, window, menu) == "menu")
+        #expect(await until { search.selected == 0 })
+        #expect(try press(g, .maskCommand, window, menu) == "menu")
+        #expect(await until { search.selected == 1 })
+        #expect(try press(g, shifted, window, menu) == "menu")
+        #expect(await until { search.selected == 0 })
+        #expect(window.firstResponder is NSText)
+        #expect(try press(f, shifted, window, menu) == "menu")
+        #expect(pane.searchState == nil)
+    }
+
     // MARK: Tabs
 
     /// Selects the tab at `index` with the action of its key.
@@ -860,6 +925,101 @@ struct DirectWindowTests: DirectAppTests {
             case .center: #expect(abs(frame.midX - area.midX) <= 1 && abs(frame.midY - area.midY) <= 1)
             }
         }
+    }
+
+    // MARK: Keys of the app
+
+    private func press(_ character: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: 0,
+                                      context: nil, characters: character, charactersIgnoringModifiers: character,
+                                      isARepeat: false, keyCode: code))
+    }
+
+    /// The app is active for its keys only, because AppKit would otherwise make windows its main window.
+    private func active(_ body: () async throws -> Void) async throws {
+        let isActive: @convention(block) (NSApplication) -> Bool = { _ in
+            Thread.callStackSymbols.prefix(4).contains { $0.contains("handleKeyPress") }
+        }
+        let restore = try replace(NSApplication.self, #selector(getter: NSApplication.isActive), isActive)
+        defer { restore() }
+        try await body()
+    }
+
+    /// Config.zig keybind: `global:` works from every app, any other key only in this one.
+    @Test func keysThatNoPaneTakesRunTheWorkOfTheApp() async throws {
+        try configure("keybind = global:ctrl+shift+f5=new_window\nkeybind = super+k=new_window\nkeybind = chain=reset")
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        #expect(delegate.configHasGlobalKeybinds)
+        func opened(_ event: NSEvent, bindingsOnly: Bool = false) async -> Bool {
+            let before = NSApp.windows.filter { $0.isVisible && $0 is TerminalWindow }
+            guard app.handleKeyPress(event, bindingsOnly: bindingsOnly) else { return false }
+            var new: NSWindow?
+            let came = await until {
+                new = NSApp.windows.first { $0.isVisible && $0 is TerminalWindow && !before.contains($0) }
+                return new != nil
+            }
+            (new?.windowController as? TerminalController).map { keep($0); close($0) }
+            return came
+        }
+        let global = try press("\u{F708}", 0x60, [.control, .shift, .function]), new = try press("n", 0x2D, .command)
+        UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)
+        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        #expect(await opened(global))
+        #expect(!(await opened(new)))
+        try await active {
+            #if !YEN_TYPED_CONFIG
+            yen_app_set_focus(app.app!, true)
+            defer { yen_app_set_focus(app.app!, false) }
+            #endif
+            #expect(await opened(new, bindingsOnly: true))
+            #expect(await opened(global))
+            // A chain with work for a pane, a key of a pane and a key without a binding.
+            for (character, code) in [("k", UInt16(0x28)), ("a", 0x00), ("y", 0x10)] {
+                let event = try press(character, code, .command)
+                #expect(!app.handleKeyPress(event, bindingsOnly: true), "\(character)")
+            }
+            let undo = try press("z", 0x06, .command)
+            var undone = false
+            delegate.undoManager.registerUndo(withTarget: delegate) { _ in undone = true }
+            #expect(await until { delegate.undoManager.groupingLevel == 0 })
+            #expect(app.handleKeyPress(undo, bindingsOnly: true) && undone)
+        }
+        try configure()
+        #expect(!delegate.configHasGlobalKeybinds)
+    }
+
+    /// A key that the file took from an action must not run it from the menu.
+    @Test(arguments: [
+        ("super+j=new_window", true), ("super+J=new_window\nkeybind = super+j=unbind", false),
+        ("super+j=new_window\nkeybind = performable:super+j=scroll_to_selection", false),
+    ])
+    func aMenuRunsOnlyTheKeyThatItsActionStillHas(_ lines: String, _ has: Bool) throws {
+        final class Target: NSObject {
+            var ran: [String] = []
+            @objc func run(_ item: NSMenuItem) { ran.append(item.title) }
+        }
+        #if YEN_TYPED_CONFIG
+        let runs = has
+        #else
+        // The engine leaves both keys in the menu.
+        let runs = true
+        #endif
+        try configure("keybind = \(lines)")
+        let target = Target(), menu = NSMenu(), item = menu.addItem(withTitle: "new_window", action: #selector(Target.run), keyEquivalent: "")
+        item.target = target
+        let shortcuts = AppMenuShortcutController(), event = try press("j", 0x26, .command)
+        shortcuts.sync(config: app.config, items: ["new_window": item], settingsItem: nil)
+        #expect((shortcuts.matchedYENMenuItem(for: event) != nil) == runs)
+        _ = menu.performKeyEquivalent(with: event)
+        #expect(target.ran == (runs ? ["new_window"] : []))
+    }
+
+    @Test func eachTabShowsTheKeyThatSelectsIt() async throws {
+        try configure("keybind = ctrl+j=goto_tab:2\nkeybind = performable:ctrl+k=goto_tab:1")
+        let all = try await tabs(3)
+        defer { close(all[0]) }
+        #expect(await until { all.map { ($0.window as? TerminalWindow)?.keyEquivalent } == ["⌘1", "⌃J", "⌘3"] },
+                "\(all.map { ($0.window as? TerminalWindow)?.keyEquivalent ?? "" })")
     }
 
     // MARK: Bell, notifications and progress

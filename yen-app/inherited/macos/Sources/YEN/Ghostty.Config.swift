@@ -163,6 +163,7 @@ extension YEN {
             return cfg
         }
 
+        #if !YEN_TYPED_CONFIG
         // MARK: - Keybindings
 
         /// Return the key equivalent for the given action. The action is the name of the action
@@ -180,7 +181,6 @@ extension YEN {
             return yen_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
         }
 
-        #if !YEN_TYPED_CONFIG
         // MARK: - Configuration Values
 
         /// For all of the configuration values below, see the associated YEN documentation for
