@@ -12,7 +12,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
 import { mustRun } from "../scripts/rebuild/lib/host";
-import { libraryFindings } from "../scripts/rebuild/lib/released-library";
+import {
+	libraryFindings,
+	libraryRecord,
+} from "../scripts/rebuild/lib/released-library";
 import type { VTPin } from "../scripts/rebuild/lib/vt-static";
 
 // A candidate without the engine links the released libghostty-vt. The signed
@@ -91,3 +94,53 @@ describe("the files of the released library", () => {
 		]);
 	});
 });
+
+describe.skipIf(process.platform !== "darwin")(
+	"the receipt's facts of the library",
+	() => {
+		/** An app whose executable holds these functions. */
+		function app(...functions: string[]): string {
+			const bundle = join(dir, "YEN.app");
+			const source = join(dir, "app.c");
+			const code = [...functions, "main"].map(
+				(f) => `int ${f}(void) { return 0; }`,
+			);
+			put(source, `${code.join("\n")}\n`);
+			mkdirSync(join(bundle, "Contents/MacOS"), { recursive: true });
+			mustRun("/usr/bin/clang", [
+				...["-target", "arm64-apple-macosx27.0", source],
+				...["-o", join(bundle, "Contents/MacOS/yen")],
+			]);
+			return bundle;
+		}
+		const RELEASED = "ghostty_terminal_new";
+
+		test("are read from the files that the build linked and from the app", () => {
+			expect(libraryRecord(app(RELEASED), release, pin)).toEqual({
+				version: "9.9.9",
+				archive: sha256("archive\n"),
+				engines: ["release-static"],
+				findings: [],
+			});
+		});
+
+		test("name each reason to refuse the app", () => {
+			appendFileSync(join(release, SLICE, "libghostty-vt.a"), "x");
+			const facts = libraryRecord(app(RELEASED, "yen_init"), release, pin);
+			expect(facts.archive).toBe(sha256("archive\nx"));
+			expect(facts.engines).toEqual(["internal-framework", "release-static"]);
+			expect(facts.findings).toEqual([
+				"changed libghostty-vt.a",
+				"another engine is linked: internal-framework",
+			]);
+		});
+
+		test("need the unpacked library", () => {
+			const bundle = app(RELEASED);
+			rmSync(join(release, SLICE), { recursive: true });
+			expect(() => libraryRecord(bundle, release, pin)).toThrow(
+				"the build kept no released library",
+			);
+		});
+	},
+);
