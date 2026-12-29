@@ -1021,8 +1021,9 @@ The generator never rewrites those pins.
 - Direct panes and YEN's own configuration reader are the default there, as with `--direct-panes`, because no engine stands behind them.
 - After the build, `54` reads the app's executable and fails unless the released library is the only engine in it, where a hidden engine function or the prepared engine's name for itself (`libyen`) counts as a second one, the app imports no private engine function, and each library outside the system is Sparkle.
 - `bun scripts/rebuild/144-vt-static.ts` links and runs a small program the same way without the app.
-  Its control adds one `YENKit` function, which the check must refuse.
-- `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so each check of the engine's sources prints a `SKIP|generated-tree|` line instead of failing.
+  The check must refuse its 3 controls: a `YENKit` function, an engine whose functions are hidden, and that engine without their names.
+- `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so gates `03` and `04` print a `SKIP|generated-tree|` line for their checks of the engine tree and run their other checks.
+  `finalize-build.sh` refuses that opt-out, so no release comes from such a build.
 - `86 --without-engine` writes no receipt, because `87` and `88` judge a receipt by its engine.
 
 The app does not compile this way until no source of it imports `YENKit`.

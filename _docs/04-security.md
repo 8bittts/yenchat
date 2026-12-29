@@ -283,7 +283,7 @@ The scan runs its `strings` passes in parallel (`YEN_FINGERPRINT_SCAN_JOBS`, def
 ### Upstream Name in Text Files
 
 The fingerprint scan reads every regular file of the app once.
-Mach-O files, the bundled shell CLI, the locale catalogs and the app's code-signature list have the scans above, and `scripts/release/scan-text.py` reads every other file, whatever its type, also as UTF-16 text.
+Mach-O files, the bundled shell CLI and the app's code-signature list have the scans above, and `scripts/release/scan-text.py` reads every other file, whatever its type, also as UTF-16 text.
 It does not unpack a compressed file.
 `scripts/release/text-allowances.json` names each file that may hold the name, with a reason, and no entry covers a folder or a whole file that can change:
 - `holds` lists the exact texts and how often each is in the file; another copy, a missing copy and the name outside these texts each fail.
@@ -396,7 +396,7 @@ Contracts the receipts do not cover by themselves:
 | `05` release image | Mounts the DMG and requires the app in it to have the code hash of the app that was checked; a mount that fails or an image without the app fails | `tests/547` |
 | `05` bundle identifiers and credentials | Requires the identifiers of the app and its four nested Sparkle bundles, and fails on a credential-shaped value in any app file, by path only, or on a file it cannot read | `tests/245` |
 | `12-verify-vendor-audit.sh --app` | Each vendored tool must be its baseline's pinned file, or hold the same code under a new signature, and every Mach-O file of the app must be on a list; comparing no tool fails. Each Sparkle executable must hold the pinned code of its Swift package ([Sparkle Executable Pins](#sparkle-executable-pins)) | `tests/245`, `tests/251` |
-| `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set, a missing `file` binary, or an app bundle with no locale catalog, and on an own executable that is missing or whose symbol table cannot be read. Fails on the upstream name in any other file without an exact allowance, and when it cannot read a file or the allowances | `tests/46`, `tests/218`, `tests/248`, `tests/251` |
+| `13-scan-artifact-fingerprints.sh` | Fails on an empty scan set or a missing `file` binary, and on an own executable that is missing or whose symbol table cannot be read. Fails on the upstream name in any other file without an exact allowance, and when it cannot read a file or the allowances | `tests/46`, `tests/218`, `tests/248`, `tests/251` |
 | `finalize-build-phases/03-sign.sh` | Signs nothing until the dSYMs are archived and the build paths are gone; fails on a missing or foreign dSYM, an empty list, a certificate signature on a file to strip, a changed UUID, or a name or a path that is left | `tests/248` |
 | `scripts/lib/verify-decomposed-paths.py` | The signing phase stops before the first signature on a composed path name, an unreadable folder or an empty scan | `tests/248`, `tests/249` |
 | `scripts/lib/release-files.sh` | The finalizer uploads nothing when GitHub holds this version on another commit or with another file, when a file is not the one that was judged, when a judge left no receipt, when gate 05 skipped another unit than `git-state`, when the pack record is absent, or when the version of the pack record has another app than the pack or no guest rehearsal of its image and deltas. It fails when GitHub does not hold the tag, the image and the checksum after the last upload | `tests/552` |
