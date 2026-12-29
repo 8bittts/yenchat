@@ -148,9 +148,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
   - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
-  - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
-    Check both pane modes and Debug startup after integration.
-    Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
+  - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
     Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
     Check quit and restart while Undo still holds a running direct pane.
@@ -283,6 +281,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
+  Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
