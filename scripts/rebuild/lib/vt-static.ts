@@ -30,6 +30,8 @@ export const SLICE = "ghostty-vt.xcframework/macos-arm64_x86_64";
 /** The folder of the static libraries in a work folder of 54, and the unpacked release in it. */
 export const STATIC_DIR = "vt";
 export const RELEASE_DIR = `${STATIC_DIR}/release`;
+/** The unpacked release in the inputs of the candidate gates. */
+export const LIBRARY_INPUT = "yen-vt/release";
 /** The one framework that the app ships. */
 const FRAMEWORKS = ["@rpath/Sparkle.framework/Versions/B/Sparkle"];
 const TARGET = ["-target", "arm64-apple-macosx27.0"];

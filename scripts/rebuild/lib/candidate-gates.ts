@@ -19,11 +19,13 @@ import { PACK_RECORD, type PackRecord, packFindings } from "./candidate-builds";
 import {
 	CONTROLS,
 	type Control,
+	controlsOf,
 	MEASURED_CLASSES,
 } from "./candidate-gates-controls";
 import { GATES, type Gate, type GateRun } from "./candidate-gates-run";
 import { type StripRecord, stripFindings } from "./candidate-gates-strip";
 import { CANDIDATE_RECORD } from "./candidate-root-build";
+import type { CandidateRecord } from "./candidate-root-check";
 import { hostInputs } from "./host-inputs";
 
 export const RECORD_PATH = "rebuild/build/gates/candidate-gates.json";
@@ -35,6 +37,8 @@ export interface CandidateArchive {
 	sha256: string;
 	manifest_sha256: string;
 	host_inputs: string;
+	/** The version of the released library in a candidate without the engine. */
+	library?: string;
 }
 
 /**
@@ -50,14 +54,28 @@ export function candidateArchive(root: string): CandidateArchive {
 		return JSON.parse(readFileSync(full, "utf8")) as T;
 	};
 	const pack = read<PackRecord>(PACK_RECORD);
-	const problems = packFindings(pack, read(CANDIDATE_RECORD));
+	const receipt = read<CandidateRecord>(CANDIDATE_RECORD);
+	const problems = packFindings(pack, receipt);
 	if (problems.length > 0) throw new Error(problems.join("; "));
 	return {
 		sha256: pack.tar_sha256,
 		manifest_sha256: pack.manifest_sha256,
 		host_inputs: pack.host_inputs,
+		...(receipt.library ? { library: receipt.library.version } : {}),
 	};
 }
+
+/** What a gates record names of the archive it judged. */
+export function namedArchive({
+	host_inputs: _inputs,
+	...named
+}: CandidateArchive): GatesRecord["archive"] {
+	return named;
+}
+
+/** The changes that a record must hold, for the engine or the library its archive names. */
+const controlsIn = (record: GatesRecord): Control[] =>
+	controlsOf(record.archive.library !== undefined);
 
 export interface ControlRun {
 	id: string;
@@ -73,7 +91,7 @@ export interface ControlRun {
 
 export interface GatesRecord {
 	evidence: "executed";
-	archive: { sha256: string; manifest_sha256: string };
+	archive: Omit<CandidateArchive, "host_inputs">;
 	/** The host inputs the candidate's own text file names. */
 	host_inputs: string;
 	/** The digest of each file a verdict depends on. */
@@ -103,6 +121,8 @@ export interface Property {
 	/** True when only a bundle signed with the release identity can show it. */
 	signed: boolean;
 	detail: string;
+	/** The detail for a candidate without the engine, where it differs. */
+	library?: string;
 }
 
 const judged = (
@@ -111,7 +131,11 @@ const judged = (
 	controls: string[],
 	detail: string,
 	gaps: string[] = [],
-): Property => ({ id, gates, controls, gaps, signed: false, detail });
+	library?: string,
+): Property => ({
+	...{ id, gates, controls, gaps, signed: false, detail },
+	...(library ? { library } : {}),
+});
 
 const signed = (id: string, detail: string): Property => ({
 	id,
@@ -242,6 +266,8 @@ export const PROPERTIES: Property[] = [
 			"engine-changed-symbol",
 		],
 		"One changed byte of a tool fails in the app and in the inputs, one of a Sparkle executable fails in the app, and one of the engine header fails before the build. The engine library may hold other bytes, because each build of one source does, but one renamed symbol fails.",
+		[],
+		"One changed byte of a tool fails in the app and in the inputs, one of a Sparkle executable fails in the app, and one of the released terminal library or its headers fails before the build.",
 	),
 	judged(
 		"vendor-undeclared",
@@ -471,11 +497,12 @@ export function propertyResult(p: Property, record: GatesRecord): string {
 	if (p.signed) return "needs-signed-build";
 	if (p.gates.length === 0) return "not-judged";
 	const runs = new Map(record.controls.map((r) => [r.id, r]));
+	const controls = controlsIn(record);
 	const holds =
 		p.controls.length > 0 &&
 		p.gates.every((g) => record.unchanged[g]?.passed === true) &&
 		p.controls.every((id) => {
-			const control = CONTROLS.find((c) => c.id === id);
+			const control = controls.find((c) => c.id === id);
 			return control !== undefined && heldAs(control, runs.get(id));
 		});
 	return holds ? "pass" : "fail";
@@ -505,7 +532,7 @@ function propertyRow(p: Property, record: GatesRecord): Row {
 			result,
 			controls: [...p.controls].sort(),
 			gaps: [...p.gaps].sort(),
-			detail: p.detail,
+			detail: (record.archive.library && p.library) || p.detail,
 		}),
 		evidence: EVIDENCE[result] ?? "executed",
 	};
@@ -544,7 +571,7 @@ function skippedRow(s: Skipped): Row {
 export function rowsText(record: GatesRecord): string {
 	return canonicalJsonl([
 		...PROPERTIES.map((p) => propertyRow(p, record)),
-		...CONTROLS.map((c) => controlRow(c, record)),
+		...controlsIn(record).map((c) => controlRow(c, record)),
 		...SKIPPED.map(skippedRow),
 	]);
 }
@@ -597,11 +624,7 @@ function candidateFindings(
 		out.push("the record is not of an executed run");
 	try {
 		const archive = candidateArchive(root);
-		const named = {
-			sha256: archive.sha256,
-			manifest_sha256: archive.manifest_sha256,
-		};
-		if (!same(record.archive, named))
+		if (!same(record.archive, namedArchive(archive)))
 			out.push("the record names another candidate archive");
 	} catch (error) {
 		out.push((error as Error).message);
@@ -714,7 +737,7 @@ export function judgeRecord(
 		...sourceFindings(record, root),
 		...stripFindings(record.strip, root),
 		...unchangedFindings(record),
-		...CONTROLS.flatMap((c) => controlFindings(c, record.controls)),
+		...controlsIn(record).flatMap((c) => controlFindings(c, record.controls)),
 		...record.controls
 			.filter((r) => !known.has(r.id))
 			.map((r) => `${r.id}: a run of an unknown control`),

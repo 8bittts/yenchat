@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import type { GateContext } from "./candidate-gates-run";
 import { ENGINE_LIBRARY } from "./candidate-root";
 import { REPO_ROOT } from "./host";
+import { LIBRARY_INPUT, SLICE } from "./vt-static";
 
 export interface Control {
 	id: string;
@@ -39,6 +40,8 @@ export interface Control {
 	 * and records them, so no count of one build is typed here.
 	 */
 	measured?: string;
+	/** The change in a candidate without the engine, whose input is the released library. */
+	library?: Pick<Control, "change" | "paths" | "removes" | "apply" | "expect">;
 	/** For a gap: why no gate sees it and what one would need. */
 	needs?: string;
 }
@@ -286,6 +289,9 @@ const SOURCE_NOTICES = "yen-terminal/customizations/notices";
 const VENDOR = "yen-terminal/customizations/vendor";
 const ENGINE = "yen-terminal/ghostty/macos/YENKit.xcframework";
 const ENGINE_HEADER = "macos-arm64/Headers/yen.h";
+const LIBRARY = `${LIBRARY_INPUT}/${SLICE}`;
+const LIBRARY_ARCHIVE = "libghostty-vt.a";
+const LIBRARY_HEADER = "Headers/ghostty/vt.h";
 const SPARKLE_PIN =
 	/^(Project: https:\/\/sparkle-project\.org.*\nVersion: )\S+/m;
 
@@ -679,6 +685,11 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		expect: {
 			"engine-artifact": [`engine: missing file ${ENGINE_HEADER}`],
 		},
+		library: {
+			change: "remove a header from the released library",
+			...remove(`${LIBRARY}/${LIBRARY_HEADER}`),
+			expect: { "engine-artifact": [`library: missing ${LIBRARY_HEADER}`] },
+		},
 	},
 	{
 		id: "engine-changed-header",
@@ -689,6 +700,11 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 				`engine: digest differs for ${ENGINE_HEADER}, and only the library may`,
 			],
 		},
+		library: {
+			change: "add a line to a header of the released library",
+			...on(`${LIBRARY}/${LIBRARY_HEADER}`, (f) => appendFileSync(f, "\n")),
+			expect: { "engine-artifact": [`library: changed ${LIBRARY_HEADER}`] },
+		},
 	},
 	{
 		id: "engine-changed-symbol",
@@ -697,6 +713,13 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 			renameSymbol(f, "_yen_app_new", "_yen_app_nex"),
 		),
 		expect: { "engine-artifact": ["engine: the library's symbols differ"] },
+		library: {
+			change: "rename one symbol of the released library",
+			...on(`${LIBRARY}/${LIBRARY_ARCHIVE}`, (f) =>
+				renameSymbol(f, "_ghostty_terminal_new", "_ghostty_terminal_nex"),
+			),
+			expect: { "engine-artifact": [`library: changed ${LIBRARY_ARCHIVE}`] },
+		},
 	},
 	{
 		id: "engine-undeclared",
@@ -704,6 +727,11 @@ const INPUT_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		...on(`${ENGINE}/macos-arm64/extra.a`, (f) => writeFileSync(f, "x")),
 		expect: {
 			"engine-artifact": ["engine: undeclared file macos-arm64/extra.a"],
+		},
+		library: {
+			change: "add a library that the release does not hold",
+			...on(`${LIBRARY}/extra.a`, (f) => writeFileSync(f, "x")),
+			expect: { "engine-artifact": ["library: undeclared extra.a"] },
 		},
 	},
 ];
@@ -722,3 +750,7 @@ export const CONTROLS: Control[] = [
 		(c): Control => ({ ...c, kind: "gap", subject: "bundle", expect: {} }),
 	),
 ];
+
+/** The changes for a candidate with the engine, or with the released library in its place. */
+export const controlsOf = (library: boolean): Control[] =>
+	CONTROLS.map((c) => (library && c.library ? { ...c, ...c.library } : c));
