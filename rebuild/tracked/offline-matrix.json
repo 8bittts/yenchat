@@ -62,7 +62,7 @@
 				"passed": 12,
 				"skipped": []
 			},
-			"sha256": "9cca0fdfc3990af1ff3f31bbc4da5db6f7e6ca3f5c7902af61e6f0a0d6eb6f72"
+			"sha256": "7fd4d217567019d92917b375632fdd570c216daab79d5555756d7a8c50268ad7"
 		},
 		"tests/102-ide-s3p-remote-parity.test.ts": {
 			"candidate": {
@@ -1206,7 +1206,7 @@
 				"passed": 18,
 				"skipped": []
 			},
-			"sha256": "5d30049adb7f1630f7c3e8b4ed7f90ae362f96cf57bc0d4461f2ea39c378a65e"
+			"sha256": "0d8db4c0243ea8bcc057e240edf6f28f512330125e57dc24f23b16875139e347"
 		},
 		"tests/76-ide-s3-workflow-gates.test.ts": {
 			"candidate": {
@@ -1781,7 +1781,7 @@
 			"sha256": "815adec9d3097ce9b5a60f11f87722fc3e2f782a191507d80522c03c69591977"
 		}
 	},
-	"host_inputs": "sha256:b5064ae507aa2ebd0ace046cff46d3f695cf0c7d2b4913f9ef6f146e1ce4774c",
+	"host_inputs": "sha256:af7041ef7416be9e096b8ae356037d2ca2c9bac1aeff441e14f3fca466a3339b",
 	"product": {
 		"candidate": {
 			"files": 114,
