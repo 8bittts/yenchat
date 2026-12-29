@@ -272,6 +272,12 @@ struct TypedConfigTests {
         #expect(app.config.allErrors.count == 1 && app.config.allErrors == app.config.settings.errors(.light))
         try write("fourth", chain: false)
         #expect(try engineTitle(app.config) == "fourth" && app.config.title == "third")
+
+        // A window with one background asks this before it gives its panes a file of its own.
+        let own = YEN.Config(at: path)
+        #expect(own.canApply)
+        try write("fifth", chain: false)
+        #expect(try engineTitle(own) == "fifth" && own.title == "fourth")
         #else
         #expect(Typed(path).title == "first")
         #endif
