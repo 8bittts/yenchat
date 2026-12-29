@@ -347,24 +347,20 @@ final class RenderPipeline: @unchecked Sendable {
         let raws = UnsafeBufferPointer(start: view.ptr, count: view.len)
         var cells: [CellModel] = [], style: (id: GhosttyStyleId, value: CellStyle)?
         cells.reserveCapacity(raws.count)
+        let layout = try PackedCell.linked.get()
         for (x, raw) in raws.enumerated() {
             // Equal cells of one row look the same, except that a cluster keeps its marks elsewhere.
             if x > 0, raw == raws[x - 1], !cells[x - 1].content.isCluster {
                 cells.append(cells[x - 1])
                 continue
             }
-            var tag = GHOSTTY_CELL_CONTENT_CODEPOINT, wide = GHOSTTY_CELL_WIDE_NARROW
-            var scalar: UInt32 = 0, id: GhosttyStyleId = 0
-            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_CONTENT_TAG, &tag), "cell_get(CONTENT_TAG)")
-            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_CODEPOINT, &scalar), "cell_get(CODEPOINT)")
-            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
-            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_STYLE_ID, &id), "cell_get(STYLE_ID)")
+            let cell = layout.read(raw), tag = cell.tag, id = cell.style
             if style?.id != id || tag != GHOSTTY_CELL_CONTENT_CODEPOINT {
                 try vt(ghostty_render_state_row_cells_select(rowCells, UInt16(x)), "row_cells_select")
             }
             // One page holds the whole row, so a number names one style in it.
             if style?.id != id { style = (id, try readStyle(ink)) }
-            cells.append(CellModel(style!.value, scalar: scalar, wide: UInt8(wide.rawValue)))
+            cells.append(CellModel(style!.value, scalar: cell.scalar, wide: cell.wide))
             if tag == GHOSTTY_CELL_CONTENT_CODEPOINT_GRAPHEME {
                 cells[x].text = try readCluster()
             } else if tag != GHOSTTY_CELL_CONTENT_CODEPOINT {
