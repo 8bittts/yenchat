@@ -1,12 +1,12 @@
 import AppKit
 import YENKit
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import YenVT
 #endif
 
 extension YEN {
     static func initialize(count: Int, arguments: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Bool {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         Config.commandLine = (1..<max(1, count)).compactMap { arguments[$0].map { Array(Data(bytes: $0, count: strlen($0))) } }
         #endif
         return yen_init(UInt(count), arguments) == YEN_SUCCESS
@@ -14,7 +14,7 @@ extension YEN {
 
     /// The exit status of a `+action` that YEN answers itself, or nil when the engine must look at the arguments.
     static func answerAction(_ arguments: [UnsafeMutablePointer<CChar>?]) -> Int32? {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         let names = arguments.dropFirst().compactMap { $0.map { String(cString: $0) } }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         return MainActor.assumeIsolated {
@@ -51,7 +51,7 @@ extension YEN {
 
         /// Start the pane that a view shows. Nil when it could not start.
         @MainActor func open(_ config: SurfaceConfiguration, in view: SurfaceView) -> (any Surface)? {
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if DirectSurface.isEnabled {
                 do { return try DirectSurface(config, in: view) } catch {
                     logger.error("A direct pane could not be made: \(error, privacy: .public)")
@@ -89,7 +89,7 @@ extension YEN.App {
     }
 
     @MainActor func blurBackground(of window: NSWindow) {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         WindowBlur.set(config.settings.values(config.scheme), on: window)
         #else
         guard let app else { return }

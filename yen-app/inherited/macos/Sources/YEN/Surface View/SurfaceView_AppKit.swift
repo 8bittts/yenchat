@@ -213,7 +213,7 @@ extension YEN {
         /// Event monitor (see individual events for why)
         private var eventMonitor: Any?
 
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         // A direct pane releases its held keys on blur. AppKit sends the physical key-up to the new responder.
         private var directKeysDown: Set<UInt16> = []
         #endif
@@ -414,7 +414,7 @@ extension YEN {
             // sent to stop things like mouse selection.
             if !focused {
                 suppressLeftMouseUntilRelease = false
-                #if DEBUG && YEN_VT_DEBUG
+                #if YEN_VT_DEBUG
                 directKeysDown.removeAll()
                 #endif
             }
@@ -736,7 +736,7 @@ extension YEN {
             // Update our derived config
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                #if DEBUG && YEN_VT_DEBUG
+                #if YEN_VT_DEBUG
                 self.derivedConfig = (self.surfaceModel as? YEN.DirectSurface)?.derive(config) ?? DerivedConfig(config)
                 #else
                 self.derivedConfig = DerivedConfig(config)
@@ -1070,7 +1070,7 @@ extension YEN {
                 self.interpretKeyEvents([event])
                 return
             }
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if surfaceModel is YEN.DirectSurface { directKeysDown.insert(event.keyCode) }
             #endif
 
@@ -1235,7 +1235,7 @@ extension YEN {
         }
 
         override func keyUp(with event: NSEvent) {
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if surfaceModel is YEN.DirectSurface, directKeysDown.remove(event.keyCode) == nil { return }
             #endif
             _ = keyAction(.release, event: event)

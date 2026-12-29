@@ -540,7 +540,7 @@ class AppDelegate: NSObject,
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         YEN.DirectSurface.cancelPendingLaunches()
         #endif
         DesktopExtras.shared.stop()
@@ -1127,7 +1127,7 @@ class AppDelegate: NSObject,
 
         // If we have configuration errors, we need to show them.
         let c = ConfigurationErrorsController.sharedInstance
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         c.errors = config.allErrors
         #else
         c.errors = config.errors

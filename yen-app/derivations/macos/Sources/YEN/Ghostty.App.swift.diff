@@ -16,7 +16,7 @@
 -        weak var delegate: GhosttyAppDelegate?
 +        weak var delegate: YENAppDelegate?
 @@ -29,0 +30,5 @@
-+        #if DEBUG && YEN_VT_DEBUG
++        #if YEN_VT_DEBUG
 +        /// The files of a reload, until the engine reports the change.
 +        private var reloading: Config?
 +        #endif
@@ -31,7 +31,7 @@
 -                ghostty_app_free(old)
 +                yen_app_free(old)
 @@ -42,0 +48,3 @@
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            if MainActor.assumeIsolated({ DirectSurface.needsConfirmQuit }) { return true }
 +            #endif
 @@ -44 +52 @@
@@ -63,7 +63,7 @@
 +            guard let app_ud = yen_app_userdata(app) else { return }
 @@ -131 +139,5 @@
 -            let str = configPath ?? Ghostty.AllocatedString(ghostty_config_open_path()).string
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            let str = Config.fileToOpen(at: configPath)
 +            #else
 +            let str = configPath ?? YEN.AllocatedString(yen_config_open_path()).string
@@ -85,7 +85,7 @@
 +                YEN.logger.warning("failed to reload configuration")
 @@ -160 +166,5 @@
 -            ghostty_app_update_config(app, newConfig.config!)
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            applying(newConfig) { yen_app_update_config(app, newConfig.config!) }
 +            #else
 +            yen_app_update_config(app, newConfig.config!)
@@ -108,7 +108,7 @@
 -            }
 -
 -            ghostty_surface_update_config(surface, newConfig.config!)
-+        #if DEBUG && YEN_VT_DEBUG
++        #if YEN_VT_DEBUG
 +        /// The engine answers an update before it returns, with a config that has no files of its own.
 +        func applying(_ config: Config, _ update: () -> Void) {
 +            let outer = reloading
@@ -1580,7 +1580,7 @@
 +                    YEN.logger.warning("failed to reload configuration")
 +                    return
 +                }
-+                #if DEBUG && YEN_VT_DEBUG
++                #if YEN_VT_DEBUG
 +                yen.applying(config) { yen_surface_update_config(surface, value) }
 +                #else
 +                yen_surface_update_config(surface, value)
@@ -1593,7 +1593,7 @@
 +            target: yen_target_s,
 +            v: yen_action_config_change_s) {
 @@ -2436,0 +2294,7 @@
-+                #if DEBUG && YEN_VT_DEBUG
++                #if YEN_VT_DEBUG
 +                guard let data = yen_app_userdata(app) else { return }
 +                let owner = Unmanaged<App>.fromOpaque(data).takeUnretainedValue()
 +                let config = Config(
@@ -1618,7 +1618,7 @@
 +                    guard let app_ud = yen_app_userdata(app) else { return }
 +                    let yen = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
 +                    yen.config = config
-+                    #if DEBUG && YEN_VT_DEBUG
++                    #if YEN_VT_DEBUG
 +                    MainActor.assumeIsolated { DirectSurface.applyEverywhere(config) }
 +                    #endif
 @@ -2459 +2327 @@

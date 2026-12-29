@@ -3,8 +3,9 @@
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
-// Usage: bun scripts/rebuild/135-vt-app-tests.ts <release-dir> <ignored-audit-dir> [filter]
+// Usage: bun scripts/rebuild/135-vt-app-tests.ts <release-dir> <ignored-audit-dir> [--direct-panes] [filter]
 //
+// --direct-panes makes direct panes and YEN's own configuration reader the default, as in 54.
 // The tool has its own home, configuration and preferences, never activates and keeps
 // its windows off the screen. SPARKLE_DIR names the folder of Sparkle.framework
 // (default `tools/sparkle`).
@@ -22,6 +23,7 @@ import { basename, join, resolve } from "node:path";
 import { paneTestNames, prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
 import { REPO_ROOT } from "./lib/host";
+import { type DebugLink, vtConditions } from "./lib/vt-debug";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
@@ -63,15 +65,16 @@ export function appSources() {
 	return files.sort();
 }
 
-function toolFlags(root: string, includes: string[], sparkle: string) {
+function toolFlags(root: string, link: DebugLink, sparkle: string) {
 	return [
 		...["-swift-version", "5", "-target", "arm64-apple-macosx27.0", "-Onone"],
-		...["-D", "DEBUG", "-D", "YEN_VT_DEBUG", "-enable-bare-slash-regex"],
+		...["-D", "DEBUG", "-enable-bare-slash-regex"],
+		...vtConditions(link.isDefault).split(" "),
 		...FEATURES.flatMap((name) => ["-enable-upcoming-feature", name]),
 		...["-module-cache-path", join(root, "app-cache")],
 		"-import-objc-header",
 		join(INHERITED, "App/yen-bridging-header.h"),
-		...[...includes, join(root, "engine/macos-arm64/Headers")].flatMap(
+		...[...link.includes, join(root, "engine/macos-arm64/Headers")].flatMap(
 			(path) => ["-I", path],
 		),
 		...["-I", join(INHERITED, "Helpers"), "-F", sparkle],
@@ -131,7 +134,7 @@ function installResources(contents: string) {
 	});
 }
 
-function build(root: string, link: { includes: string[]; library: string }) {
+function build(root: string, link: DebugLink) {
 	const sparkle = resolve(
 		process.env.SPARKLE_DIR ?? join(REPO_ROOT, "tools/sparkle"),
 	);
@@ -149,7 +152,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	writeFileSync(join(contents, "Info.plist"), appTestPlist());
 	installResources(contents);
 	installWindows(contents);
-	const flags = toolFlags(root, link.includes, sparkle);
+	const flags = toolFlags(root, link, sparkle);
 	const run = (tool: string, args: string[]) =>
 		execFileSync(tool, args, { cwd: root, stdio: ["ignore", "inherit", 2] });
 	const list = join(root, "app-sources.rsp");
@@ -297,10 +300,14 @@ export function runTests(root: string, binary: string, filter?: string) {
 }
 
 if (import.meta.main) {
-	const [input, parent, filter, ...extra] = process.argv.slice(2);
+	const args = process.argv.slice(2);
+	const isDefault = args[2] === "--direct-panes";
+	const [input, parent, filter, ...extra] = isDefault
+		? args.toSpliced(2, 1)
+		: args;
 	assert(
-		input && parent && !extra.length,
-		"Expected release-dir audit-dir [filter]",
+		input && parent && !extra.length && !filter?.startsWith("-"),
+		"Expected release-dir audit-dir [--direct-panes] [filter]",
 	);
 	const { root, link } = await prepareDebug(input, parent);
 	writeFileSync(
@@ -308,7 +315,7 @@ if (import.meta.main) {
 		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
 	);
 	try {
-		runTests(root, build(root, link), filter);
+		runTests(root, build(root, { ...link, isDefault }), filter);
 	} finally {
 		unregisterUnder(root);
 	}

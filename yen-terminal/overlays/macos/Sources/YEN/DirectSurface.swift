@@ -1,4 +1,4 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import AppKit
 import YenVT
 
@@ -7,7 +7,13 @@ extension YEN {
     @MainActor
     final class DirectSurface {
         static let settingKey = "YENDirectPanes"
-        static var isEnabled: Bool { UserDefaults.yen.bool(forKey: settingKey) }
+        static var isEnabled: Bool {
+            #if YEN_DIRECT_PANES
+            UserDefaults.yen.object(forKey: settingKey) == nil || UserDefaults.yen.bool(forKey: settingKey)
+            #else
+            UserDefaults.yen.bool(forKey: settingKey)
+            #endif
+        }
 
         private static let live = NSHashTable<DirectSurface>.weakObjects()
         static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
