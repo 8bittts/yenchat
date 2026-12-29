@@ -22,12 +22,20 @@ export interface HostInputs {
 export interface WorkStamp extends HostInputs {
 	/** The xcodebuild action that ran. */
 	action: string;
-	/** The option that makes this a scratch build (`--trace-tools`), or null. */
+	/** The options that make this a scratch build (`--trace-tools`), or null. */
 	scratch: string | null;
 }
 
 /** The action that builds the app and its test bundle. */
 export const TEST_ACTION = "build-for-testing";
+
+/** The options of `54` whose build is not the tracked project with its pinned tools. */
+export function scratchOption(args: string[]): string | null {
+	const given = ["--without-engine", "--vt-release", "--trace-tools"].filter(
+		(option) => args.includes(option),
+	);
+	return given.join(" ") || null;
+}
 
 export function stampFile(configuration: string): string {
 	return `host-inputs.${configuration}.json`;

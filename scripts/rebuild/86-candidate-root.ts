@@ -125,6 +125,7 @@ import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 import {
 	hostInputs,
 	packagedFindings,
+	scratchOption,
 	stampFile,
 	VERSION_FILE,
 	type WorkStamp,
@@ -435,6 +436,14 @@ export function hostOptions(
 	];
 }
 
+/** The line with which `54` stamps a build with these options. */
+export function stampLine(options: string[]): RegExp {
+	return new RegExp(
+		`^RAN\\|tracked-build\\|stamped host inputs files=\\d+ scratch=${scratchOption(options) ?? "none"}$`,
+		"m",
+	);
+}
+
 /** The host build script: the release's own host step (`yen_build_host`) on the root's tree and work folder. */
 export function hostScript(src: string, work: string, extra: string[]): string {
 	const args = [work, ...extra].map((a) => `'${a}'`).join(" ");
@@ -529,19 +538,17 @@ function libraryDifference(
 
 function buildHost(ctx: Ctx): void {
 	const script = join(ctx.layout.root, "host-steps.sh");
+	const options = hostOptions(
+		ctx.inputs === null,
+		ctx.trace ? ctx.layout.tools : null,
+	);
 	writeFileSync(
 		script,
-		hostScript(
-			ctx.layout.src,
-			join(ctx.layout.root, HOST_WORK),
-			hostOptions(ctx.inputs === null, ctx.trace ? ctx.layout.tools : null),
-		),
+		hostScript(ctx.layout.src, join(ctx.layout.root, HOST_WORK), options),
 	);
 	step(ctx, "host-build", "/bin/bash", [script], {
 		cwd: ctx.layout.src,
-		marker: ctx.trace
-			? /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=--trace-tools$/m
-			: /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
+		marker: stampLine(options),
 	});
 }
 

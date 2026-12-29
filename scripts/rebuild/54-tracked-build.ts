@@ -18,7 +18,8 @@
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
 // lost its digest or path. --trace-tools puts the given folder of trace
 // wrappers there instead, for 86-candidate-root.ts --trace-tools: the stamp
-// of such a build names it a scratch build.
+// of such a build, and of one with --vt-release or --without-engine, names it a
+// scratch build.
 //
 // --admit-rebuilt-engine is for a clean root that builds its own engine
 // (86-candidate-root.ts): the engine library may differ from yen-app/engine.json
@@ -65,6 +66,7 @@ import { argValue, REPO_ROOT, run } from "./lib/host";
 import {
 	type HostInputs,
 	hostInputs,
+	scratchOption,
 	stampFile,
 	TEST_ACTION,
 	type WorkStamp,
@@ -169,13 +171,10 @@ export function toolsFolder(
 	return dir;
 }
 
-/** The `--trace-tools` folder, when given. */
-function traceFolder(): string | undefined {
+function checkTraceFolder(): void {
 	const trace = argValue("--trace-tools");
-	if (!trace) return undefined;
-	if (!existsSync(trace))
+	if (trace && !existsSync(trace))
 		throw new Error(`--trace-tools: ${trace} does not exist`);
-	return trace;
 }
 
 export function xcodebuildArgs(
@@ -570,7 +569,7 @@ export async function trackedBuild(parts = PARTS): Promise<boolean> {
 	);
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? TEST_ACTION;
-	const trace = traceFolder();
+	checkTraceFolder();
 	const { model } = loadPlan(REPO_ROOT);
 	preflight(model, !without);
 	await parts.provideShare();
@@ -604,12 +603,7 @@ export async function trackedBuild(parts = PARTS): Promise<boolean> {
 			link,
 		);
 	if (library) checkStaticApp(work, config);
-	stampWork(
-		stamp,
-		inputs,
-		action,
-		link ? "--vt-release" : trace ? "--trace-tools" : null,
-	);
+	stampWork(stamp, inputs, action, scratchOption(process.argv));
 	return true;
 }
 
