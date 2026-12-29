@@ -254,19 +254,24 @@ struct TypedConfigTests {
         let shared = try #require((NSApp.delegate as? AppDelegate)?.yen)
         // The reload below also reaches everything that listens to the shared app.
         defer { shared.reloadConfig() }
+        /// The engine reads the file when a pane asks for its copy, so it has the text of that time.
+        func engineTitle(_ config: YEN.Config) throws -> String {
+            var title: UnsafePointer<Int8>?
+            let copy = try #require(config.config)
+            #expect(yen_config_get(copy, &title, "title", 5) && config.config == copy)
+            return try String(cString: #require(title))
+        }
         let app = YEN.App(configPath: path)
         #expect(app.readiness == .ready && app.config.title == "first")
-        try write("second")
+        try write("second", chain: false)
+        #expect(try engineTitle(app.config) == "second" && app.config.title == "first")
+
+        try write("third")
         app.reloadConfig()
-        #expect(app.app == nil && app.config.title == "second")
+        #expect(app.app == nil && app.config.title == "third")
         #expect(app.config.allErrors.count == 1 && app.config.allErrors == app.config.settings.errors(.light))
-        // The engine reads the file when a pane asks for its copy, so it has the text of that time.
-        try write("third", chain: false)
-        let copy = try #require(app.config.config)
-        var title: UnsafePointer<Int8>?
-        #expect(yen_config_get(copy, &title, "title", 5))
-        #expect(try String(cString: #require(title)) == "third")
-        #expect(app.config.title == "second" && app.config.config == copy)
+        try write("fourth", chain: false)
+        #expect(try engineTitle(app.config) == "fourth" && app.config.title == "third")
         #else
         #expect(Typed(path).title == "first")
         #endif
