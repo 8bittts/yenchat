@@ -90,9 +90,14 @@ extension DirectAppTests {
     }
 
     func close(_ controller: TerminalController) {
-        controller.window?.tabGroup?.windows.forEach { ($0.windowController as? TerminalController)?.window?.close() }
+        let tabs = (controller.window?.tabGroup?.windows ?? []).compactMap { $0.windowController as? TerminalController }
+        // The app covers such a pane with its error, which a test can take for what it looks for.
+        #expect(([controller] + tabs).allSatisfy { $0.surfaceTree.allSatisfy { $0.error == nil } }, "A pane did not start")
+        tabs.forEach { $0.window?.close() }
         controller.window?.close()
         #expect(NSApp.windows.allSatisfy { $0.alphaValue == 0 && !$0.isKeyWindow } && !NSApp.isActive)
+        // `retained` keeps the controllers, and all processes of a Mac share 511 terminals.
+        ([controller] + tabs).forEach { $0.surfaceTree = .init() }
     }
 
     /// Replaces an AppKit method that the tool must not run or can not answer. The result puts it back.

@@ -82,6 +82,8 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { place(right).width < whole * 0.55 })
         #expect(try act(.toggleSplitZoom, in: right))
         #expect(await until { place(right).width > whole * 0.9 && left.window == nil })
+        // The app tries again until the zoomed pane has the keys, and a late try would take them from the next pane.
+        #expect(await until { controller.focusedSurface === right && right.window?.firstResponder === right })
         #expect(try act(.focusSplit(.previous), in: right))
         if stays {
             #expect(await until { left.window != nil && place(left).width > whole * 0.9 && right.window == nil })
@@ -217,7 +219,7 @@ struct DirectWindowTests: DirectAppTests {
         for closed in count == 3 ? 0..<3 : 1..<3 {
             for previous in 0..<count where previous != closed {
                 let all = try await tabs(count), group = try #require(all[0].window?.tabGroup)
-                defer { all.forEach { $0.window?.close() } }
+                defer { all.forEach(close) }
                 try await select(previous, in: group)
                 try await select(closed, in: group)
                 #expect(try act(.closeTab(.this), in: all[closed].focusedSurface))
@@ -234,7 +236,7 @@ struct DirectWindowTests: DirectAppTests {
         try configure("window-close-tab-focus = \(side)")
         for (selected, closed) in [(0, 1), (1, 0), (1, 2), (2, 1)] {
             let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
-            defer { all.forEach { $0.window?.close() } }
+            defer { all.forEach(close) }
             try await select(selected, in: group)
             #expect(try act(.closeTab(.this), in: all[closed].focusedSurface))
             #expect(await until { all[closed].window?.isVisible != true && group.windows.count == 2 })
@@ -248,7 +250,7 @@ struct DirectWindowTests: DirectAppTests {
     func aTabThatEndsInAWindowBehindStaysBehind(_ side: String, _ closed: Int) async throws {
         try configure("window-close-tab-focus = \(side)")
         let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
-        defer { all.forEach { $0.window?.close() } }
+        defer { all.forEach(close) }
         try await select(closed == 0 ? 2 : 0, in: group)
         try await select(closed, in: group)
         let front = try await open()
@@ -271,7 +273,7 @@ struct DirectWindowTests: DirectAppTests {
     @Test(arguments: [("right", 2), ("left", 0)]) func aClosedTabOfTheKeyWindowPassesTheKeysOn(_ side: String, _ expected: Int) async throws {
         try configure("window-close-tab-focus = \(side)")
         let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
-        defer { all.forEach { $0.window?.close() } }
+        defer { all.forEach(close) }
         try await select(1, in: group)
         nonisolated(unsafe) var asked: [NSWindow] = []
         let isKey: @convention(block) (NSWindow) -> Bool = { [weak window = all[1].window] in $0 === window }
@@ -287,7 +289,7 @@ struct DirectWindowTests: DirectAppTests {
     @Test func aClosedTabComesBackWhereItWas() async throws {
         try configure()
         let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
-        defer { all.forEach { $0.window?.close() } }
+        defer { all.forEach(close) }
         let pane = try #require(all[1].focusedSurface), undoManager = try #require(all[1].undoManager)
         try await select(1, in: group)
         // Steps of one event are undone together, and a person makes each step with its own.
@@ -520,10 +522,11 @@ struct DirectWindowTests: DirectAppTests {
     @Test func aWindowClosedBeforeLayoutCannotLaunchItsSplit() async throws {
         try configure()
         let controller = try await open(), file = newFile()
+        defer { close(controller) }
         let pane = try insert(counted(in: file), in: controller)
         let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
         try #require(surface.ttyName == nil && pane.window == nil)
-        close(controller)
+        controller.window?.close()
         try await Task.sleep(for: .milliseconds(1500))
         #expect(starts(file).isEmpty && surface.ttyName == nil)
     }
