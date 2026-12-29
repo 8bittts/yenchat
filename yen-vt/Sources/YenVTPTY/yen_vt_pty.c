@@ -59,6 +59,35 @@ static int open_pair(int *child_side, struct winsize *ws) {
   return -1;
 }
 
+#if __has_feature(thread_sanitizer)
+// fork() first stops the sanitizer, then waits for the locks of libSystem and Objective-C.
+// A thread that holds one of those locks waits for the sanitizer, so neither goes on.
+// This fork stops only the sanitizer. That is enough here: before exec the child makes
+// system calls only and needs none of those locks.
+pid_t __fork(void);
+void _mach_fork_child(void);
+void _pthread_atfork_prepare_handlers(void);
+void _pthread_atfork_parent_handlers(void);
+void _pthread_atfork_child_handlers(void);
+
+static pid_t fork_child(void) {
+  _pthread_atfork_prepare_handlers();
+  pid_t child = __fork();
+  int fork_errno = errno;
+  if (child == 0) {
+    // With no other thread, the sanitizer starts one of its own in the child.
+    _mach_fork_child();
+    _pthread_atfork_child_handlers();
+  } else {
+    _pthread_atfork_parent_handlers();
+  }
+  errno = fork_errno;
+  return child;
+}
+#else
+static pid_t fork_child(void) { return fork(); }
+#endif
+
 pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        unsigned short width_px, unsigned short height_px,
                        const char *path, char *const argv[], char *const envp[],
@@ -96,7 +125,7 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
 
   int child_side = -1;
   int fd = open_pair(&child_side, &ws);
-  pid_t child = fd < 0 ? -1 : fork();
+  pid_t child = fd < 0 ? -1 : fork_child();
   int spawn_errno = errno;
   if (child != 0) {
     if (child_side >= 0) close(child_side);
