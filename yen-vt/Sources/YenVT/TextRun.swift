@@ -193,22 +193,26 @@ enum TextShaper {
 
     /// Places glyphs as shape in the engine's font/shaper/coretext.zig.
     static func shape(_ run: TextRun, attributes: CFDictionary, options: CFDictionary) -> [ShapedGlyph] {
-        var units = [UInt16](), owners = [TextRun.Unit?]()
+        var units = [UInt16](), owners = [Int32]()
         units.reserveCapacity(run.units.count)
         owners.reserveCapacity(run.units.count)
         for unit in run.units {
-            var owner: TextRun.Unit? = unit
-            for code in UTF16.encode(Unicode.Scalar(unit.scalar) ?? " ")! {
-                units.append(code)
+            let scalar = Unicode.Scalar(unit.scalar) ?? " ", owner = Int32(unit.cell)
+            if scalar.value < 0x10000 {
+                units.append(UInt16(scalar.value))
                 owners.append(owner)
-                owner = nil
+            } else {
+                units += [UTF16.leadSurrogate(scalar), UTF16.trailSurrogate(scalar)]
+                owners += [owner, Cells.trail]
             }
         }
         guard let text = CFAttributedStringCreate(nil, CFStringCreateWithCharacters(nil, units, units.count), attributes),
               let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(text, options) else { return [] }
         let line = CTTypesetterCreateLine(typesetter, CFRange())
-        var cells = Cells(owners: owners), reordered = false
-        for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+        var cells = Cells(owners: owners, count: CTLineGetGlyphCount(line)), reordered = false
+        let runs = CTLineGetGlyphRuns(line)
+        for index in 0..<CFArrayGetCount(runs) {
+            let run = unsafeBitCast(CFArrayGetValueAtIndex(runs, index), to: CTRun.self)
             reordered = reordered || !CTRunGetStatus(run).isDisjoint(with: [.nonMonotonic, .rightToLeft])
             cells.append(run)
         }
@@ -218,24 +222,48 @@ enum TextShaper {
     }
 
     private struct Cells {
-        let owners: [TextRun.Unit?]
+        /// The owner of the second half of a character that needs two units.
+        static let trail: Int32 = -1
+
+        /// The cell of each unit of the text.
+        let owners: [Int32]
         var glyphs = [ShapedGlyph]()
         private var cell = 0, origin: CGFloat = 0
         private var furthest = 0, width: CGFloat = 0
 
-        init(owners: [TextRun.Unit?]) { self.owners = owners }
+        init(owners: [Int32], count: Int) {
+            self.owners = owners
+            glyphs.reserveCapacity(count)
+        }
 
         mutating func append(_ run: CTRun) {
+            Self.read(run, CTRunGetGlyphsPtr, CTRunGetGlyphs) { ids in
+                Self.read(run, CTRunGetStringIndicesPtr, CTRunGetStringIndices) { indices in
+                    Self.read(run, CTRunGetPositionsPtr, CTRunGetPositions) { positions in
+                        Self.read(run, CTRunGetAdvancesPtr, CTRunGetAdvances) { advances in
+                            append(ids, indices, positions, advances)
+                        }
+                    }
+                }
+            }
+        }
+
+        /// The values that the run holds, or a copy when it has no plain array of them.
+        private static func read<T>(_ run: CTRun, _ held: (CTRun) -> UnsafePointer<T>?,
+                                    _ copy: (CTRun, CFRange, UnsafeMutablePointer<T>) -> Void,
+                                    _ body: (UnsafeBufferPointer<T>) -> Void) {
             let count = CTRunGetGlyphCount(run)
-            var ids = [CGGlyph](repeating: 0, count: count), indices = [CFIndex](repeating: 0, count: count)
-            var positions = [CGPoint](repeating: .zero, count: count)
-            var advances = [CGSize](repeating: .zero, count: count)
-            CTRunGetGlyphs(run, CFRange(), &ids)
-            CTRunGetStringIndices(run, CFRange(), &indices)
-            CTRunGetPositions(run, CFRange(), &positions)
-            CTRunGetAdvances(run, CFRange(), &advances)
-            for i in 0..<count {
-                let owner = owners[indices[i]]?.cell ?? cell
+            if let held = held(run) { return body(UnsafeBufferPointer(start: held, count: count)) }
+            withUnsafeTemporaryAllocation(of: T.self, capacity: count) { buffer in
+                if let start = buffer.baseAddress, count > 0 { copy(run, CFRange(), start) }
+                body(UnsafeBufferPointer(buffer))
+            }
+        }
+
+        private mutating func append(_ ids: UnsafeBufferPointer<CGGlyph>, _ indices: UnsafeBufferPointer<CFIndex>,
+                                     _ positions: UnsafeBufferPointer<CGPoint>, _ advances: UnsafeBufferPointer<CGSize>) {
+            for i in ids.indices {
+                let known = owners[indices[i]], owner = known == Self.trail ? cell : Int(known)
                 // Only the first character of a later cell moves the origin. Any other glyph is part of a
                 // ligature or a mark, and stays relative to the cell before it.
                 if owner != cell, owner > furthest, startsCell(indices[i], owner) {
@@ -253,7 +281,7 @@ enum TextShaper {
         private func pixels(_ offset: CGFloat) -> Int { Int(min(max(offset.rounded(), -65536), 65536)) }
 
         private func startsCell(_ index: Int, _ owner: Int) -> Bool {
-            owners[..<index].last { $0 != nil }.map { $0?.cell != owner } ?? true
+            owners[..<index].last { $0 != Self.trail }.map { $0 != owner } ?? true
         }
     }
 }
