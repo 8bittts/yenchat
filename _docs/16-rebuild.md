@@ -225,14 +225,14 @@ The cost is therefore the number of matches times the number of pages.
 The engine runs the same check under its terminal lock every 24 ms for as long as a search is open (`REFRESH_INTERVAL` in `src/terminal/search/Thread.zig`), so it has the same hold and no limit.
 
 The limits below are a difference from the engine, which counts every match and wraps to the oldest one.
-The operator approved this difference.
+The operator approved the missing total and the wrap of previous.
 Measured with a release build at 200 MB of scrollback (489 pages of 80 columns), as medians of 5 runs:
 
-| Matches held by a finished scan | 1 feed, instructions | 1 feed, cycles | 1 selection, instructions | 1 selection, cycles |
-| ------------------------------- | -------------------- | -------------- | ------------------------- | ------------------- |
-| 10,000                          | 22 million           | 95 million     | 42 million                | 189 million         |
-| 25,000                          | 53 million           | 227 million    | 101 million               | 470 million         |
-| 50,000                          | 100 million          | 447 million    | 193 million               | 888 million         |
+| Matches held by a finished scan | 1 feed, instructions | 1 feed, cycles |
+| ------------------------------- | -------------------- | -------------- |
+| 10,000                          | 22 million           | 95 million     |
+| 25,000                          | 53 million           | 227 million    |
+| 50,000                          | 100 million          | 447 million    |
 
 A scan of 11 million matches took 17 billion instructions for 1 feed.
 The walk through the pages takes 4 cycles for each instruction, so it mostly waits for memory.
@@ -240,13 +240,26 @@ The goal is a hold under 4 ms, half a frame at 120 Hz, which is less than 20 mil
 None of the 3 limits reaches it at 200 MB, so the scan uses the lowest one.
 A smaller scrollback has fewer pages and a shorter hold.
 
-- The scan stops after the page on which it passes 10,000 matches.
+- The scan stops after the page on which it passes 10,000 matches, unless that page is the oldest one.
   The find bar then shows no total, and `?` in its place once a match is chosen.
-- Next and previous move through the matches found up to there, so previous wraps to the oldest of those and not to the oldest in the scrollback.
-- A scan that gains 10,000 more matches from output starts again from the newest row and forgets the chosen match.
+- A scan that gains 10,000 more matches from output starts again from the newest row.
+- The chosen match does not depend on the scan: the pane tracks its cells, and next and previous look for the nearest match page by page from there.
+  A match that the scan does not hold has no number, so the find bar shows none.
+- Next goes on to matches older than the scan holds.
+  Previous on the newest match wraps to the oldest match of a stopped scan, not to the oldest in the scrollback.
+- A resize forgets the chosen match, as in the engine (`resetIfDimensionsChanged` in `src/terminal/search/screen.zig`).
 - Output and changed pages feed the scan after 100 ms at the earliest, and after 10 times the length of the last feed if that is longer.
 - Each frame looks for the matches in view by itself, so the marks are complete whatever the scan has found.
-  It pays for the matches on the 1 or 2 pages in view, so only a short text that fills them, such as 1 letter, makes it slow.
+  The library searches the newest page and the pages in view again for each frame, so a text without a match costs too.
+
+One captured frame of a still pane, in instructions of a debug build, with lines of 43 columns that each hold `fox` once and `o` 4 times:
+
+| Grid     | No search   | No match    | `fox`       | `o`          |
+| -------- | ----------- | ----------- | ----------- | ------------ |
+| 80 × 24  | 0.7 million | 3.7 million | 6.1 million | 10.9 million |
+| 200 × 60 | 1.1 million | 4.6 million | 7.4 million | 12.7 million |
+
+An exact count above the limit is possible without the library's list, by copying the text in parts with its formatter and counting outside the terminal's lock, but no test proves yet that such a count stays right while output arrives and old pages go.
 
 **Key bindings.**
 The [lookup](../yen-vt/Sources/YenVT/BindingTrigger.swift) selects one entry from a single table.
@@ -750,6 +763,7 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 A `fork` can deadlock inside the sanitizer while another thread uses Objective-C or asks for a random number, as a font load does.
 The runner takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
+The stacks of a group that it stops stay beside the log of the group, as `<log>.stall.txt`.
 Require each process to exit successfully and match its total, and require each test exactly once over all groups.
 `swift.log` holds the raw output of the groups in their order, and `build.log` the build.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
