@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
-import { HOST_DIR, MODEL_FILE, OVERLAYS, REF_TREE } from "./tracked-host";
+import { HOST_DIR, MODEL_FILE, OVERLAYS } from "./tracked-host";
 
 export interface HostInputs {
 	/** Tracked files under the input paths. */
@@ -43,8 +43,8 @@ interface Model {
 /**
  * The tracked paths a host build reads: the host folder, the overlays, the
  * bundle phase script and each source of the bundle driver's view. The
- * view's `.git` link and its generated-tree sources (the engine artifact,
- * which `yen-app/engine*.json` declare by digest) are not tracked files.
+ * view's `.git` link is not a tracked file, and `yen-app/engine.json` and
+ * `yen-app/share.json` declare the engine artifact and the made resources by digest.
  */
 export function hostInputPaths(root: string): string[] {
 	const model = JSON.parse(
@@ -52,7 +52,7 @@ export function hostInputPaths(root: string): string[] {
 	) as Model;
 	const view = model.bundle.scripts
 		.flatMap((s) => s.view.map((v) => v.from))
-		.filter((p) => p !== ".git" && !`${p}/`.startsWith(`${REF_TREE}/`));
+		.filter((p) => p !== ".git");
 	return [
 		...new Set([
 			HOST_DIR,

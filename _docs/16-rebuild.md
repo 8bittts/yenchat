@@ -8,7 +8,7 @@ The release path is in [05-infrastructure.md](05-infrastructure.md), the open wo
 
 The tracked host is the app's Xcode project as tracked files, and every release and candidate is built from it.
 `scripts/lib/host-app.sh` names the project and the built app, and holds the engine and host build steps that the release and the candidate root share.
-The host takes only the engine library, its header and `zig-out/share` from the mirror that `yen-terminal/prepare-engine.sh` prepares.
+The host takes only the engine library and its header from the mirror that `yen-terminal/prepare-engine.sh` prepares.
 
 ### Terminal backend
 
@@ -927,7 +927,8 @@ This comparison exercises the app library independently of the zmx build.
 | `yen-app/inherited/` | A copy of each upstream file the app compiles or bundles, and the composed resource folders | Hand; `53 --write` writes only the composed entries |
 | `yen-app/derivations/<path>.diff` | The diff from the pinned upstream file to each copy that YEN changed | `53 --write` |
 | `rebuild/host/inherited-files.tsv` | Each upstream file the host took, with its blob at the pin and the file YEN keeps for it | `34` |
-| `yen-app/engine.json`, `yen-app/engine-share.json` | The size and SHA-256 of each file of the engine artifact and of the engine's resources | `53 --write` |
+| `yen-app/engine.json` | The size and SHA-256 of each file of the engine artifact | `53 --write` |
+| `yen-app/share.json` | The pinned sources of the app's resources, and the size and SHA-256 of each file of `yen-app/share` | Hand, reviewed |
 
 ### Edit the host
 
@@ -965,8 +966,8 @@ Each file of the app has one authoritative path:
 
 ### Engine
 
-The project links `yen-terminal/ghostty/macos/YENKit.xcframework` in place and copies the folders of `zig-out/share` as resources.
-`54` compares every file of both with its declaration before it starts `xcodebuild`, and fails on a missing, extra or different file.
+The project links `yen-terminal/ghostty/macos/YENKit.xcframework` in place.
+`54` compares every file of it with its declaration before it starts `xcodebuild`, and fails on a missing, extra or different file.
 
 Two builds of one engine source do not give the same library bytes, because the library holds the paths it was built at.
 A rebuilt library is therefore admitted by its content: it must hold the archive members and symbols that `rebuild/build/candidate/engine-structure.json` records.
@@ -990,13 +991,14 @@ Xcode still records the built app in the user's LaunchServices database, so `54`
 
 ### Direct pane resources
 
-Run `bun scripts/rebuild/143-app-share.ts` to prepare or check `yen-app/share` independently of the engine build.
-The current Xcode project still bundles the resources described under [Engine](#engine).
+The project copies the folders of `yen-app/share` into the app of both backends, and nothing of it comes from the engine tree.
+`54` makes and checks the folder before each build; `bun scripts/rebuild/143-app-share.ts` does the same alone.
+YEN ships no translation and no `man` folder, and gate `05` refuses either, a second theme folder and a shell file that is not one of the seven.
 Git holds the completions and editor files.
 The generator uses the archive in `yen-app/share.json` for 1,243 themes, the signed VT source for seven shell files and `CLITerminfo.swift` for both terminfo entries.
 It reads `YEN_VENDOR_CACHE` or `~/.cache/yen-vendor` and fetches missing archives.
 Set `VT_RELEASE` to a complete local release folder to disable downloads for the VT inputs.
-The VT verifier requires `minisign`.
+The VT verifier requires `minisign`, which a candidate root finds only when `rebuild/build/candidate/host-tools-trace.json` pins it.
 
 Concurrent generators lock the shared directory before checking the inputs and files.
 Each check regenerates the resources in a temporary directory so a new archive cannot reuse old output.
@@ -1007,8 +1009,8 @@ The generator never rewrites those pins.
 ### Bundle
 
 The ReleaseLocal build makes the whole app bundle.
-Xcode compiles the sources and catalogs, embeds Sparkle and copies the engine resources.
-One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, the locales, the shell integration, the themes and the notices, and writes the version and commit into `Info.plist`.
+Xcode compiles the sources and catalogs, embeds Sparkle and copies the folders of `yen-app/share`.
+One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, YEN's shell additions, the themes and the notices, and writes the version and commit into `Info.plist`.
 
 - Both direct native test builds use `yen_build_for_testing` to prepare the same decoder in a private scratch directory.
 - Xcode grants the bundle phase read access to `$(YEN_HISTORY_DECODER)` as a separate declared input.

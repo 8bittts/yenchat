@@ -2,7 +2,7 @@
 /**
  * Write yen-terminal/customizations/notices/ThirdPartyComponents.txt: the license text of
  * every library and font the terminal engine compiles into YEN.app, of each third-party
- * file the engine's resources bundle, and of Sparkle.
+ * file in the app's resources (yen-app/share), and of Sparkle.
  *
  * It refuses to write while a third-party resource file has no entry or has changed
  * since its entry pinned its SHA-256 (resourceNoticeIssues in lib/third-party-components).
@@ -29,6 +29,7 @@ import {
 	spmPin,
 	zonArchiveUrl,
 } from "./lib/third-party-components";
+import { engineFindings, SHARE_FILE } from "./rebuild/lib/tracked-host";
 
 const repoRoot = process.cwd();
 const archiveCache = join(tmpdir(), "yen-third-party-archives");
@@ -120,7 +121,12 @@ async function section(component: BundledComponent): Promise<string> {
 
 async function main(): Promise<void> {
 	const manifest = readManifest(repoRoot);
-	const issues = resourceNoticeIssues(repoRoot, manifest);
+	const share = JSON.parse(readFileSync(join(repoRoot, SHARE_FILE), "utf8"));
+	const unmade = engineFindings(repoRoot, share);
+	const issues =
+		unmade.length > 0
+			? [...unmade, "make the app's resources with scripts/rebuild/143"]
+			: resourceNoticeIssues(repoRoot, manifest);
 	if (issues.length > 0) {
 		for (const issue of issues) console.error(`[notices] ${issue}`);
 		console.error(

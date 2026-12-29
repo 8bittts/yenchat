@@ -21,6 +21,7 @@ import {
 import { basename, join, resolve } from "node:path";
 import { paneTestNames, prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
+import { provideShare } from "./lib/app-share";
 import { REPO_ROOT } from "./lib/host";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
@@ -97,12 +98,12 @@ function installWindows(contents: string) {
 }
 
 /** The bundle's terminfo, shell loaders, command line tool, session helper and fonts, installed as a build does. */
-function installResources(contents: string) {
+async function installResources(contents: string) {
 	const terminal = join(REPO_ROOT, "yen-terminal");
 	const custom = join(terminal, "customizations");
 	const cli = join(REPO_ROOT, "yen-cli");
 	const resources = join(contents, "Resources");
-	const share = join(terminal, "ghostty/zig-out/share");
+	const share = await provideShare();
 	for (const [from, to] of [
 		[join(share, "terminfo"), "terminfo"],
 		[join(share, "yen/shell-integration"), "yen/shell-integration"],
@@ -122,7 +123,6 @@ function installResources(contents: string) {
 				"scripts/lib/bundle-resource-phases/05-shell-integration.sh",
 			),
 			PROJECT_ROOT: REPO_ROOT,
-			YEN_TERMINAL_DIR: terminal,
 			CUSTOMIZATIONS_DIR: custom,
 			YEN_CLI_DIR: cli,
 			VERSION_JSON: join(REPO_ROOT, "public/stable/version.json"),
@@ -131,7 +131,10 @@ function installResources(contents: string) {
 	});
 }
 
-function build(root: string, link: { includes: string[]; library: string }) {
+async function build(
+	root: string,
+	link: { includes: string[]; library: string },
+) {
 	const sparkle = resolve(
 		process.env.SPARKLE_DIR ?? join(REPO_ROOT, "tools/sparkle"),
 	);
@@ -147,7 +150,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	const binary = join(contents, "MacOS/tests");
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
 	writeFileSync(join(contents, "Info.plist"), appTestPlist());
-	installResources(contents);
+	await installResources(contents);
 	installWindows(contents);
 	const flags = toolFlags(root, link.includes, sparkle);
 	const run = (tool: string, args: string[]) =>
@@ -308,7 +311,7 @@ if (import.meta.main) {
 		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
 	);
 	try {
-		runTests(root, build(root, link), filter);
+		runTests(root, await build(root, link), filter);
 	} finally {
 		unregisterUnder(root);
 	}

@@ -9,13 +9,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-source "$REPO_ROOT/scripts/lib/host-app.sh"
 
 DOC_PATH="$REPO_ROOT/_docs/02-design-system.md"
 SETTINGS_THEME_CATALOG_PATH="$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/Settings/SettingsThemeCatalog.swift"
 CUSTOM_THEMES_DIR="$REPO_ROOT/yen-terminal/customizations/themes"
-BUNDLED_THEMES_DIR="$REPO_ROOT/yen-terminal/ghostty/zig-out/share/yen/themes"
-BUNDLED_THEMES_DIR_FALLBACK="$YEN_HOST_APP/Contents/Resources/yen/themes"
+BUNDLED_THEMES_DIR="$REPO_ROOT/yen-app/share/yen/themes"
 CURATED_THEME_MANIFEST="$REPO_ROOT/yen-terminal/customizations/theme-curated-manifest.txt"
 
 print_usage() {
@@ -108,16 +106,9 @@ if [ ! -f "$CURATED_THEME_MANIFEST" ]; then
 fi
 
 if [ ! -d "$BUNDLED_THEMES_DIR" ]; then
-	if [ -d "$BUNDLED_THEMES_DIR_FALLBACK" ]; then
-		BUNDLED_THEMES_DIR="$BUNDLED_THEMES_DIR_FALLBACK"
-	else
-		echo "ERROR: bundled themes directory not found"
-		echo "Checked:"
-		echo "  $BUNDLED_THEMES_DIR"
-		echo "  $BUNDLED_THEMES_DIR_FALLBACK"
-		echo "Run a desktop build first so bundled themes are generated."
-		exit 1
-	fi
+	echo "ERROR: bundled themes directory not found: $BUNDLED_THEMES_DIR"
+	echo "Run bun scripts/rebuild/143-app-share.ts first."
+	exit 1
 fi
 
 if ! grep -q "<!-- THEME_CATALOG_START -->" "$DOC_PATH"; then

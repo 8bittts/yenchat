@@ -127,13 +127,7 @@ import {
 } from "./lib/host-inputs";
 import { traceLog, traceRecord, traceSelfTest } from "./lib/host-tools-trace";
 import { scannerHomeFindings, scannerHomePattern } from "./lib/scanner-home";
-import {
-	ENGINE_FILE,
-	ENGINE_SHARE_FILE,
-	type EngineDecl,
-	engineFindings,
-	engineOnDisk,
-} from "./lib/tracked-host";
+import { ENGINE_FILE, type EngineDecl, engineOnDisk } from "./lib/tracked-host";
 
 const NAME = "c";
 const VENDOR_DIR = "yen-terminal/customizations/vendor";
@@ -469,12 +463,6 @@ function buildEngine(ctx: Ctx): void {
 function engineFacts(ctx: Ctx): Record<string, unknown> {
 	const src = ctx.layout.src;
 	const admission = admitEngine(src);
-	const share = engineFindings(
-		src,
-		JSON.parse(
-			readFileSync(join(src, ENGINE_SHARE_FILE), "utf8"),
-		) as EngineDecl,
-	);
 	const disk = engineOnDisk(src);
 	const declared = JSON.parse(
 		readFileSync(join(src, ENGINE_FILE), "utf8"),
@@ -489,9 +477,8 @@ function engineFacts(ctx: Ctx): Record<string, unknown> {
 		admission,
 		files: disk.files,
 		files_differing: differ,
-		share_findings: share,
 	};
-	const refused = [...admission.findings, ...share];
+	const refused = [...admission.findings];
 	if (differ.includes(ENGINE_LIBRARY)) {
 		facts.library_difference = libraryDifference(ctx, declared);
 		refused.push(...differenceFindings(facts.library_difference));

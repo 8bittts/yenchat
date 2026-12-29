@@ -42,6 +42,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { catalogTargets, loadPlan } from "./53-tracked-host";
 import { unregisterUnder } from "./lib/app-registration";
+import { provideShare } from "./lib/app-share";
 import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
 import { type Admission, admitEngine } from "./lib/candidate-root";
 import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
@@ -58,7 +59,6 @@ import {
 } from "./lib/host-inputs";
 import {
 	ENGINE_FILE,
-	ENGINE_SHARE_FILE,
 	type EngineDecl,
 	engineFindings,
 	expectedSwift,
@@ -289,7 +289,7 @@ function marker(log: string): string | null {
  * The engine preflight's findings. Without the flag every file of the engine
  * artifact must carry its declared size and SHA-256, and the admission is
  * never read. With it the library may instead hold the declared members and
- * symbols. The share files are compared by digest either way.
+ * symbols.
  */
 export function engineGate(
 	admit: boolean,
@@ -298,10 +298,7 @@ export function engineGate(
 ): { findings: string[]; library: Admission["library"] | null } {
 	const admitted = admit ? admission() : null;
 	return {
-		findings: [
-			...(admitted ? admitted.findings : declared(ENGINE_FILE)),
-			...declared(ENGINE_SHARE_FILE),
-		],
+		findings: admitted ? admitted.findings : declared(ENGINE_FILE),
 		library: admitted ? admitted.library : null,
 	};
 }
@@ -488,6 +485,7 @@ async function main() {
 	const trace = traceFolder();
 	const { model } = loadPlan(REPO_ROOT);
 	preflight(model);
+	await provideShare();
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);

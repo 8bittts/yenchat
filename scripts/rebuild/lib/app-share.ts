@@ -19,10 +19,13 @@ import { basename, dirname, join, relative } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
 import { mustRun, REPO_ROOT } from "./host";
-import { type EngineDecl, engineFindings, HOST_DIR } from "./tracked-host";
-
-export const SHARE = `${HOST_DIR}/share`;
-export const SHARE_FILE = `${HOST_DIR}/share.json`;
+import {
+	type EngineDecl,
+	engineFindings,
+	HOST_DIR,
+	SHARE,
+	SHARE_FILE,
+} from "./tracked-host";
 
 /** The folders of yen-app/share that git does not hold. */
 const MADE = ["terminfo", "yen"];

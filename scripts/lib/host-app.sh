@@ -10,7 +10,7 @@
 YEN_HOST_PROJECT="$REPO_ROOT/yen-app/YEN.xcodeproj"
 YEN_HOST_ENTITLEMENTS="$REPO_ROOT/yen-app/inherited/macos/YEN.entitlements"
 YEN_HOST_INFO_PLIST="$REPO_ROOT/yen-app/inherited/macos/YEN-Info.plist"
-YEN_HOST_ENGINE_DECLARATIONS=("yen-app/engine.json" "yen-app/engine-share.json")
+YEN_HOST_ENGINE_DECLARATIONS=("yen-app/engine.json" "yen-app/share.json")
 YEN_HOST_WORK="${YEN_HOST_WORK:-$HOME/Library/Developer/YEN/host-build/$(printf '%s\n' "$REPO_ROOT" | cksum | awk '{print $1}')}"
 YEN_HOST_PRODUCTS="$YEN_HOST_WORK/dd/Build/Products/ReleaseLocal"
 YEN_HOST_APP="$YEN_HOST_PRODUCTS/YEN.app"

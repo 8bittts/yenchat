@@ -53,8 +53,6 @@ Contents/Resources/fonts
 Contents/Resources/lib
 Contents/Resources/lib/common.sh
 Contents/Resources/lib/init.sh
-Contents/Resources/locale
-Contents/Resources/man
 Contents/Resources/nvim
 Contents/Resources/terminfo
 Contents/Resources/vim
