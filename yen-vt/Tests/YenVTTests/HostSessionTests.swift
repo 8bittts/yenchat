@@ -134,6 +134,20 @@ struct HostSessionPasswordTests {
         }
     }
 
+    @Test func theInspectorKeepsOutputOnlyWhenTheSessionsTerminalAnswers() async throws {
+        for (record, echo) in [(false, true), (true, false), (true, true)] {
+            try await prompts(record: record) { host, terminal, _ in
+                terminal.echo(echo)
+                host.pane.recordOutput(true, text: true) { false }
+                #expect(host.pane.outputRecording == (record && echo ? .on : .secret))
+                let output = try #require(host.pane.pane?.output)
+                for _ in 0..<150 { Array("~".utf8).withUnsafeBytes { output.feed($0) } }
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(host.pane.recordedOutput.contains { $0.text.contains("~") } == (record && echo))
+            }
+        }
+    }
+
     @Test func theQuestionEndsWithTheSession() async throws {
         try await prompts(record: true) { host, terminal, _ in
             terminal.echo(false)
