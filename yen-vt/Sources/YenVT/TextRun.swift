@@ -48,7 +48,13 @@ struct RunSplitter {
     private static let space: UInt32 = 0x20
 
     func forEach(_ body: (_ start: Int, _ run: TextRun) -> Void) {
-        let cells = row.cells, ascii = faces.ascii
+        // A copy, because the list learns new characters while the row is split.
+        let known = faces.ascii
+        row.cells.withUnsafeBufferPointer { cells in known.withUnsafeBufferPointer { split(cells, $0, body) } }
+    }
+
+    private func split(_ cells: UnsafeBufferPointer<CellModel>, _ known: UnsafeBufferPointer<FaceList.Index??>,
+                       _ body: (_ start: Int, _ run: TextRun) -> Void) {
         let end = (cells.lastIndex { $0.content.scalar != 0 }).map { $0 + 1 } ?? 0
         // The columns where the selection changes.
         let edges = row.selection.map { ($0.lowerBound, $0.upperBound + 1) } ?? (-1, -1)
@@ -67,7 +73,10 @@ struct RunSplitter {
             isPlain = true
             units.removeAll(keepingCapacity: true)
         }
-        for column in 0..<end {
+        var next = 0
+        while next < end {
+            let column = next
+            next += 1
             let content = cells[column].content, flags = cells[column].flags, spacer = cells[column].wide > 1
             if open != nil, column == edges.0 || column == edges.1
                 || !spacer && (!cells[column].hasInk(of: cells[start]) || breaks(prior, content, at: column, start: start)) {
@@ -81,10 +90,14 @@ struct RunSplitter {
             // A spacer belongs to the wide character before it.
             if spacer { continue }
             let style = Int(flags & 3)
-            if let face = character(content, style: style, ascii) {
+            if let face = character(content, style: style, known) {
                 enter(face, column)
                 units.append(.init(scalar: content.scalar, cell: column - start))
                 if content.scalar >= CellSymbols.first || cells[column].wide != 0 { isPlain = false }
+                // A selection or a cursor can end the run after any cell.
+                guard row.selection == nil, cursor == nil else { continue }
+                next = follow(face, from: column, start: start, cells: cells, known, into: &units)
+                prior = cells[next - 1].content
             } else {
                 let (face, scalars) = cluster(cells[column].text.unicodeScalars.map(\.value), style: style)
                 enter(face, column)
@@ -93,6 +106,22 @@ struct RunSplitter {
             }
         }
         close()
+    }
+
+    /// Takes the cells after `column` that continue the run with one ASCII character each, and returns the next one.
+    private func follow(_ face: FaceList.Index, from column: Int, start: Int, cells: UnsafeBufferPointer<CellModel>,
+                        _ known: UnsafeBufferPointer<FaceList.Index??>, into units: inout [TextRun.Unit]) -> Int {
+        let style = Int(cells[start].flags & 3)
+        var next = column + 1
+        while next < cells.count {
+            let content = cells[next].content
+            guard content.scalar < 128, content.scalar != 0, !content.isCluster, cells[next].wide == 0,
+                  cells[next].hasInk(of: cells[start]), !splitsLigature(cells[next - 1].content, content),
+                  known[Int(content.scalar) << 2 | style] == face else { break }
+            units.append(.init(scalar: content.scalar, cell: next - start))
+            next += 1
+        }
+        return next
     }
 
     private func breaks(_ prior: CellText, _ text: CellText, at column: Int, start: Int) -> Bool {
@@ -111,7 +140,7 @@ struct RunSplitter {
     }
 
     /// The face of a cell with one character, or nil when the cell needs a closer look.
-    private func character(_ text: CellText, style: Int, _ ascii: [FaceList.Index??]) -> FaceList.Index? {
+    private func character(_ text: CellText, style: Int, _ ascii: UnsafeBufferPointer<FaceList.Index??>) -> FaceList.Index? {
         if text.scalar < 128, text.scalar != 0, !text.isCluster, let known = ascii[Int(text.scalar) << 2 | style] { return known }
         guard text.scalar != 0, !text.isCluster, text.scalar < 0xFE00 || text.scalar > 0xFE0F,
               text.scalar != Self.placeholder else { return nil }
