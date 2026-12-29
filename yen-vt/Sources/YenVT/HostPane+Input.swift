@@ -171,14 +171,3 @@ extension HostPane {
         attempt { try pane.setMarkedText(text) }
     }
 }
-
-private extension HostTrigger {
-    init(_ trigger: BindingTrigger) {
-        self = switch trigger.key {
-        case .physical(let key):
-            .physical(keyCode: KeyMap.table.first { $0.value.rawValue == key }?.key ?? .max, mods: trigger.mods)
-        case .folded(let scalar): .unicode(scalar, mods: trigger.mods)
-        case .catchAll: .catchAll(mods: trigger.mods)
-        }
-    }
-}
