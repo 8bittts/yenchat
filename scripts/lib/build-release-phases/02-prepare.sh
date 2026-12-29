@@ -21,6 +21,8 @@ if [ "$LOCAL_BUILD" = true ]; then
     # Keep build caches for speed, but always rebuild app bundle payload fresh so
     # stale _CodeSignature metadata and removed resource paths cannot linger.
     remove_dir_robust "$YEN_HOST_APP"
+elif [ "$WITHOUT_ENGINE" = true ]; then
+    echo "[3/9] No engine artifacts to clean..."
 else
     echo "[3/9] Cleaning artifacts..."
 
