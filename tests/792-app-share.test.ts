@@ -513,6 +513,37 @@ describe("the maker", () => {
 		}
 	}, 120_000);
 
+	test("stops a theme fetch that stalls, before or in the answer, and keeps the made files", async () => {
+		const server = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			idleTimeout: 0,
+			fetch: ({ url }) =>
+				url.endsWith("silent.tgz")
+					? new Promise<Response>(() => undefined)
+					: new Response(
+							new ReadableStream({
+								start: (stream) => stream.enqueue(new Uint8Array(10)),
+							}),
+						),
+		});
+		try {
+			for (const name of ["silent.tgz", "partial.tgz"]) {
+				const archive = `${server.url}${name}`;
+				writeFileSync(
+					join(root, SHARE_FILE),
+					JSON.stringify({ ...share, themes: { ...share.themes, archive } }),
+				);
+				await expect(provideShare(root, 0.5)).rejects.toThrow(
+					`${archive} gave no whole archive in 0.5 seconds`,
+				);
+				expect(engineFindings(root, share)).toEqual([]);
+			}
+		} finally {
+			server.stop(true);
+		}
+	}, 10_000);
+
 	test("refuses an archive that is not the pinned one, also from the cache", async () => {
 		const list = join(root, SHARE_FILE);
 		const text = readFileSync(list, "utf8");

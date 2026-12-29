@@ -267,7 +267,10 @@ function makeShare(root: string, decl: Share, themes: Buffer) {
 	}
 }
 
-export async function provideShare(root = REPO_ROOT): Promise<string> {
+export async function provideShare(
+	root = REPO_ROOT,
+	_fetchSeconds = 60,
+): Promise<string> {
 	const dir = join(root, SHARE);
 	assert(lstatSync(dir).isDirectory(), "Expected a resource directory");
 	return withFolderLock(dir, 120, async () => {
