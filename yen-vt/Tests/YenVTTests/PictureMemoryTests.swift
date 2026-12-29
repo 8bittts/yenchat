@@ -7,21 +7,8 @@ import Testing
 
 struct PictureMemoryTests {
     /// malloc keeps a freed large block in the process, and neither time nor a request for free pages gives it back.
-    @Test func aPictureThatLeavesTheScreenLeavesOnlyTheLibrarysCopy() throws {
-        // Other tests change the memory of a shared process.
-        let marker = "YEN_VT_SHOWN_PICTURE_CHILD", receipt = "Verified shown pictures"
-        if ProcessInfo.processInfo.environment[marker] == "1" {
-            try Self.showAndClear()
-            return print(receipt)
-        }
-        let child = try TestChild.process("PictureMemoryTests/aPictureThatLeaves", [marker: "1"]), output = Pipe()
-        child.standardOutput = output
-        child.standardError = output
-        try child.run()
-        let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        child.waitUntilExit()
-        try #require(child.terminationReason == .exit && child.terminationStatus == 0, "\(log)")
-        try #require(log.split(separator: "\n").contains(Substring(receipt)), "\(log)")
+    @Test func aPictureThatLeavesTheScreenLeavesOnlyTheLibrarysCopy() async throws {
+        try await TestChild.alone("PictureMemoryTests/aPictureThatLeaves", Self.showAndClear)
     }
 
     /// 28 MB of pixels that all differ from their neighbors, so a lost or repeated page shows.
@@ -115,7 +102,7 @@ struct PictureMemoryTests {
         }
         let stored = try core.memory().imageBytes
         _ = try pipeline.capture()
-        let start = footprint()
+        let start = TestChild.footprint()
         for _ in 1...2 {
             try autoreleasepool {
                 core.write(Array((1...3).map { "\u{1b}[H\u{1b}_Ga=p,q=2,C=1,i=\($0),c=4,r=2\u{1b}\\" }.joined().utf8))
@@ -127,17 +114,8 @@ struct PictureMemoryTests {
             try #require(pipeline.capture().imagePixels.isEmpty)
         }
         try #require(core.memory().imageBytes == stored)
-        func kept() -> Int { (Int(footprint()) - Int(start)) >> 20 }
+        func kept() -> Int { (Int(TestChild.footprint()) - Int(start)) >> 20 }
         // One picture has 16 MB. Freed pages wait half a second for the next one.
         #expect(waitUntil(5) { kept() < 12 }, "\(kept()) MB stay")
-    }
-
-    private static func footprint() -> UInt64 {
-        var usage = rusage_info_current()
-        let status = withUnsafeMutablePointer(to: &usage) {
-            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_CURRENT, $0) }
-        }
-        precondition(status == 0)
-        return usage.ri_phys_footprint
     }
 }

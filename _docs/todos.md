@@ -218,7 +218,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
   - [ ] Slice 2: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
     It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
-  - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
   - [ ] Slice 8: scroll the cursor out of view and send `CSI ? 25 l` and a cursor style change.
     Compare shader visibility and style with the engine before scrolling back.
   - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.

@@ -154,6 +154,7 @@ final class PaneEffects: Sendable {
     private func start(_ shaders: [String], _ format: MTLPixelFormat, on device: any MTLDevice) throws -> Passes {
         let passes = try Passes(shaders, format, on: device)
         compileQueue.async { [weak self, weak passes, compile] in
+            guard passes != nil else { return }
             let result = Result { try compile(shaders, format, device) }
             guard let self, let passes else { return }
             let current = drawing.withLock { state in

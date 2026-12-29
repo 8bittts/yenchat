@@ -7,32 +7,12 @@ import Testing
 
 struct PageAllocatorTests {
     /// Other tests change the memory of a shared process.
-    @Test func deletedPicturesLeaveTheProcess() throws {
-        try Self.alone("deletedPictures", Self.checkPictures)
+    @Test func deletedPicturesLeaveTheProcess() async throws {
+        try await TestChild.alone("PageAllocatorTests/deletedPictures", Self.checkPictures)
     }
 
-    @Test func freedPagesServeTheNextPictureAndThenLeave() throws {
-        try Self.alone("freedPages", Self.checkSparePages)
-    }
-
-    private static func alone(_ test: String, _ check: () throws -> Void) throws {
-        let marker = "YEN_VT_PICTURE_CHILD"
-        let receipt = "Verified picture memory"
-        if ProcessInfo.processInfo.environment[marker] == "1" {
-            try check()
-            return print(receipt)
-        }
-        let child = try TestChild.process("PageAllocatorTests/\(test)", [marker: "1"])
-        let output = Pipe()
-        child.standardOutput = output
-        child.standardError = output
-        try child.run()
-        let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        child.waitUntilExit()
-        try #require(child.terminationReason == .exit && child.terminationStatus == 0, "\(log)")
-        try #require(!log.contains("WARNING: ThreadSanitizer"), "\(log)")
-        try #require(log.split(separator: "\n").contains(Substring(receipt)), "\(log)")
-        print(log.split(separator: "\n").filter { $0.hasPrefix("Pictures:") }.joined(separator: "\n"))
+    @Test func freedPagesServeTheNextPictureAndThenLeave() async throws {
+        try await TestChild.alone("PageAllocatorTests/freedPages", Self.checkSparePages)
     }
 
     @Test func blocksKeepTheirBytesOnEveryThread() throws {
@@ -151,11 +131,11 @@ struct PageAllocatorTests {
         var core: TerminalCore? = try TerminalCore(geometry: geometry, scrollback: .reference, label: "pictures")
         try core?.applyImageStorageLimit(320_000_000)
         try fill(core, pictures: 1)
-        let start = footprint()
+        let start = TestChild.footprint()
         for _ in 1...3 { try fill(core, pictures: 300) }
-        let deleted = footprint()
+        let deleted = TestChild.footprint()
         core = nil
-        print("Pictures: \(start >> 20) MB, deleted \(deleted >> 20) MB, freed \(footprint() >> 20) MB")
+        print("Pictures: \(start >> 20) MB, deleted \(deleted >> 20) MB, freed \(TestChild.footprint() >> 20) MB")
         // The store held 300 MB.
         #expect(deleted < start + 100 << 20)
     }
@@ -216,18 +196,6 @@ struct PageAllocatorTests {
         try #require(core.memory().imageBytes == UInt64(pictures * side * side * 4))
         core.write(Array("\u{1b}_Ga=d,d=A,q=2\u{1b}\\".utf8))
         try #require(core.memory().imageBytes == 0)
-    }
-
-    private static func footprint() -> UInt64 {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
-        }
-        precondition(result == KERN_SUCCESS)
-        return info.phys_footprint
     }
 }
 
