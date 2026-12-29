@@ -248,6 +248,190 @@ struct LiveSearchTests {
         }
     }
 
+    /// The scan passes its limit on the last page that it reads, so it has seen every match.
+    @Test func aScanThatEndsOnThePageOfTheLimitHasATotal() throws {
+        let pane = try pane("", rows: 24)
+        defer { pane.close() }
+        pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 600))
+        for _ in 0..<4 { pane.writeOutput(String(repeating: "b\r\n", count: 1000)) }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(10) { bar.last?.total == 11_400 }, "\(String(describing: bar.last))")
+    }
+
+    /// The text of the row with the chosen match.
+    private func chosen(_ pane: Pane) throws -> String? {
+        let frame = try pane.capture()
+        return frame.lines.indices.first { frame.lines[$0].highlights.contains(where: \.selected) }.map { frame.text[$0] }
+    }
+
+    private func step(_ pane: Pane, older: Bool, to row: String) throws {
+        #expect(pane.find.select(next: older))
+        let arrived = try waitUntil(10) { try chosen(pane) == row }, now = try chosen(pane)
+        try #require(arrived, "\(row): \(String(describing: now))")
+    }
+
+    /// 25,000 matches of new output, so older pages are left when the new scan stops.
+    private func flood(_ pane: Pane) throws {
+        for _ in 0..<25 {
+            pane.writeOutput(String(repeating: "new cat\r\n", count: 1000))
+            usleep(20_000)
+        }
+        #expect(try rests(pane) && pane.find.progress.total == nil)
+    }
+
+    /// The engine keeps every match, so output moves neither the chosen one nor the steps from it
+    /// (src/terminal/search/screen.zig reloadActive, selectNext and selectPrev).
+    @Test func outputAboveTheLimitKeepsTheChosenMatch() throws {
+        let rows = (0..<10).map { "cat \($0)" } + (0..<3000).map { _ in "x" } + (10..<40).map { "cat \($0)" }
+        let pane = try pane(rows.joined(separator: "\r\n") + "\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        for row in (28..<40).reversed() { try step(pane, older: true, to: "cat \(row)") }
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 40, selected: 11) })
+        let before = try pane.capture().text
+        try flood(pane)
+        #expect(try pane.capture().text == before)
+        #expect(try chosen(pane) == "cat 28")
+        #expect(try marks(pane).values.joined().filter(\.selected).count == 1)
+        try flood(pane)
+        #expect(try chosen(pane) == "cat 28")
+        // The steps go on from there, also over pages without a match, and wrap only at the oldest match.
+        for row in (0..<28).reversed() { try step(pane, older: true, to: "cat \(row)") }
+        for row in 1..<40 { try step(pane, older: false, to: "cat \(row)") }
+        try step(pane, older: false, to: "new cat")
+        for row in (0..<40).reversed() { try step(pane, older: true, to: "cat \(row)") }
+        try step(pane, older: true, to: "new cat")
+        #expect(waitUntil(5) { bar.last?.selected == 0 })
+    }
+
+    @Test func aTotalDoesNotFallWhileTheScanStartsAgain() throws {
+        let pane = try pane("cat\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        try flood(pane)
+        let totals = bar.shown.withLock { $0.compactMap(\.total) }
+        #expect(totals == totals.sorted())
+    }
+
+    /// The scan stops before it has every match, but the person's step to an older one must find it.
+    @Test func aStepGoesOnPastTheOldestMatchOfTheScan() throws {
+        let pane = try pane("", rows: 24)
+        defer { pane.close() }
+        pane.writeOutput((0..<20_000).map { "cat \($0)" }.joined(separator: "\r\n"))
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(try rests(pane) && pane.find.select(next: false))
+        #expect(waitUntil(10) { pane.find.progress.selected != nil })
+        let last = try #require(pane.find.progress.selected)
+        #expect(last >= 10_000 && last < 19_990)
+        #expect(try chosen(pane) == "cat \(19_999 - last)")
+        try step(pane, older: true, to: "cat \(19_998 - last)")
+        try step(pane, older: true, to: "cat \(19_997 - last)")
+        try step(pane, older: false, to: "cat \(19_998 - last)")
+        // Back on a match of the scan, the number is known again.
+        try step(pane, older: false, to: "cat \(19_999 - last)")
+        #expect(waitUntil(5) { pane.find.progress.selected == last })
+        try step(pane, older: false, to: "cat \(20_000 - last)")
+        #expect(waitUntil(5) { pane.find.progress.selected == last - 1 })
+    }
+
+    /// The scrollback drops its oldest rows, and the chosen match can be on one of them.
+    @Test(arguments: [true, false]) func aStepAfterTheChosenMatchIsGoneFindsAnotherOne(older: Bool) throws {
+        let pane = try pane((0..<40).map { "cat \($0)" }.joined(separator: "\r\n") + "\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        for row in (30..<40).reversed() { try step(pane, older: true, to: "cat \(row)") }
+        try flood(pane)
+        #expect(try chosen(pane) == "cat 30")
+        pane.writeOutput("\u{1b}[3J")
+        #expect(pane.find.select(next: older))
+        #expect(try waitUntil(10) { try chosen(pane) == "new cat" })
+        let frame = try pane.capture()
+        let row = frame.lines.indices.first { frame.lines[$0].highlights.contains(where: \.selected) }
+        // The rows in view are what is left: next wraps to the newest match, and previous starts at the oldest.
+        #expect(row == (older ? 3 : 0))
+    }
+
+    /// src/terminal/search/screen.zig resetIfDimensionsChanged starts a new search, and that one has no choice.
+    @Test func aResizeForgetsTheChosenMatchButAnotherCaseKeepsIt() throws {
+        let pane = try pane((0..<40).map { "cat \($0)" }.joined(separator: "\r\n") + "\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        for row in (30..<40).reversed() { try step(pane, older: true, to: "cat \(row)") }
+        try flood(pane)
+        #expect(bar.find("CAT", in: pane))
+        try step(pane, older: true, to: "cat 29")
+        #expect(bar.find("ca", in: pane) && pane.find.select(next: true))
+        #expect(waitUntil(10) { bar.last?.selected == 0 })
+        #expect(try chosen(pane) == "new cat")
+        #expect(pane.find.select(next: true))
+        #expect(waitUntil(10) { bar.last?.selected == 1 })
+        var size = pane.geometry
+        size.cols = 12
+        try pane.fitDisplay(size)
+        #expect(try chosen(pane) == nil)
+        #expect(pane.find.select(next: true))
+        #expect(waitUntil(10) { bar.last?.selected == 0 })
+    }
+
+    @Test func aStepCrossesPagesWithoutAMatchInAFinishedScan() throws {
+        let pane = try pane("cat old\r\n" + String(repeating: "x\r\n", count: 20_000) + "cat mid\r\n"
+            + String(repeating: "x\r\n", count: 20_000) + "cat new\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(10) { bar.last?.total == 3 })
+        for row in ["cat new", "cat mid", "cat old", "cat new"] { try step(pane, older: true, to: row) }
+        for row in ["cat old", "cat mid", "cat new", "cat old"] { try step(pane, older: false, to: row) }
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 3, selected: 2) })
+    }
+
+    /// What a frame marks depends on its rows alone, whatever came before it.
+    @Test func eachFrameMarksExactlyTheMatchesInItsRows() throws {
+        let pane = try pane("", rows: 6)
+        defer { pane.close() }
+        try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 1_000_000, maxLines: nil))
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        var seed: UInt64 = 42
+        func random(_ below: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int(seed >> 33) % below
+        }
+        var marked = 0
+        for round in 0..<3000 {
+            // Several changes between two frames, as in a fast program. Few of them replace the pages.
+            for _ in 0...random(3) {
+                switch random(60) {
+                case 0..<20: pane.writeOutput((0..<random(12)).map { _ in ["cat", "x cat", "dog", ""][random(4)] + "\r\n" }.joined())
+                case 20..<30: pane.writeOutput((0..<random(600)).map { _ in ["cat\r\n", "x\r\n"][random(2)] }.joined())
+                case 30..<45: try pane.scroll(by: random(400) - 200)
+                case 45..<52: try pane.scroll(by: random(3000) - 1500)
+                case 52..<57: pane.writeOutput("\u{1b}[\(1 + random(6));1Hcat")
+                case 57, 58: pane.writeOutput(["\u{1b}[?1049h", "\u{1b}[?1049l", "\u{1b}[?1049l", "\u{1b}[3J", "\u{1b}[2J"][random(5)])
+                default:
+                    var size = pane.geometry
+                    (size.cols, size.rows) = (UInt16(8 + random(20)), UInt16(3 + random(6)))
+                    try pane.fitDisplay(size)
+                }
+            }
+            let frame = try pane.capture()
+            let wanted = frame.text.map { row in
+                row.ranges(of: "cat").map { row.distance(from: row.startIndex, to: $0.lowerBound) }
+            }
+            let shown = frame.lines.map { Set($0.highlights.map(\.columns.lowerBound)).sorted() }
+            marked += shown.joined().count
+            try #require(shown == wanted, "round \(round): \(frame.text)")
+        }
+        #expect(marked > 200)
+    }
+
     /// Output adds matches to a finished scan too, so the scan starts again when it holds too many.
     @Test func aFinishedScanDoesNotCollectMatchesWithoutEnd() throws {
         let pane = try pane("cat\r\n", rows: 24)
