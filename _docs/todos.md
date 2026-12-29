@@ -246,11 +246,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
   - [ ] Slice 7: give the candidate receipt of `86 --without-engine` the released library in place of the engine facts, and let `87`, `88` and `08` judge it.
     Pass gates `03`, `04`, `05` and `13` on an app of that build.
-  - [ ] Slice 7: move the `libghostty-vt` pin in a full vendor run with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
-    Verify the zmx input ID, replay and both pane runs on the new pin.
-    Keep issue 15464 open until a signed release includes its fix.
-  - [ ] Slice 7: list a changed theme collection with the [theme review](02-design-system.md#upstream-theme-review) in a full vendor run, get the operator's answer, and take or keep the collection through both vendor routes.
-    Keep the question about every changed collection and the check of the direct pin when the engine goes.
+  - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
+    Verify the zmx input ID, the replay and both pane runs on the same pin.
+  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal, and get the operator's answer to the listed changes.
+    Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
