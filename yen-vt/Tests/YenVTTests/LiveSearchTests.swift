@@ -616,6 +616,26 @@ struct LiveSearchTests {
         #expect(try marks(pane).values.joined().contains(where: \.selected))
     }
 
+    /// The step comes when the new scan has read only its first page. Where it goes must not depend on that moment.
+    @Test func previousWrapsToTheSameMatchBeforeTheScanRests() throws {
+        let pane = try pane("cat\r\n", rows: 24, limit: 10_000)
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        pane.core.perform { _ in
+            for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
+            usleep(500_000)
+            #expect(pane.find.select(next: false))
+        }
+        #expect(try rests(pane))
+        let early = try #require(pane.find.progress.selected)
+        #expect(early >= 10_000)
+        #expect(pane.find.select(next: true) && pane.find.select(next: true))
+        #expect(pane.find.select(next: false) && pane.find.select(next: false))
+        #expect(waitUntil(10) { bar.last?.selected == early })
+    }
+
     /// src/terminal/search/Thread.zig startTimer: the engine reads the terminal again whether or not it draws.
     @Test func aPaneThatDrawsNoFrameStillCounts() throws {
         let pane = try pane("cat\r\n")
