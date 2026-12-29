@@ -56,6 +56,14 @@ extension YEN.Config {
         }
     }
 
+    /// The Find items also work from the search field, where no pane performs their `performable:` keys.
+    /// A focused pane takes such a key before the menu does.
+    @MainActor func menuShortcut(for action: String) -> KeyboardShortcut? {
+        if let shortcut = keyboardShortcut(for: action) { return shortcut }
+        guard ["navigate_search:next", "navigate_search:previous", "end_search"].contains(action) else { return nil }
+        return settings.performableShortcut(for: action, scheme).flatMap { YEN.keyboardShortcut(for: $0.engine) }
+    }
+
     static func typedSettings(at path: String?) -> HostSettings {
         var environment = ProcessInfo.processInfo.environment
         if let path { environment["YEN_CONFIG_PATH"] = path }
