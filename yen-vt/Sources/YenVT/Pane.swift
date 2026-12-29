@@ -184,7 +184,9 @@ public final class Pane: @unchecked Sendable {
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
             sessionInput: c.sessionInput, onFailure: { sink.send(.failed($0)) },
             onOutput: { [display, blink, output] bytes in
-                output.feed(bytes)
+                do {
+                    try output.feed(bytes) { (try? core.flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true }
+                } catch { sink.send(.failed(String(describing: error))) }
                 core.write(bytes)
                 blink.restart()
                 display.request()
@@ -239,9 +241,9 @@ public final class Pane: @unchecked Sendable {
     var readsPassword: Bool? { process.readsPassword }
 
     /// The queue that parses the output asks for a password prompt, so it gets its own terminal of the session.
-    func recordOutput(text: Bool, isSecure: @escaping @MainActor () -> Bool) throws {
+    func recordOutput(text: Bool, isSecure: @escaping @MainActor () -> Bool) {
         nonisolated(unsafe) let session = configuration.sessionRecord.map(SessionTerminal.init(record:))
-        try output.turnOn(text: text, readsPassword: { [weak process] in
+        output.turnOn(text: text, readsPassword: { [weak process] in
             session.map { $0.readsPassword() } ?? process?.readsPassword
         }, isSecure: isSecure)
     }

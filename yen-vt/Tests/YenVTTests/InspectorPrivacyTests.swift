@@ -250,10 +250,31 @@ struct InspectorPrivacyTests {
         defer { host.pane.close() }
         for _ in 0..<40 { type("ab", host) }
         host.pane.paste("hunter2")
+        #expect(!host.pane.canResumeOutput)
         host.pane.resumeOutput()
         #expect(host.pane.outputRecording == .stopped, "A prompt that is still open is no time to go on")
         #expect(await host.pane.inspectTerminal() != nil)
         #expect(host.pane.recordedOutput.isEmpty && host.pane.recordedKeys.isEmpty)
+    }
+
+    @Test func theReasonAfterTheProgramIsItsEnd() async throws {
+        let host = try await recording("stty raw -echo; printf READY; head -c 1")
+        defer { host.pane.close() }
+        #expect(host.pane.outputRecording == .on && host.pane.keyRecording == .on && host.pane.canResumeOutput)
+        host.pane.send(text: "x")
+        #expect(await host.until(.seconds(20)) { host.pane.processExited })
+        #expect(host.pane.outputRecording == .ended && host.pane.keyRecording == .ended && !host.pane.canResumeOutput)
+    }
+
+    @Test func aCoveredPanelKeepsNoOutput() async throws {
+        let host = try await recording(Self.echo)
+        defer { host.pane.close() }
+        host.pane.coverOutput(true)
+        type("a", host)
+        #expect(await shows("READYa", host))
+        host.pane.coverOutput(false)
+        type("b", host)
+        #expect(await host.until { text(host) == "b" })
     }
 
     @Test func thePersonCanPauseTheOutput() async throws {

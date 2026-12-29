@@ -7,8 +7,8 @@ import Synchronization
 public struct InspectorEvent: Sendable, Equatable {
     public enum Kind: String, Sendable { case print, execute, csi, esc, osc, dcs, apc }
 
-    /// Counts the events since the recording began, also those that are left out as text.
-    public let number: Int
+    /// Counts the events that were recorded, also those that are left out as text.
+    public internal(set) var number: Int
     public let kind: Kind
     /// Without the content of a control string, which can be the clipboard or a typed command line.
     public let text: String
@@ -21,6 +21,8 @@ public enum InspectorRecording: Sendable, Equatable {
     /// The person typed while it was secret, and the program can still print that text.
     case stopped
     case paused
+    /// The program has ended.
+    case ended
 }
 
 /// Splits output where the library's own parser does. The library reports no plain sequence, so the bytes get their
@@ -35,9 +37,8 @@ final class InspectorEventReader: @unchecked Sendable {
     /// The open sequence or character, up to the limit.
     private var piece: [UInt8] = []
     private(set) var isOpen = false
-    private var isHidden = false
     private var endedString = false
-    private var count = 0
+    var count = 0
     private var events: [InspectorEvent] = []
     private var keepsText = false
 
@@ -61,21 +62,18 @@ final class InspectorEventReader: @unchecked Sendable {
         ghostty_terminal_free(terminal)
     }
 
-    /// Hidden bytes leave no event and no number, and they hide the sequence that they belong to.
-    func read(_ bytes: UnsafeRawBufferPointer, hidden: Bool, text: Bool) -> [InspectorEvent] {
+    func read(_ bytes: UnsafeRawBufferPointer, text: Bool) -> [InspectorEvent] {
         keepsText = text
         defer { events = [] }
         var rest = bytes.bindMemory(to: UInt8.self)[...]
         while let byte = rest.first {
             if !isOpen, byte < 0x80, byte != Self.escape {
-                isHidden = hidden
                 add(Unicode.Scalar(byte))
                 rest = rest.dropFirst()
                 continue
             }
-            isHidden = isOpen ? isHidden || hidden : hidden
             let payload = payload(rest)
-            if payload.isEmpty { rest = rest.dropFirst(parse(rest, hidden: hidden)) } else {
+            if payload.isEmpty { rest = rest.dropFirst(parse(rest)) } else {
                 keep(payload)
                 rest = rest.dropFirst(payload.count)
             }
@@ -100,13 +98,13 @@ final class InspectorEventReader: @unchecked Sendable {
     }
 
     /// Answers how many bytes the library took.
-    private func parse(_ bytes: Slice<UnsafeBufferPointer<UInt8>>, hidden: Bool) -> Int {
+    private func parse(_ bytes: Slice<UnsafeBufferPointer<UInt8>>) -> Int {
         var taken = 0
         if !isOpen {
             // At ground the library stops before the first byte.
             ghostty_terminal_vt_write(terminal, bytes.base.baseAddress! + bytes.startIndex, 1)
             isOpen = true
-            collect(bytes.prefix(1), hidden: hidden)
+            collect(bytes.prefix(1))
             taken = 1
         }
         let rest = UnsafeBufferPointer(rebasing: bytes.dropFirst(taken))
@@ -115,7 +113,7 @@ final class InspectorEventReader: @unchecked Sendable {
         let ends = GHOSTTY_TERMINAL_BOUNDARY_GROUND.rawValue | GHOSTTY_TERMINAL_BOUNDARY_OSC_START.rawValue
             | GHOSTTY_TERMINAL_BOUNDARY_APC_START.rawValue
         let result = ghostty_terminal_vt_write_until(terminal, rest.baseAddress, rest.count, ends, &stop)
-        collect(rest[..<stop.consumed], hidden: hidden)
+        collect(rest[..<stop.consumed])
         if result == GHOSTTY_SUCCESS, stop.reached & GHOSTTY_TERMINAL_BOUNDARY_GROUND.rawValue != 0 {
             finish()
             isOpen = false
@@ -123,25 +121,24 @@ final class InspectorEventReader: @unchecked Sendable {
         return taken + stop.consumed
     }
 
-    private func collect(_ bytes: Slice<UnsafeBufferPointer<UInt8>>, hidden: Bool) {
+    private func collect(_ bytes: Slice<UnsafeBufferPointer<UInt8>>) {
         for byte in bytes {
             if byte == Self.escape {
-                begin([byte], hidden: hidden)
+                begin([byte])
             } else if piece.first != Self.escape {
                 piece.append(byte)
             } else if (0x80..<0xa0).contains(byte), !takesHighBytes {
                 // Inside a sequence the 8-bit form of a control is the same as its form with an escape.
-                begin([Self.escape, byte - 0x40], hidden: hidden)
+                begin([Self.escape, byte - 0x40])
             } else {
                 collect(byte)
             }
         }
     }
 
-    private func begin(_ bytes: [UInt8], hidden: Bool) {
+    private func begin(_ bytes: [UInt8]) {
         finish()
         piece = bytes
-        isHidden = hidden
     }
 
     /// A byte of an escape sequence.
@@ -207,7 +204,6 @@ final class InspectorEventReader: @unchecked Sendable {
     }
 
     private func add(_ kind: InspectorEvent.Kind, _ text: @autoclosure () -> String) {
-        guard !isHidden else { return }
         count += 1
         if kind != .print || keepsText { events.append(InspectorEvent(number: count, kind: kind, text: text())) }
     }
@@ -272,31 +268,37 @@ final class InspectorOutputLog: Sendable {
     enum Pause { case person, secret }
 
     private struct State {
+        /// Nil until the terminal is between two sequences, so the rest of an unseen one never shows as text.
         var reader: InspectorEventReader?
         var keepsText = false
         var pause: Pause?
+        var isCovered = false
         var readsPassword: @Sendable () -> Bool? = { nil }
+        /// Nil while the recording is off.
         var isSecure: (@MainActor () -> Bool)?
+        var count = 0
         var events: [InspectorEvent] = []
-        /// Events that wait until the main thread has asked for secure input.
+        /// Events that wait until the main thread has asked for secure input. Their numbers start at 1.
         var fresh: [InspectorEvent] = []
+        var freshCount = 0
         var asks = false
+
+        mutating func dropFresh() { (fresh, freshCount) = ([], 0) }
     }
 
     private let state = Mutex(State())
 
-    var isOn: Bool { state.withLock { $0.reader != nil } }
+    var isOn: Bool { isSecure != nil }
+    var isReading: Bool { state.withLock { $0.reader != nil } }
     /// The oldest first.
     var events: [InspectorEvent] { state.withLock { $0.events } }
     var pause: Pause? { state.withLock { $0.pause } }
-    /// Nil while the recording is off.
     var isSecure: (@MainActor () -> Bool)? { state.withLock { $0.isSecure } }
 
-    func turnOn(text: Bool, readsPassword: @escaping @Sendable () -> Bool?, isSecure: @escaping @MainActor () -> Bool) throws {
-        try state.withLock { state in
+    func turnOn(text: Bool, readsPassword: @escaping @Sendable () -> Bool?, isSecure: @escaping @MainActor () -> Bool) {
+        state.withLock { state in
             state.keepsText = text
-            guard state.reader == nil else { return }
-            state.reader = try InspectorEventReader()
+            guard state.isSecure == nil else { return }
             state.readsPassword = readsPassword
             state.isSecure = isSecure
         }
@@ -314,21 +316,35 @@ final class InspectorOutputLog: Sendable {
     func stop(_ pause: Pause) {
         state.withLock { state in
             if state.pause != .secret { state.pause = pause }
-            state.fresh = []
+            state.dropFresh()
         }
     }
 
     func resume() { state.withLock { $0.pause = nil } }
 
-    func clear() { state.withLock { ($0.events, $0.fresh) = ([], []) } }
+    func cover(_ isCovered: Bool) { state.withLock { $0.isCovered = isCovered } }
 
-    /// Takes the program's output on the queue that parses it.
-    func feed(_ bytes: UnsafeRawBufferPointer) {
-        let asks = state.withLock { state in
-            guard let reader = state.reader else { return false }
-            let hidden = state.pause != nil || state.readsPassword() != false
-            state.fresh = (state.fresh + reader.read(bytes, hidden: hidden, text: state.keepsText)).suffix(Self.limit)
-            guard !state.fresh.isEmpty, !state.asks else { return false }
+    func clear() {
+        state.withLock { state in
+            state.events = []
+            state.dropFresh()
+        }
+    }
+
+    /// Takes the program's output on the queue that parses it, before the terminal gets it.
+    func feed(_ bytes: UnsafeRawBufferPointer, atGround: () -> Bool) throws {
+        let asks = try state.withLock { state in
+            guard state.isSecure != nil, state.pause == nil, !state.isCovered, state.readsPassword() == false else {
+                state.reader = nil
+                return false
+            }
+            guard state.reader != nil || atGround() else { return false }
+            let reader = try state.reader ?? InspectorEventReader()
+            state.reader = reader
+            reader.count = state.freshCount
+            state.fresh = (state.fresh + reader.read(bytes, text: state.keepsText)).suffix(Self.limit)
+            state.freshCount = reader.count
+            guard reader.count > 0, !state.asks else { return false }
             state.asks = true
             return true
         }
@@ -339,8 +355,12 @@ final class InspectorOutputLog: Sendable {
     @MainActor private func keepFresh() {
         let isSecret = isSecure?() != false
         state.withLock { state in
-            if !isSecret { state.events = (state.events + state.fresh).suffix(Self.limit) }
-            state.fresh = []
+            if !isSecret {
+                for index in state.fresh.indices { state.fresh[index].number += state.count }
+                state.events = (state.events + state.fresh).suffix(Self.limit)
+                state.count += state.freshCount
+            }
+            state.dropFresh()
             state.asks = false
         }
     }

@@ -10,7 +10,7 @@ struct InspectorOutputTests {
         let reader = try InspectorEventReader()
         var found: [InspectorEvent] = [], start = 0
         for end in pieces + [output.count] {
-            found += output[start..<end].withUnsafeBytes { reader.read($0, hidden: false, text: text) }
+            found += output[start..<end].withUnsafeBytes { reader.read($0, text: text) }
             start = end
         }
         return found
@@ -74,7 +74,7 @@ struct InspectorOutputTests {
             var pieces: [InspectorEvent] = []
             for byte in output {
                 core.write([byte])
-                pieces += [byte].withUnsafeBytes { reader.read($0, hidden: false, text: true) }
+                pieces += [byte].withUnsafeBytes { reader.read($0, text: true) }
                 let ground = try core.flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)
                 #expect(reader.isOpen == (ground != true), "\(output)")
             }
@@ -84,7 +84,7 @@ struct InspectorOutputTests {
 
     @Test(arguments: ["\u{1b}]52;c;", "\u{1b}_G", "\u{1b}P+q", "\u{1b}["]) func anEndlessSequenceKeepsLittle(_ start: String) throws {
         let reader = try InspectorEventReader()
-        func read(_ bytes: [UInt8]) -> [InspectorEvent] { bytes.withUnsafeBytes { reader.read($0, hidden: false, text: true) } }
+        func read(_ bytes: [UInt8]) -> [InspectorEvent] { bytes.withUnsafeBytes { reader.read($0, text: true) } }
         #expect(read(Array(start.utf8)).isEmpty)
         for _ in 0..<64 { #expect(read([UInt8](repeating: 0x31, count: 65536)).isEmpty) }
         #expect(reader.keptBytes <= 4096)
@@ -103,23 +103,10 @@ struct InspectorOutputTests {
     /// The second terminal would keep a picture or a title for as long as the panel is open.
     @Test func theSecondTerminalGetsNoContentOfAControlString() throws {
         let reader = try InspectorEventReader()
-        _ = Array("\u{1b}]2;hunter2\u{7}".utf8).withUnsafeBytes { reader.read($0, hidden: false, text: true) }
+        _ = Array("\u{1b}]2;hunter2\u{7}".utf8).withUnsafeBytes { reader.read($0, text: true) }
         var title = GhosttyString()
         #expect(ghostty_terminal_get(reader.terminal, GHOSTTY_TERMINAL_DATA_TITLE, &title) == GHOSTTY_SUCCESS)
         #expect(title.len == 0)
-    }
-
-    @Test func aHiddenByteHidesItsWholeSequenceAndLeavesNoGap() throws {
-        let reader = try InspectorEventReader()
-        func read(_ output: String, hidden: Bool) -> [InspectorEvent] {
-            Array(output.utf8).withUnsafeBytes { reader.read($0, hidden: hidden, text: true) }
-        }
-        #expect(read("a\u{1b}[1", hidden: false).map(\.number) == [1])
-        #expect(read("23", hidden: true).isEmpty)
-        #expect(read("4m", hidden: false).isEmpty)
-        #expect(read("*******", hidden: true).isEmpty)
-        // A gap would tell the length of a password that shows as stars.
-        #expect(read("b", hidden: false).map(\.number) == [2])
     }
 }
 
@@ -130,27 +117,27 @@ struct InspectorOutputLogTests {
         let readsPassword = Atomic(false), isSecure = Atomic(false)
     }
 
-    private func recording(_ flags: Flags) throws -> InspectorOutputLog {
+    private func recording(_ flags: Flags) -> InspectorOutputLog {
         let log = InspectorOutputLog()
-        try log.turnOn(text: true, readsPassword: { flags.readsPassword.load(ordering: .relaxed) },
+        log.turnOn(text: true, readsPassword: { flags.readsPassword.load(ordering: .relaxed) },
                        isSecure: { flags.isSecure.load(ordering: .relaxed) })
         return log
     }
 
     /// The main thread answers about secure input in its next turn.
-    private func feed(_ output: String, to log: InspectorOutputLog) async throws {
-        Array(output.utf8).withUnsafeBytes { log.feed($0) }
+    private func feed(_ output: String, to log: InspectorOutputLog, atGround: Bool = true) async throws {
+        try Array(output.utf8).withUnsafeBytes { try log.feed($0) { atGround } }
         try await Task.sleep(for: .milliseconds(20))
     }
 
     /// A gap would tell the length of a password that shows as stars.
     @Test(arguments: ["password", "secure input", "stop"]) func hiddenEventsUseNoNumber(reason: String) async throws {
-        let flags = Flags(), log = try recording(flags)
+        let flags = Flags(), log = recording(flags)
         try await feed("a", to: log)
         flags.readsPassword.store(reason == "password", ordering: .relaxed)
         flags.isSecure.store(reason == "secure input", ordering: .relaxed)
         if reason == "stop" {
-            Array("*******\u{7}".utf8).withUnsafeBytes { log.feed($0) }
+            try Array("*******\u{7}".utf8).withUnsafeBytes { try log.feed($0) { true } }
             log.stop(.person)
             log.resume()
         } else {
@@ -161,6 +148,39 @@ struct InspectorOutputLogTests {
         try await feed("b", to: log)
         #expect(log.events.map(\.number) == [1, 2])
         #expect(log.events.map(\.text) == ["'a' (U+61)", "'b' (U+62)"])
+    }
+
+    @Test func aHiddenByteHidesItsWholeSequence() async throws {
+        let flags = Flags(), log = recording(flags)
+        try await feed("a\u{1b}[1", to: log)
+        flags.readsPassword.store(true, ordering: .relaxed)
+        try await feed("23", to: log, atGround: false)
+        flags.readsPassword.store(false, ordering: .relaxed)
+        try await feed("4m", to: log, atGround: false)
+        try await feed("\u{1b}[m", to: log)
+        #expect(log.events.map(\.kind) == [.print, .csi])
+        #expect(log.events.map(\.text) == ["'a' (U+61)", "m"])
+    }
+
+    /// No reader means no parsing, and no question to the terminal of a session.
+    @Test(arguments: ["pause", "cover", "password"]) func outputThatIsNotKeptIsNotRead(reason: String) async throws {
+        let flags = Flags(), log = recording(flags)
+        try await feed("a", to: log)
+        #expect(log.isReading)
+        switch reason {
+        case "pause": log.stop(.person)
+        case "cover": log.cover(true)
+        default: flags.readsPassword.store(true, ordering: .relaxed)
+        }
+        try await feed("b\u{1b}[1", to: log)
+        #expect(!log.isReading)
+        log.resume()
+        log.cover(false)
+        flags.readsPassword.store(false, ordering: .relaxed)
+        try await feed("2m", to: log, atGround: false)
+        #expect(!log.isReading)
+        try await feed("c", to: log)
+        #expect(log.events.map(\.text) == ["'a' (U+61)", "'c' (U+63)"])
     }
 }
 

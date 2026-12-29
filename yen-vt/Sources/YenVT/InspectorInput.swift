@@ -50,22 +50,30 @@ struct InspectorKeyLog {
     /// An action can send another key before its own key is done.
     private var open: [InspectorKey?] = []
     private var count = 0
-    /// A later key brings the text of a composition that began in secret.
+    /// A composition that began in secret can end later, in more than one part.
     private var hidesComposition = false
+    /// The key that brings those parts. The app sends each one as a press without a release.
+    private var partKey: UInt32?
 
     init(isSecure: @escaping () -> Bool) { self.isSecure = isSecure }
 
     /// A key that is not to be kept. Whatever it does later belongs to it, also when an earlier press of it is here.
     mutating func skip(_ input: KeyInput) {
         held.remove(input.key.rawValue)
-        if input.action != .release { hidesComposition = input.composing }
+        if input.composing { (hidesComposition, partKey) = (true, nil) }
+        _ = isSecretComposition(input)
+    }
+
+    /// Only another plain key shows that the composition is over.
+    private mutating func isSecretComposition(_ input: KeyInput) -> Bool {
+        guard hidesComposition, input.action != .release, !input.composing else { return hidesComposition }
+        if partKey == nil { partKey = input.key.rawValue }
+        hidesComposition = partKey == input.key.rawValue
+        return hidesComposition
     }
 
     mutating func begin(_ input: KeyInput) {
-        if hidesComposition {
-            hidesComposition = input.composing || input.action == .release
-            return open.append(nil)
-        }
+        if isSecretComposition(input) { return open.append(nil) }
         switch input.action {
         case .press: held.insert(input.key.rawValue)
         case .release: guard held.remove(input.key.rawValue) != nil else { return open.append(nil) }
@@ -74,7 +82,7 @@ struct InspectorKeyLog {
         let mods = [(GHOSTTY_MODS_SHIFT, "Shift"), (GHOSTTY_MODS_CTRL, "Ctrl"), (GHOSTTY_MODS_ALT, "Alt"), (GHOSTTY_MODS_SUPER, "Super")]
         count += 1
         open.append(InspectorKey(
-            number: count, action: input.action, key: BindingTrigger.keyNames[input.key.rawValue],
+            number: count, action: input.action, key: input.key == GHOSTTY_KEY_UNIDENTIFIED ? nil : BindingTrigger.keyNames[input.key.rawValue],
             mods: mods.filter { input.mods & UInt16($0.0) != 0 }.map(\.1), text: input.text, composing: input.composing))
     }
 

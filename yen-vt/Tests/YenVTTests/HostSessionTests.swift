@@ -141,7 +141,7 @@ struct HostSessionPasswordTests {
                 host.pane.recordOutput(true, text: true) { false }
                 #expect(host.pane.outputRecording == (record && echo ? .on : .secret))
                 let output = try #require(host.pane.pane?.output)
-                for _ in 0..<150 { Array("~".utf8).withUnsafeBytes { output.feed($0) } }
+                for _ in 0..<150 { try Array("~".utf8).withUnsafeBytes { try output.feed($0) { true } } }
                 try await Task.sleep(for: .milliseconds(100))
                 #expect(host.pane.recordedOutput.contains { $0.text.contains("~") } == (record && echo))
             }

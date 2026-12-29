@@ -25,8 +25,12 @@ extension HostPane {
 
     /// Asks now, because the watch for secure input is late and rests without focus. No answer also pauses:
     /// the outer terminal of a session cannot tell what the program inside it reads.
-    public var keyRecordingIsPaused: Bool {
+    var keyRecordingIsPaused: Bool {
         keyLog.map { isSecret($0.isSecure) } ?? false
+    }
+
+    public var keyRecording: InspectorRecording {
+        keyRecordingIsPaused ? processExited ? .ended : .secret : .on
     }
 
     private func isSecret(_ isSecure: () -> Bool) -> Bool {
@@ -43,14 +47,18 @@ extension HostPane {
     public func recordOutput(_ on: Bool, text: Bool = false,
                              isSecure: @escaping @MainActor () -> Bool = { IsSecureEventInputEnabled() }) {
         guard on, !ended else { pane?.output.turnOff(); return }
-        attempt { try pane?.recordOutput(text: text, isSecure: isSecure) }
+        pane?.recordOutput(text: text, isSecure: isSecure)
     }
+
+    /// Nobody sees the panel, so the output costs nothing extra and none is kept.
+    public func coverOutput(_ isCovered: Bool) { pane?.output.cover(isCovered) }
 
     /// The oldest first.
     public var recordedOutput: [InspectorEvent] { pane?.output.events ?? [] }
 
     public var outputRecording: InspectorRecording {
         guard let output = pane?.output, let isSecure = output.isSecure else { return .on }
+        if processExited { return .ended }
         return switch output.pause {
         case .secret: .stopped
         case .person: .paused
@@ -60,9 +68,10 @@ extension HostPane {
 
     public func pauseOutput() { pane?.output.stop(.person) }
 
+    public var canResumeOutput: Bool { pane?.output.isSecure.map { !isSecret($0) } ?? false }
+
     public func resumeOutput() {
-        guard let output = pane?.output, let isSecure = output.isSecure, !isSecret(isSecure) else { return }
-        output.resume()
+        if canResumeOutput { pane?.output.resume() }
     }
 
     public func clearRecordedOutput() { pane?.output.clear() }
