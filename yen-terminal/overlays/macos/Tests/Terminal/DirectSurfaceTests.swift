@@ -837,6 +837,48 @@ struct DirectSurfaceTests {
         #expect(await pane.until { host.recordedKeys.isEmpty }, "A closed panel keeps no keys")
     }
 
+    @Test func theTerminalIOPanelShowsEachEventAndKeepsNoneAfterwards() async throws {
+        let pane = try Pane(#"/bin/sh -c "stty raw -echo; printf READY; exec cat""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        pane.window.isSeen = true
+        try await inspecting(pane, .output) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Waiting for output") } }, "\(spoken(in: inspector))")
+            host.send(text: "a\u{7}")
+            #expect(await pane.until { spoken(in: inspector).contains("2  execute, BEL (0x7)") }, "\(spoken(in: inspector))")
+            #expect(!spoken(in: inspector).contains { $0.contains("print, ") }, "Text shows only when the person asks for it")
+        }
+        #expect(await pane.until { host.recordedOutput.isEmpty }, "A closed panel keeps no output")
+    }
+
+    @Test func theTerminalIOPanelSaysWhyItKeepsNothing() async throws {
+        let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; read -r line; stty echo; sleep 60\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        pane.window.isSeen = true
+        try await inspecting(pane, .output) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording is paused") } }, "\(spoken(in: inspector))")
+            host.send(text: "secret\r")
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording stopped") } }, "\(spoken(in: inspector))")
+        }
+    }
+
+    /// A segmented control with 7 names is wider than a narrow split.
+    @Test func theInspectorFitsInANarrowSplit() throws {
+        let pane = try Pane("/bin/sleep 60")
+        defer { pane.surface?.host.close() }
+        let host = try #require(pane.surface?.host)
+        for panel in YEN.DirectInspectorView.Panel.allCases {
+            let width = NSHostingController(rootView: YEN.DirectInspectorView(pane: host, panel: panel))
+                .sizeThatFits(in: CGSize(width: 240, height: 600)).width
+            #expect(width <= 240, "\(panel.rawValue): \(width)")
+        }
+    }
+
     @Test func theKeyboardPanelSaysThatAPasswordPausesIt() async throws {
         let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; read -r line\"")
         defer { pane.surface?.host.close() }
