@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
@@ -40,24 +46,74 @@ type Mode =
 	| "stall"
 	| "end";
 
-function runProbe(mode: Mode, pane: "open" | "closed" = "open"): string {
+type Sample = "normal" | "slow" | "missing";
+
+function runProbe(
+	mode: Mode,
+	pane: "open" | "closed" = "open",
+	sample: Sample = "normal",
+): string {
 	// A short absolute directory: a Unix socket path caps at 104 bytes.
 	const socketDir = mkdtempSync("/tmp/yzb-");
 	try {
+		const env = {
+			...process.env,
+			HOME: socketDir,
+			PANE: pane,
+			PATH: process.env.PATH,
+		};
+		if (mode === "record") {
+			writeFileSync(
+				join(socketDir, "footprint"),
+				`#!/bin/sh
+echo "$4" >> "$HOME/measurements" || exit 1
+exec /usr/bin/footprint "$@"
+`,
+				{ mode: 0o700 },
+			);
+			env.PATH = `${socketDir}:${process.env.PATH}`;
+		} else if (sample !== "normal") {
+			writeFileSync(
+				join(socketDir, "footprint"),
+				`#!/bin/sh
+if mkdir "$HOME/sampling" 2>/dev/null; then
+  touch "$HOME/sampled" || exit 2
+  ${sample === "missing" ? "exit 1" : '/usr/bin/footprint "$@" || exit 1'}
+  sleep 4
+  exit $?
+fi
+exec /usr/bin/footprint "$@"
+`,
+				{ mode: 0o700 },
+			);
+			env.PATH = `${socketDir}:${process.env.PATH}`;
+		}
 		const result = spawnSync("python3", ["-I", probe, zmx, socketDir, mode], {
 			encoding: "utf8",
-			env: { ...process.env, HOME: socketDir, PANE: pane },
+			env,
 			timeout: 150_000,
 		});
 		const out = `${result.stdout}${result.stderr}`;
-		expect(result.status, out).toBe(0);
+		expect(result.status, out).toBe(sample === "missing" ? 2 : 0);
+		if (sample !== "normal")
+			expect(existsSync(join(socketDir, "sampled"))).toBe(true);
+		if (mode === "record") {
+			const pids = readFileSync(join(socketDir, "measurements"), "utf8")
+				.trim()
+				.split("\n");
+			expect(new Set(pids).size, out).toBe(3);
+		}
 		return out;
 	} finally {
 		rmSync(socketDir, { recursive: true, force: true });
 	}
 }
 
-function expectPass(mode: Mode, pane: "open" | "closed" = "open"): void {
+function expectProbe(
+	mode: Mode,
+	pane: "open" | "closed" = "open",
+	sample: Sample = "normal",
+): void {
 	if (
 		!requireGeneratedPath(
 			zmx,
@@ -66,80 +122,92 @@ function expectPass(mode: Mode, pane: "open" | "closed" = "open"): void {
 		)
 	)
 		return;
-	const out = runProbe(mode, pane);
+	const out = runProbe(mode, pane, sample);
+	if (sample === "missing") {
+		expect(out).toContain("NO-FOOTPRINT");
+		return;
+	}
 	expect(out.trim().split("\n").at(-1), out).toBe("PASS");
 }
 
 describe("zmx output queues", () => {
 	test("stay bounded while the only reader stops, then deliver every line in order", () => {
-		expectPass("stopped");
+		expectProbe("stopped");
 	}, 180_000);
 
 	test("let the leader read every line while a second client is stalled, with the stalled side bounded", () => {
-		expectPass("two");
+		expectProbe("two");
 	}, 180_000);
 
 	test("let a leader that pauses read every line while a second client is stalled", () => {
-		expectPass("two-pause");
+		expectProbe("two-pause");
 	}, 180_000);
 
 	test("give a leader that paused while a second client read every line it missed", () => {
-		expectPass("leader-pause");
+		expectProbe("leader-pause");
+	}, 180_000);
+
+	test("keep the second reader active during a slow memory sample", () => {
+		expectProbe("leader-pause", "open", "slow");
+	}, 180_000);
+
+	test("reject a missing memory sample even if later readings succeed", () => {
+		expectProbe("stopped", "open", "missing");
 	}, 180_000);
 
 	test("redraw a lagging client with the screen only: no line twice, and the session screen at the end", () => {
-		expectPass("lag");
+		expectProbe("lag");
 	}, 180_000);
 
 	test("keep a second client fed when the leader stops reading, and redraw the leader when it reads again", () => {
-		expectPass("leader-stop");
+		expectProbe("leader-stop");
 	}, 180_000);
 
 	test("keep 4 MiB for a leader that stops, redraw it after them, and give the memory back", () => {
-		expectPass("leader-full");
+		expectProbe("leader-full");
 	}, 180_000);
 
 	test("give a leader every line it missed when a second client types while it is behind", () => {
-		expectPass("leader-change");
+		expectProbe("leader-change");
 	}, 180_000);
 
 	test("bound the output kept for 6 clients that led in turn and stopped, then bring each up to date", () => {
-		expectPass("leaders-many");
+		expectProbe("leaders-many");
 	}, 180_000);
 
 	test("remove the terminal's record when its session ends", () => {
-		expectPass("record");
+		expectProbe("record");
 	}, 180_000);
 
 	test("let the program and a second client go on when the leader never reads again", () => {
-		expectPass("leader-gone");
+		expectProbe("leader-gone");
 	}, 180_000);
 
 	test("give a slow leader every line beside a slow client and one that never reads", () => {
-		expectPass("three");
+		expectProbe("three");
 	}, 180_000);
 
 	test("end the daemon within 3 s of zmx kill while the reader is stopped", () => {
-		expectPass("kill");
+		expectProbe("kill");
 	}, 180_000);
 
 	test("end the client and the daemon within 3 s when the pane closes under a stopped reader", () => {
-		expectPass("kill", "closed");
+		expectProbe("kill", "closed");
 	}, 180_000);
 
 	test("switch off in a redraw the modes and alternate screen the program left during the skipped output", () => {
-		expectPass("modes");
+		expectProbe("modes");
 	}, 180_000);
 
 	test("redraw a lagging client into the alternate screen with the primary screen and cursor under it", () => {
-		expectPass("modes-alt");
+		expectProbe("modes-alt");
 	}, 180_000);
 
 	test("let the program run on when the only reader has taken nothing for 30 s, then redraw it", () => {
-		expectPass("stall");
+		expectProbe("stall");
 	}, 180_000);
 
 	test("redraw a lagging client before a session that ends closes it", () => {
-		expectPass("end");
+		expectProbe("end");
 	}, 180_000);
 });
