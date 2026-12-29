@@ -284,6 +284,8 @@ struct TypedConfigTests {
             ("super+y=new_window\nsuper+y=unbind", [("new_window", key("n"))]),
             // An action does not get another key when its key changes its action.
             ("super+y=new_window\nsuper+y=new_tab", [("new_window", nil), ("new_tab", key("y"))]),
+            // Also not when that key starts it again as a `performable:` one.
+            ("super+y=new_window\nsuper+y=new_tab\nperformable:super+y=new_window", [("new_window", nil)]),
             ("super+n=unbind", [("new_window", nil)]), ("clear", [("new_window", nil), ("goto_tab:1", nil)]),
             ("super+n=new_tab", [("new_window", nil), ("new_tab", key("n"))]),
             // Neither a sequence nor a chain has one key for one action.
