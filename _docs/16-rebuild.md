@@ -794,8 +794,10 @@ Within a group, schedule one test at a time so synchronous CoreText lookups cann
 Keep parallel calls inside the tests, including 32 independent font pages, overlapping resizes and PTY teardown.
 `ProcessTests` is a group of its own.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
-A `fork` can deadlock inside the sanitizer while another thread uses Objective-C or asks for a random number, as a font load does.
-The runner takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
+Under the sanitizer a plain `fork` can wait for ever: it stops the sanitizer, then waits for a lock of the system, such as the one of Objective-C or the locale, whose owner waits for the sanitizer.
+So a sanitizer build of the [direct pane](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c) stops only the sanitizer before the kernel's fork, and its child makes only system calls before it starts the program.
+The strict build and the app use the plain `fork`.
+The runner still takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
 The stacks of a group that it stops stay beside the log of the group, as `<log>.stall.txt`.
 Require each process to exit successfully and match its total, and require each test exactly once over all groups.
 `swift.log` holds the raw output of the groups in their order, and `build.log` the build.

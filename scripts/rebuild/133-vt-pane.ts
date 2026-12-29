@@ -191,8 +191,8 @@ export function verifySuite(
 /**
  * The flags of each group of suites. A group takes no suite of an earlier one, and the
  * last takes the rest. The long suites stand in different groups, because the groups
- * run at the same time. The sanitizer can stall in the preparation of a fork when
- * another thread needs the same sanitizer locks, so PTY stress has its own process.
+ * run at the same time. PTY stress has its own process, away from the threads that
+ * AppKit tests leave.
  */
 export function paneGroups() {
 	const suites = {
