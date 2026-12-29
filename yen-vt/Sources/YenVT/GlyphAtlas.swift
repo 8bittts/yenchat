@@ -115,7 +115,7 @@ final class GlyphPage {
     var maskSide: Int { masks.side }
     var colorSide: Int { colors.side }
     let raster: GlyphRaster
-    var scale: Int { raster.scale }
+    let scale: Int
     var physical: PhysicalFont? {
         if case .physical(let face) = raster { return face }
         return nil
@@ -148,6 +148,7 @@ final class GlyphPage {
         masks = Shelf(side: side)
         colors = Shelf(side: min(256, side))
         self.raster = raster
+        scale = raster.scale
         shaped = ShapedRuns()
         switch raster {
         case .points(let font, _):
@@ -171,6 +172,7 @@ final class GlyphPage {
         masks = Shelf(side: other.maskSide)
         colors = Shelf(side: other.colorSide)
         raster = other.raster
+        scale = other.scale
         faces = other.faces
         list = other.list
         breaksAtCursor = other.breaksAtCursor
