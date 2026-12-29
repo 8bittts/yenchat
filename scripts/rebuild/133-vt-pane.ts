@@ -274,16 +274,20 @@ function descendants(pid: number): number[] {
 }
 
 /** The fork waits for an Objective-C lock while another thread waits for the sanitizer. */
+export function forkDeadlock(stacks: string) {
+	return (
+		/ _objc_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stacks) &&
+		stacks.includes(" __tsan::SlotLock(")
+	);
+}
+
 function deadlocked(pid: number) {
 	const { stdout } = spawnSync(
 		"/usr/bin/sample",
 		[`${pid}`, "1", "100", "-mayDie"],
 		{ encoding: "utf8" },
 	);
-	return (
-		/ _objc_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stdout) &&
-		stdout.includes(" __tsan::SlotLock(")
-	);
+	return forkDeadlock(stdout);
 }
 
 /** Run a command into a new log. Return its exit status, or name the sanitizer's deadlock. */

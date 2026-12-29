@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	forkDeadlock,
 	paneGroups,
 	paneInventory,
 	paneTestNames,
@@ -486,6 +487,26 @@ test.skipIf(process.platform !== "darwin")(
 	},
 	30000,
 );
+
+test("the sanitizer's deadlock in a fork needs both waits", () => {
+	// A stopped run of the storm test: the fork waits for the lock of the random numbers,
+	// and the main thread holds it and waits for the sanitizer.
+	const stacks = readFileSync(
+		join(import.meta.dir, "fixtures/fork-random-deadlock.txt"),
+		"utf8",
+	);
+	expect(forkDeadlock(stacks)).toBe(true);
+	const without = (frame: string) => {
+		const lines = stacks.split("\n");
+		const left = lines.filter((line) => !line.includes(frame));
+		expect(left.length).toBeLessThan(lines.length);
+		return left.join("\n");
+	};
+	expect(forkDeadlock(without(" wrap_os_unfair_lock_lock "))).toBe(false);
+	expect(forkDeadlock(without(" __tsan::SlotLock("))).toBe(false);
+	// A lock that some other call waits for is not the fork's.
+	expect(forkDeadlock(without("_atfork_prepare "))).toBe(false);
+});
 
 describe("a command that the runner watches", () => {
 	let folder: string;
