@@ -273,7 +273,7 @@ function descendants(pid: number): number[] {
 	return children.flatMap((child) => [child, ...descendants(child)]);
 }
 
-/** The fork waits for an Objective-C lock while another thread waits for the sanitizer. */
+/** The fork waits for a lock of a system library while another thread waits for the sanitizer. */
 function deadlocked(pid: number) {
 	const { stdout } = spawnSync(
 		"/usr/bin/sample",
@@ -281,7 +281,7 @@ function deadlocked(pid: number) {
 		{ encoding: "utf8" },
 	);
 	return (
-		/ _objc_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stdout) &&
+		/ \w+_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stdout) &&
 		stdout.includes(" __tsan::SlotLock(")
 	);
 }
