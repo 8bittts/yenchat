@@ -126,6 +126,8 @@ final class GlyphPage {
     private var tiles = [GlyphTile]()
     /// Where `tiles` holds each glyph and text.
     private var places: [Key: Int] = [:]
+    /// The same for each glyph that a plain run showed, by face and number. A number below 0 is not known yet.
+    private var plain = [FaceList.Index: [Int32]]()
     var tileCount: Int { tiles.count }
     private(set) var pending: [GlyphUpload] = []
 
@@ -193,7 +195,9 @@ final class GlyphPage {
         }
         let splitter = RunSplitter(row: row, cursor: physical.styles.breaksAtCursor ? cursor : nil, faces: list)
         var result = RowGlyphs(cells: row.cells)
-        for (start, run) in splitter.runs() {
+        let runs = splitter.runs()
+        result.runs.reserveCapacity(runs.count)
+        for (start, run) in runs {
             result.runs.append((start, run.face, shaped.shaped(run, shape: list.shape)))
         }
         return result
@@ -218,9 +222,31 @@ final class GlyphPage {
     }
 
     private func tile(_ placed: PlacedGlyph) throws -> GlyphTile {
+        tiles[try place(placed)].moved(right: placed.x, up: placed.y)
+    }
+
+    /// The index of the tile of a glyph, which is drawn when it is new.
+    private func place(_ placed: PlacedGlyph) throws -> Int {
         let key = Key.glyph(placed.glyph, placed.face, placed.constraint, cells: placed.cells)
-        let tile = try places[key].map { tiles[$0] } ?? draw(placed, key)
-        return tile.moved(right: placed.x, up: placed.y)
+        if let hit = places[key] { return hit }
+        _ = try draw(placed, key)
+        return tiles.count - 1
+    }
+
+    /// The ink of a plain run. No glyph of it has a constraint, so its face and number find its tile.
+    private func text(of run: RowGlyphs.Run, in row: RowGlyphs, height: Int32) throws -> ShapedRun.Text {
+        var text = ShapedRun.Text(cells: run.shaped.plainCells), known = plain.removeValue(forKey: run.face) ?? []
+        defer { plain[run.face] = known }
+        text.glyphs.reserveCapacity(run.shaped.glyphs.count)
+        for (index, glyph) in run.shaped.glyphs.enumerated() where !row.cells[run.start + glyph.cell].content.isBlank {
+            let number = Int(glyph.glyph)
+            if number >= known.count { known += repeatElement(-1, count: number + 1 - known.count) }
+            if known[number] < 0 { known[number] = Int32(try place(row.placed(index, of: run))) }
+            let quad = GlyphQuad.glyph(tiles[Int(known[number])].moved(right: glyph.x, up: glyph.y))
+            text.ink = quad.ink(height, with: text.ink)
+            text.glyphs.append((glyph.cell, quad))
+        }
+        return text
     }
 
     func glyphs(of row: RowGlyphs) -> TileReader { TileReader(row: row, page: self) }
@@ -250,15 +276,8 @@ final class GlyphPage {
             guard run >= 0, start == column else { return nil }
             let shaped = row.runs[run].shaped
             if shaped.plainCells == 0 || shaped.text != nil { return shaped.text }
-            var text = ShapedRun.Text(cells: shaped.plainCells)
-            text.glyphs.reserveCapacity(glyphs.count)
-            for (index, glyph) in glyphs.enumerated() where !row.cells[start + glyph.cell].content.isBlank {
-                let quad = GlyphQuad.glyph(try page.tile(row.placed(index, of: row.runs[run])))
-                text.ink = quad.ink(height, with: text.ink)
-                text.glyphs.append((glyph.cell, quad))
-            }
-            shaped.text = text
-            return text
+            shaped.text = try page.text(of: row.runs[run], in: row, height: height)
+            return shaped.text
         }
 
         /// Calls `body` with each tile of the column, in its cell and without a color.
@@ -275,9 +294,11 @@ final class GlyphPage {
         /// The run remembers a tile until its cell holds another character or covers other cells.
         private func tile(_ index: Int, _ column: Int) throws -> GlyphQuad {
             let scalar = row.cells[column].content.scalar, cells = Int32(CellSymbols.width(column, in: row.cells))
-            if let hit = known[index], hit.scalar == scalar, hit.cells == cells { return hit.quad }
+            if index < known.count, let hit = known[index], hit.scalar == scalar, hit.cells == cells { return hit.quad }
             let quad = GlyphQuad.glyph(try page.tile(row.placed(index, of: row.runs[run])))
-            row.runs[run].shaped.tiles[index] = .init(scalar: scalar, cells: cells, quad: quad)
+            let shaped = row.runs[run].shaped
+            if shaped.tiles.isEmpty { shaped.tiles = Array(repeating: nil, count: glyphs.count) }
+            shaped.tiles[index] = .init(scalar: scalar, cells: cells, quad: quad)
             return quad
         }
     }

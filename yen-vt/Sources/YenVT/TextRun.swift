@@ -75,9 +75,10 @@ struct RunSplitter {
         // The columns where the selection changes.
         let edges = row.selection.map { ($0.lowerBound, $0.upperBound + 1) } ?? (-1, -1)
         var result = [(start: Int, run: TextRun)](), units = [TextRun.Unit]()
+        units.reserveCapacity(end)
         var start = 0, open: FaceList.Index?, prior = CellText(""), isPlain = true
         func close() {
-            if let face = open { result.append((start, TextRun(face: face, units: units, isPlain: isPlain))) }
+            if let face = open { result.append((start, TextRun(face: face, units: Array(units), isPlain: isPlain))) }
             open = nil
         }
         func enter(_ face: FaceList.Index, _ column: Int) {
@@ -86,8 +87,7 @@ struct RunSplitter {
             open = face
             start = column
             isPlain = true
-            units = []
-            units.reserveCapacity(end - column)
+            units.removeAll(keepingCapacity: true)
         }
         for column in 0..<end {
             let content = cells[column].content, flags = cells[column].flags, spacer = cells[column].wide > 1

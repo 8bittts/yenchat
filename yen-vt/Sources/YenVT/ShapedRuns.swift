@@ -17,7 +17,8 @@ final class ShapedRun {
     }
 
     let glyphs: [ShapedGlyph]
-    var tiles: [Tile?]
+    /// Empty until the first tile, and in a plain run that shows only its `text`.
+    var tiles = [Tile?]()
     /// Nil until the first use of a plain run, and for any other run.
     var text: Text?
     /// The cells of a plain run, or 0.
@@ -26,7 +27,6 @@ final class ShapedRun {
     init(_ glyphs: [ShapedGlyph], plainCells: Int = 0) {
         self.glyphs = glyphs
         self.plainCells = plainCells
-        tiles = Array(repeating: nil, count: glyphs.count)
     }
 }
 
@@ -47,13 +47,10 @@ final class ShapedRuns {
 
     func shaped(_ run: TextRun, shape: (TextRun) -> [ShapedGlyph]) -> ShapedRun {
         let digest = run.digest, bucket = Int(digest & 255)
-        if let place = buckets[bucket].lastIndex(where: { $0.digest == digest && $0.run == run }) {
-            let known = buckets[bucket][place]
-            if place + 1 < buckets[bucket].count {
-                buckets[bucket].remove(at: place)
-                buckets[bucket].append(known)
-            }
-            return known.shaped
+        let entries = buckets[bucket]
+        if let place = entries.indices.last(where: { entries[$0].digest == digest && entries[$0].run == run }) {
+            if place + 1 < entries.count { buckets[bucket].append(buckets[bucket].remove(at: place)) }
+            return entries[place].shaped
         }
         shapings += 1
         let fresh = ShapedRun(shape(run), plainCells: run.isPlain ? (run.units.last?.cell ?? -1) + 1 : 0)
