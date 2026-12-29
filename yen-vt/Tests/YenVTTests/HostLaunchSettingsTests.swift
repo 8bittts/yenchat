@@ -96,8 +96,7 @@ struct HostLaunchSettingsTests {
         #expect(await output(folder).contains("ran"))
         let input = try host("command = /bin/echo ran\ninput = path:none\n")
         defer { input.pane.close() }
-        #expect(input.pane.start() == nil)
-        #expect(input.recorder.events.contains { if case .launchFailed(let text) = $0 { text.contains("input") } else { false } })
+        try await expectNoStart(input, because: "input")
     }
 
     @Test func equivalentVariableNamesReportALaunchError() throws {
@@ -111,7 +110,15 @@ struct HostLaunchSettingsTests {
         })
     }
 
-    @Test func inputRejectsAPipeBeforeStartingTheChild() throws {
+    /// The start reads the file on its own queue, so the error arrives later, and no child came before it.
+    private func expectNoStart(_ host: HostFixture, because word: String) async throws {
+        host.pane.start()
+        #expect(await host.until { host.closed == [true] })
+        #expect(host.recorder.events.contains { if case .launchFailed(let text) = $0 { text.contains(word) } else { false } })
+        #expect(host.pane.pane == nil && !host.pane.hasStarted)
+    }
+
+    @Test func inputRejectsAPipeBeforeStartingTheChild() async throws {
         let path = files.root.appendingPathComponent("pipe").path
         try #require(mkfifo(path, 0o600) == 0)
         // A writer lets a regressed blocking open finish instead of hanging the suite.
@@ -121,10 +128,7 @@ struct HostLaunchSettingsTests {
         try #require(write(writer, "x", 1) == 1)
         let pane = try host("command = /bin/echo ran\ninput = path:\(path)\n")
         defer { pane.pane.close() }
-        #expect(pane.pane.start() == nil)
-        #expect(pane.recorder.events.contains {
-            if case .launchFailed(let text) = $0 { text.contains("input") } else { false }
-        })
+        try await expectNoStart(pane, because: "input")
     }
 
     @Test func inputRejectsAPipeWithoutWaitingForAWriter() throws {

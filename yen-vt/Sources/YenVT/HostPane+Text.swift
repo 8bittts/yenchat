@@ -7,7 +7,7 @@ extension HostPane {
     /// src/Surface.zig needsConfirmQuit
     public var needsConfirmQuit: Bool {
         if pane?.readOnly == true { return true }
-        guard pane != nil, !processExited else { return false }
+        guard hasStarted, !processExited else { return false }
         return switch settings.resolved(scheme).values.confirmCloseSurface {
         case .always: true
         case .false: false
@@ -17,7 +17,7 @@ extension HostPane {
 
     /// The path of the child's terminal. login(1) runs as root, so `proc_pidinfo` refuses it and `sysctl` does not.
     public var ttyName: String? {
-        guard let pid = pane?.childPID else { return nil }
+        guard let pid = pane?.childPID, pid > 0 else { return nil }
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
         var query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]

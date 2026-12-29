@@ -100,12 +100,18 @@ public struct HostLaunch: Sendable {
         return result
     }
 
+    /// Whether `input` has anything to read, which can be slow or fail.
+    func readsFiles(_ values: ConfigurationValues) -> Bool {
+        initialInput == nil && values.input.items.contains { if case .path = $0 { true } else { false } }
+    }
+
     /// What the pane types first. A file that cannot be read stops the start (src/termio/Termio.zig threadEnter).
-    func input(_ values: ConfigurationValues) throws -> [UInt8] {
+    func input(_ values: ConfigurationValues, isCancelled: () -> Bool = { false }) throws -> [UInt8] {
         if let initialInput { return Array(initialInput.utf8) }
         return try values.input.items.flatMap { source -> [UInt8] in
             guard case .path = source else { return source.decoded }
-            guard let bytes = try? ConfigurationInput.contents(source.decoded, limit: 10 << 20) else {
+            guard let bytes = try? ConfigurationInput.contents(source.decoded, limit: 10 << 20, isCancelled: isCancelled) else {
+                guard !isCancelled() else { throw CancellationError() }
                 throw VTError.host("A configured `input` path must be a readable regular file of at most 10 MiB")
             }
             return bytes

@@ -624,7 +624,13 @@ Pass trusted shell syntax as a shell command and literal arguments as a direct c
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane [opens its terminal itself](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c), because `forkpty` can hang for ever: the kernel can give a new terminal the number of one whose `/dev` node is not removed yet, and `grantpt` never returns for a terminal without a node.
 A start uses only a terminal with a new node and tries the next one otherwise.
-The child waits for the master reader to register before starting the requested executable.
+The app's pane starts its child on a queue of its own, as the engine does, so a slow start holds neither the app nor another pane.
+That queue also reads the files of the `input` setting, which must be regular files, so a named pipe is refused without waiting for a writer.
+Input and size changes before the child exists reach it when it arrives.
+A close cancels a start that has no child yet: it stops a file read at its next part and waits for nothing.
+Once the start opens the terminal, the kernel can already hold a child, so a close waits up to 2 seconds for it on a worker queue and then reports a close without a status.
+A child that arrives after its pane is gone ends at once.
+The child waits for the master reader to register, and it asks whether its pane is still there, before starting the requested executable.
 It replaces itself with `POSIX_SPAWN_SETEXEC` and passes only standard input, output and error through `POSIX_SPAWN_CLOEXEC_DEFAULT`.
 An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Registration and cancellation share one pipe writer.
@@ -685,7 +691,7 @@ Use `link` for the startup check alone.
 Before either native suite, the host opens isolated test panes and checks input, resize, focus, titles, final output, a forced close and teardown.
 A direct pane starts when it has a window and space for one whole cell.
 A restored background tab may get no layout, so a pending launch falls back to the last size or the engine's starting size after 1 second.
-Closing a split or window before launch cancels the command even if Undo retains the view.
+Closing a split or window before its program runs cancels the command even if Undo retains the view.
 Undo and Redo omit canceled panes.
 Moving a split or hiding it behind a zoomed neighbor keeps the launch and any running child.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
