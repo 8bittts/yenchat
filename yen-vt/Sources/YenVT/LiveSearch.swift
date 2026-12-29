@@ -191,12 +191,15 @@ final class LiveSearch: @unchecked Sendable {
     private func move(older: Bool) throws {
         var part: TrackedCell?
         var wraps = false, knowsPages = false
-        var goesOn = true
+        var goesOn = true, waits = false
         while goesOn, needle == mailbox.withLock({ $0.needle }) {
             goesOn = try core.perform { _ in
                 let rows = Int(try core.scrollbar().total)
                 let end = ScreenPoint(row: older ? rows : -1, column: 0)
                 let origin = try wraps ? end : chosenNow()?.start.point ?? end
+                // Only a scan at rest knows whether it holds the oldest match.
+                waits = !older && origin == end && rest == nil && !alternate
+                guard !waits else { return true }
                 if !older, origin == end, let oldest = try oldestOfAStoppedScan() {
                     try choose(oldest)
                     return false
@@ -220,6 +223,7 @@ final class LiveSearch: @unchecked Sendable {
                 defer { (part, wraps, knowsPages) = (nil, true, false) }
                 return !wraps && origin != end
             }
+            if waits { while needle == mailbox.withLock({ $0.needle }), try advance() {} }
         }
     }
 
