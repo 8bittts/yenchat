@@ -28,6 +28,24 @@ struct ScrollLayoutTests {
         }
     }
 
+    /// A line that moves out of its place takes its drawing along, wherever it goes.
+    @Test func movedRowsKeepTheirDrawing() throws {
+        let page = try GlyphPage(font: .systemMonospaced, scale: 1, side: 256)
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 12, rows: 6)
+        defer { pane.close() }
+        pane.writeOutput("\u{1b}[?25l" + (0..<6).map { "line \($0)" }.joined(separator: "\r\n"))
+        let first = try pane.capture(), before = try GlyphLayout(first, page: page, previous: nil)
+        for order in [[5, 4, 3, 2, 1, 0], [2, 3, 4, 5, 0, 1], [0, 3, 1, 4, 2, 5]] {
+            var moved = first
+            moved.lines = order.map { first.lines[$0] }
+            let next = try GlyphLayout(moved, page: page, previous: before)
+            #expect(next.shapedRows == 0)
+            let full = try GlyphLayout(moved, page: page, previous: nil)
+            #expect(next.batches().map(\.rect) == full.batches().map(\.rect))
+            #expect(next.batches().map(\.origin) == full.batches().map(\.origin))
+        }
+    }
+
     @Test func fullRefreshDistinguishesExactTextStyleAndSelection() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 12, rows: 4)
         defer { pane.close() }
