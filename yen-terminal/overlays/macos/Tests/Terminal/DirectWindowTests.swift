@@ -149,6 +149,67 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    // MARK: Find
+
+    /// The key as the keyboard sends it. AppKit gives it to the views of the key window and then to the menu.
+    private func press(_ code: CGKeyCode, _ mods: CGEventFlags, _ window: NSWindow, _ menu: NSMenu) throws -> String? {
+        let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+        key.flags = mods
+        let event = try #require(NSEvent(cgEvent: key))
+        if window.performKeyEquivalent(with: event) { return "pane" }
+        return menu.performKeyEquivalent(with: event) ? "menu" : nil
+    }
+
+    /// Config.zig: Command-G, Shift-Command-G and Shift-Command-F are `performable:`, so a pane without a search leaves them
+    /// to its program. The engine then gives the menu no key, and the search field had none.
+    @Test func theFindKeysWorkInTheSearchFieldAndStayWithTheProgramWithoutASearch() async throws {
+        let delegate = try #require(NSApp.delegate as? AppDelegate), menu = NSMenu()
+        let items = ["menuFindNext": "findNext:", "menuFindPrevious": "findPrevious:", "menuHideFindBar": "findHide:"]
+        for (outlet, action) in items {
+            delegate.setValue(menu.addItem(withTitle: outlet, action: Selector(action), keyEquivalent: ""), forKey: outlet)
+        }
+        defer { items.keys.forEach { delegate.setValue(nil, forKey: $0) } }
+        // The program asks for the Kitty protocol, which has a code for the Command key.
+        try configure(#"command = /bin/sh -c 'stty raw -echo; printf "\033[>1ucat cat cat READY"; exec cat -v'"#)
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        let isKey: @convention(block) (NSApplication) -> NSWindow? = { _ in window }
+        let restore = try replace(NSApplication.self, #selector(getter: NSApplication.keyWindow), isKey)
+        defer { restore() }
+        #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
+        #expect(await until { menu.items.allSatisfy { !$0.keyEquivalent.isEmpty } }, "\(menu.items.map(\.keyEquivalent))")
+
+        let g = CGKeyCode(0x05), f = CGKeyCode(0x03), shifted: CGEventFlags = [.maskCommand, .maskShift]
+        #expect(window.makeFirstResponder(pane))
+        #expect(try press(g, .maskCommand, window, menu) == "pane")
+        #expect(try press(g, shifted, window, menu) == "pane")
+        #expect(try press(f, shifted, window, menu) == "pane")
+        #expect(await until { surface.contents(visibleOnly: true).contains("^[[103;9u^[[103;10u^[[102;10u") },
+                "\(surface.contents(visibleOnly: true))")
+
+        #expect(surface.perform(action: "start_search"))
+        let search = try #require(pane.searchState)
+        search.setNeedle("cat")
+        #expect(await until { search.total == 3 })
+        var field: NSView?
+        #expect(await until {
+            field = views(window.contentView).first { ($0 as? NSTextField)?.isEditable == true }
+            return field != nil
+        })
+        #expect(window.makeFirstResponder(field) && window.firstResponder is NSText)
+        #expect(try press(g, .maskCommand, window, menu) == "menu")
+        #expect(await until { search.selected == 0 })
+        #expect(try press(g, .maskCommand, window, menu) == "menu")
+        #expect(await until { search.selected == 1 })
+        #expect(try press(g, shifted, window, menu) == "menu")
+        #expect(await until { search.selected == 0 })
+        #expect(window.firstResponder is NSText)
+        #expect(try press(f, shifted, window, menu) == "menu")
+        #expect(pane.searchState == nil)
+    }
+
     // MARK: Tabs
 
     /// Selects the tab at `index` with the action of its key.
