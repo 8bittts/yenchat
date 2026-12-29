@@ -1221,20 +1221,23 @@ The copy has no secure timestamp and no notarization ticket, is uploaded nowhere
 
 ## Acceptance budgets
 
-Three runners measure what an app costs to ship and run.
+Four runners measure what an app costs to ship and run.
 They hold no threshold; `rebuild/measurements/1.313.json` keeps the numbers of that release for context.
-Each takes one `--app` or more and compares the first with each other one, so give the candidate first, then 1.313, then stock Ghostty.
+The first three take one `--app` or more and compare the first with each other one, so give the candidate first, then 1.313, then stock Ghostty.
+`142-pane-compare.ts` compares one direct pane with one pane of the engine library.
 
 | Runner | Measures | Writes |
 |--------|----------|--------|
 | `80-app-size.ts` | The DMG, the app, its executable, frameworks, plug-ins and resources, and each bundled tool | `<dir>/size.json` |
 | `83-app-runtime.ts` | Launch to the first window and first prompt, a key-latency proxy, scroll throughput with sessions on and off in each pane style, a new pane to its first prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups | `<dir>/runtime.json` |
 | `84-shell-startup.ts` | What the bundled shell scripts add to the first prompt of zsh and bash, with no window | `<dir>/shell.json` |
+| `142-pane-compare.ts` | Output of 5 kinds, key to frame, frame cost, scrolling in a full history, the start of a pane, idle CPU and wakeups with 1 and 20 panes, and memory, with no window | `<dir>/pane.json` |
 
 ```bash
 bun scripts/rebuild/80-app-size.ts --work <dir> --app <2.000> --dmg <its DMG> --app <1.313> --dmg <its DMG> --app <Ghostty.app>
 caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --app <1.313> --app <Ghostty.app> [--smoke]
 bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313> --app <Ghostty.app>
+caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <dir> [--smoke]
 ```
 
 - The apps take turns in each round, and each one starts a round in turn; `83` and `84` add a first round that is not reported.
@@ -1261,7 +1264,21 @@ bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313>
   To measure them, the operator runs `osascript -e 'tell application "<app path>" to count windows'` in the same terminal, answers the question, quits the app and runs `83` again.
 - Control-C ends the copy and puts the preferences back before the runner exits.
 
-`tests/595` proves the runners offline.
+`142` builds the same program twice in release mode, with YenVT and with the engine library that `yen-app/engine.json` names, and runs each case in a new process.
+
+- Both sides get one font, size, configuration and set of inputs; a run fails when their grids or their kept histories differ.
+- Its window is never ordered in, and the program cannot become active, so it needs no operator; the Mac must be quiet and its display awake.
+- It replaces one system call: the display link of a view, which never ticks while its window is off the screen, comes from the main display, which also paces the engine; `screen-clock-per-s` records its rate.
+  Frame pacing in a shown window stays a hands-on check.
+- The cost of drawing is per change of the program, not per frame, because the engine also draws refreshes without a change.
+- A frame counts when its GPU work is done, so the numbers leave out the display's refresh, the window server and the HID path.
+  Use the [numbered marker](09-quality.md#key-to-screen) for the time to the screen.
+- Each run holds two controls, and a full run fails when one does not hold: a key answered one 60 Hz frame late measures slower, and a frame that changes every row costs more CPU than a frame that changes one.
+- It has no case for a custom shader and prints an `ABSENT` line for it.
+- `--engine <folder>` measures another engine library, such as one built from the 1.313 sources; the run file names its digest.
+- Every input is copied to the work folder, because macOS asks the operator before a program under a debugger reads the Documents folder.
+
+`tests/595` and `tests/791` prove the runners offline.
 
 ## Acceptance data
 

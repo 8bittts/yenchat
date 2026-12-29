@@ -1,7 +1,7 @@
 // Host facts, the run file and the comparison of the measurement runners
-// (`80-app-size.ts`, `83-app-runtime.ts`, `84-shell-startup.ts`). A run file
-// holds every run of every app with the load beside it, and says itself when
-// its numbers are not a measurement.
+// (`80-app-size.ts`, `83-app-runtime.ts`, `84-shell-startup.ts`,
+// `142-pane-compare.ts`). A run file holds every run of every app with the load
+// beside it, and says itself when its numbers are not a measurement.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
@@ -250,7 +250,7 @@ export interface Subject {
 }
 
 export interface Measurement {
-	kind: "size" | "runtime" | "shell";
+	kind: "size" | "runtime" | "shell" | "pane";
 	script: string;
 	smoke: boolean;
 	maxBusy: number;
