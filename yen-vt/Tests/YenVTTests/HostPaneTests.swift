@@ -216,9 +216,12 @@ struct HostPaneTests {
             count.results.append($0)
         }
         host = nil
-        let child = try #require(pane?.start()).childPID
-        pane = nil
         let end = ContinuousClock.now + .seconds(10)
+        pane?.start()
+        while pane?.pane?.childPID == 0, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
+        let child = try #require(pane?.pane?.childPID)
+        try #require(child > 0)
+        pane = nil
         while count.results.isEmpty, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(count.results == [true])
         #expect(kill(child, 0) == -1)

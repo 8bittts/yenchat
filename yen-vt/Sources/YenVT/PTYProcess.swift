@@ -234,7 +234,7 @@ private final class OutputWindow: @unchecked Sendable {
     }
 }
 
-// Registration may overlap another forkpty. Objective-C method lookup on a
+// Registration may overlap another fork. Objective-C method lookup on a
 // FileHandle can stall against the runtime's fork preparation under TSan.
 private final class LaunchWriter: Sendable {
     private let descriptor: Atomic<Int32>
@@ -261,6 +261,7 @@ final class PTYProcess: @unchecked Sendable {
     static let chunkSize = 64 * 1024
 
     let pid: pid_t
+    let started: ContinuousClock.Instant
     private let descriptor: Descriptor
     private let readQueue: DispatchQueue
     private let writeQueue: DispatchQueue
@@ -274,7 +275,7 @@ final class PTYProcess: @unchecked Sendable {
     private let openChildSide: @Sendable (Int32) -> Int32
     private let onFailure: @Sendable (String) -> Void
     private let delivery = DispatchQueue(label: "yen-vt.pty.output")
-    private var started = false
+    private var delivering = false
     private let onExit: @Sendable (ProcessExit) -> Void
     private let reapLock = NSLock()
     private var readSource: DispatchSourceRead?
@@ -292,11 +293,11 @@ final class PTYProcess: @unchecked Sendable {
     private var closed = false
     private var bytesRead = 0
 
-    /// `onFailure` tells about a fault that does not stop the pane.
-    /// Start the child. Nothing reaches the parser until `startReading()`. `onOutput`
-    /// consumes the bytes in order before the end notification. `onExit` runs once with the wait status.
+    /// Start the child. It becomes the program only when `mayLaunch` then allows it. Nothing reaches the parser until
+    /// `startReading()`. `onOutput` consumes the bytes in order before the end notification. `onExit` runs once with
+    /// the wait status. `onFailure` tells about a fault that does not stop the pane.
     init(spec: LaunchSpec, geometry: Geometry, label: String, term: String = IdentityEnvironment.term,
-         sessionInput: SessionInput? = nil,
+         sessionInput: SessionInput? = nil, mayLaunch: @escaping @Sendable () -> Bool = { true },
          duplicate: (String) -> UnsafeMutablePointer<CChar>? = { strdup($0) },
          openChildSide: @escaping @Sendable (Int32) -> Int32 = { yen_vt_pty_open_child_side($0) },
          onFailure: @escaping @Sendable (String) -> Void = { _ in },
@@ -338,8 +339,9 @@ final class PTYProcess: @unchecked Sendable {
                                         spec.executable, &cArgs, &cEnv, cwd, ready, &stage)
         }
         try Self.checkSpawn(child, stage: stage)
-        guard fd >= 0 else { throw VTError.host("forkpty returned no master descriptor") }
+        guard fd >= 0 else { throw VTError.host("The PTY start returned no master descriptor") }
         pid = child
+        started = .now
         descriptor = Descriptor(fd)
         self.onOutput = onOutput
         self.onEnd = onEnd
@@ -351,7 +353,7 @@ final class PTYProcess: @unchecked Sendable {
         // The reader must be registered independently of the host wiring the reply path.
         delivery.suspend()
         awaitingSession = sessionInput != nil
-        installReader(launchWriter)
+        installReader(launchWriter, mayLaunch: mayLaunch)
         startExitWatch(on: exitQueue)
         if let sessionInput {
             let deadline = DispatchTime.now() + .seconds(20)
@@ -373,7 +375,7 @@ final class PTYProcess: @unchecked Sendable {
     deinit {
         exitSource.cancel()
         releaseChildSide()
-        if !started { delivery.resume() }
+        if !delivering { delivery.resume() }
         // A pane always terminates first; this covers a process dropped
         // without it. Nothing else can reach the sources by now.
         guard !closed else { return }
@@ -408,15 +410,15 @@ final class PTYProcess: @unchecked Sendable {
     func startReading() {
         lock.lock()
         defer { lock.unlock() }
-        guard !started else { return }
-        started = true
+        guard !delivering else { return }
+        delivering = true
         delivery.resume()
     }
 
-    private func installReader(_ writer: LaunchWriter) {
+    private func installReader(_ writer: LaunchWriter, mayLaunch: @escaping @Sendable () -> Bool) {
         let source = DispatchSource.makeReadSource(fileDescriptor: descriptor.number, queue: readQueue)
         source.setRegistrationHandler { [weak self] in
-            writer.signal(start: self?.isClosed == false)
+            writer.signal(start: self?.isClosed == false && mayLaunch())
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
                                   descriptor: descriptor, users: sources, process: self,

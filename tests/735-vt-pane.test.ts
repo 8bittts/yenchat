@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	forkDeadlock,
 	paneGroups,
 	paneInventory,
 	paneTestNames,
@@ -471,10 +472,41 @@ test.skipIf(process.platform !== "darwin")(
 	"PTY setup failure closes the master and reaps the waiting child",
 	() => {
 		const result = checkChild(join(import.meta.dir, "735-vt-pty-failure.c"));
-		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(3);
+		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(2);
 	},
 	30000,
 );
+
+test.skipIf(process.platform !== "darwin")(
+	"PTY start leaves a terminal that is not its own before grantpt can hang",
+	() => {
+		const result = checkChild(join(import.meta.dir, "735-vt-pty-node.c"));
+		expect(result.match(/started 1,/g)).toHaveLength(6);
+		expect(result.match(/granted bad 0,/g)).toHaveLength(9);
+		expect(result.match(/private 1,/g)).toHaveLength(6);
+	},
+	30000,
+);
+
+test("the sanitizer's deadlock in a fork needs both waits", () => {
+	// A stopped run of the storm test: the fork waits for the lock of the random numbers,
+	// and the main thread holds it and waits for the sanitizer.
+	const stacks = readFileSync(
+		join(import.meta.dir, "fixtures/fork-random-deadlock.txt"),
+		"utf8",
+	);
+	expect(forkDeadlock(stacks)).toBe(true);
+	const without = (frame: string) => {
+		const lines = stacks.split("\n");
+		const left = lines.filter((line) => !line.includes(frame));
+		expect(left.length).toBeLessThan(lines.length);
+		return left.join("\n");
+	};
+	expect(forkDeadlock(without(" wrap_os_unfair_lock_lock "))).toBe(false);
+	expect(forkDeadlock(without(" __tsan::SlotLock("))).toBe(false);
+	// A lock that some other call waits for is not the fork's.
+	expect(forkDeadlock(without("_atfork_prepare "))).toBe(false);
+});
 
 describe("a command that the runner watches", () => {
 	let folder: string;
@@ -517,6 +549,9 @@ describe("a command that the runner watches", () => {
 			limit: 60000,
 		});
 		expect(end).toBe("deadlock");
+		// What it saw stays, so that a person can check the verdict.
+		const stall = readFileSync(join(folder, "log.stall.txt"), "utf8");
+		expect(forkDeadlock(stall)).toBe(true);
 		// A group that runs beside it goes on to its own end.
 		expect(await beside).toBe(0);
 		expect(await gone()).toBe(true);
@@ -527,6 +562,7 @@ describe("a command that the runner watches", () => {
 		const cmd = ["/bin/sh", "-c", `echo started; /usr/bin/tail -f ${log}; :`];
 		await expect(watched(cmd, log, limits)).rejects.toThrow(log);
 		expect(readFileSync(log, "utf8")).toStartWith("started\n");
+		expect(readFileSync(`${log}.stall.txt`, "utf8")).toContain("Call graph:");
 		expect(await gone()).toBe(true);
 	}, 30000);
 

@@ -241,6 +241,54 @@ The app still uses the engine for global keys and menu shortcuts.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 
+**Find bar.**
+The [scan](../yen-vt/Sources/YenVT/LiveSearch.swift) of the find bar runs on a queue of its own and reads the terminal page by page, newest first.
+The library keeps every match, and each feed of a finished scan looks up each match in the page list while it holds the terminal (`pruneHistory` in `src/terminal/search/screen.zig`).
+The cost is therefore the number of matches times the number of pages.
+The engine runs the same check under its terminal lock every 24 ms for as long as a search is open (`REFRESH_INTERVAL` in `src/terminal/search/Thread.zig`), so it has the same hold and no limit.
+
+The limits below are a difference from the engine, which counts every match and wraps to the oldest one.
+The operator approved a total of at most 50,000 matches, and not a missing total in a usual search.
+A finished scan holds the terminal for the number of matches times the number of pages, so a large scrollback has a second limit on that product, which stays below 50,000 matches.
+Its value is the work of 10,000 matches in the 489 pages of 200 MB: 4.89 million looks at a page.
+The check alone, measured on the library's release build with grids of 80 columns, as medians of 5 runs and without the search of the newest page that each feed also makes:
+
+| Pages | Matches | Matches × pages | Check, instructions | Check, cycles |
+| ----- | ------- | --------------- | ------------------- | ------------- |
+| 2     | 83,266  | 0.2 million     | 1.8 million         | 1.8 million   |
+| 19    | 244,486 | 4.6 million     | 17 million          | 18 million    |
+| 98    | 48,900  | 4.8 million     | 13 million          | 8 million     |
+| 489   | 10,000  | 4.9 million     | 18 million          | 86 million    |
+
+At 489 pages the walk mostly waits for memory, so it takes 5 cycles for each instruction.
+The goal is a hold under 4 ms, half a frame at 120 Hz, which is less than 20 million cycles.
+The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 25,000 matches took 227 million cycles and 50,000 took 447 million for a whole feed.
+
+- The scan stops after the page on which it passes 50,000 matches, unless that page is the oldest one.
+  From 98 pages of scrollback, about 40 MB, it stops sooner: after the page on which matches times pages pass 4.89 million.
+  The find bar then shows no total, and `?` in its place once a match is chosen.
+- 50,000 matches take 21 MB, 421 bytes for each, and closing the search gives all of it back to the heap of the app.
+  A page can hold 46,000 matches of one letter, so the last page of a scan can add up to 20 MB.
+- A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
+  A scan that already holds more starts again after 10,000 more matches, and every scan does once new matches and pages add another 4.89 million looks.
+- The chosen match does not depend on the scan: the pane tracks its cells, and next and previous look for the nearest match page by page from there.
+  A match that the scan does not hold has no number, so the find bar shows none.
+- Next goes on to matches older than the scan holds.
+  Previous on the newest match wraps to the oldest match of a stopped scan, not to the oldest in the scrollback.
+- A resize forgets the chosen match, as in the engine (`resetIfDimensionsChanged` in `src/terminal/search/screen.zig`).
+- Output and changed pages feed the scan after 100 ms at the earliest, and after 10 times the length of the last feed if that is longer.
+- Each frame looks for the matches in view by itself, so the marks are complete whatever the scan has found.
+  The library searches the newest page and the pages in view again for each frame, so a text without a match costs too.
+
+One captured frame of a still pane, in instructions of a debug build, with lines of 43 columns that each hold `fox` once and `o` 4 times:
+
+| Grid     | No search   | No match    | `fox`       | `o`          |
+| -------- | ----------- | ----------- | ----------- | ------------ |
+| 80 × 24  | 0.7 million | 3.7 million | 6.1 million | 10.9 million |
+| 200 × 60 | 1.1 million | 4.6 million | 7.4 million | 12.7 million |
+
+An exact count above the limit is possible without the library's list, by copying the text in parts with its formatter and counting outside the terminal's lock, but no test proves yet that such a count stays right while output arrives and old pages go.
+
 **Key bindings.**
 The [lookup](../yen-vt/Sources/YenVT/BindingTrigger.swift) selects one entry from a single table.
 It checks the physical key, one translated scalar, the unshifted scalar, a catch-all with the held modifiers and a plain catch-all in order.
@@ -645,16 +693,24 @@ Apply explicit settings after those defaults and set `PWD` from the selected wor
 
 Pass trusted shell syntax as a shell command and literal arguments as a direct command to [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift).
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
-The direct pane creates a controlling terminal with `forkpty`.
-The child waits for the master reader to register before starting the requested executable.
+The direct pane [opens its terminal itself](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c), because `forkpty` can hang for ever: the kernel can give a new terminal the number of one whose `/dev` node is not removed yet, and `grantpt` never returns for a terminal without a node.
+A start uses only a terminal with a new node and tries the next one otherwise.
+Two starts at the same moment can want the same number, and the kernel then answers the loser with its internal errno -6 (`EREDRIVEOPEN`), so that start opens again.
+The app's pane starts its child on a queue of its own, as the engine does, so a slow start holds neither the app nor another pane.
+That queue also checks the working folder, because a dead network volume may never answer, and a folder that is gone does not stop the pane.
+It reads the files of the `input` setting, which must be regular files, so a named pipe is refused without waiting for a writer.
+Input and size changes before the child exists reach it when it arrives.
+A close cancels a start that has no child yet: it stops a file read at its next part and waits for nothing.
+Once the start opens the terminal, the kernel can already hold a child, so a close waits up to 2 seconds for it on a worker queue and then reports a close without a status.
+A child that arrives after its pane is gone ends at once.
+The child waits for the master reader to register, and it asks whether its pane is still there, before starting the requested executable.
 It replaces itself with `POSIX_SPAWN_SETEXEC` and passes only standard input, output and error through `POSIX_SPAWN_CLOEXEC_DEFAULT`.
 An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Registration and cancellation share one pipe writer.
 Only the first callback sends a decision and closes the pipe.
-The parent sets close-on-exec before releasing the spawn lock.
-If it cannot read or set the descriptor flags, it closes the master while it still holds the lock.
+Both sides open with close-on-exec, so starts need no lock between them.
 If setup fails after the fork, the parent closes the master and reaps the child before returning the error.
-Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
+Launch errors identify preparation, the terminal and fork (`forkpty`) or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
 While a shell stays open and the parser keeps up, the master must be the only extra PTY or pipe descriptor.
@@ -708,7 +764,7 @@ Use `link` for the startup check alone.
 Before either native suite, the host opens isolated test panes and checks input, resize, focus, titles, final output, a forced close and teardown.
 A direct pane starts when it has a window and space for one whole cell.
 A restored background tab may get no layout, so a pending launch falls back to the last size or the engine's starting size after 1 second.
-Closing a split or window before launch cancels the command even if Undo retains the view.
+Closing a split or window before its program runs cancels the command even if Undo retains the view.
 Undo and Redo omit canceled panes.
 Moving a split or hiding it behind a zoomed neighbor keeps the launch and any running child.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
@@ -733,8 +789,9 @@ Within a group, schedule one test at a time so synchronous CoreText lookups cann
 Keep parallel calls inside the tests, including 32 independent font pages, overlapping resizes and PTY teardown.
 `ProcessTests` is a group of its own.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
-A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
+A `fork` can deadlock inside the sanitizer while another thread uses Objective-C or asks for a random number, as a font load does.
 The runner takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
+The stacks of a group that it stops stay beside the log of the group, as `<log>.stall.txt`.
 Require each process to exit successfully and match its total, and require each test exactly once over all groups.
 `swift.log` holds the raw output of the groups in their order, and `build.log` the build.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.

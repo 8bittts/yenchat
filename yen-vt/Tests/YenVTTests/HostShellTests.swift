@@ -39,10 +39,11 @@ struct HostBundle {
         var resolved = HostSettings.Resolved(face: .init(data: Data(), points: 13))
         settings(&resolved)
         let pane = try launch.configuration(resolved, scheme: .dark)
-        let args = pane.launch.arguments
-        #expect(pane.launch.executable == "/usr/bin/login")
+        let spec = pane.launch.starting(in: launch.folder(resolved.values, home: nil))
+        let args = spec.arguments
+        #expect(spec.executable == "/usr/bin/login")
         #expect(Array(args.suffix(5).dropLast()) == ["/bin/bash", "--noprofile", "--norc", "-c"])
-        let environment = pane.launch.resolvedEnvironment(term: pane.identity.terminfoName)
+        let environment = spec.resolvedEnvironment(term: pane.identity.terminfoName)
             .map { $0.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init) }
         return Child(line: try #require(args.last),
                      environment: Dictionary(uniqueKeysWithValues: environment.map { ($0[0], $0[1]) }))
