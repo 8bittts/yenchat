@@ -55,6 +55,7 @@ extension YEN {
 extension YEN.App {
     var paneFactory: YEN.PaneFactory? { app.map { YEN.PaneFactory(app: $0) } }
 
+    #if !YEN_TYPED_CONFIG
     var hasGlobalKeybinds: Bool {
         guard let app else { return false }
         return yen_app_has_global_keybinds(app)
@@ -70,6 +71,7 @@ extension YEN.App {
             return yen_config_key_is_binding(config, key) && yen_app_key(app, key)
         }
     }
+    #endif
 
     func setDarkMode(_ dark: Bool) {
         guard let app else { return }

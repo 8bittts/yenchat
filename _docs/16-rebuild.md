@@ -214,7 +214,9 @@ Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, 
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.
 [`HostPane+Input.swift`](../yen-vt/Sources/YenVT/HostPane+Input.swift) resolves pane key sequences and sends unconsumed input to the program.
-The app still uses the engine for global keys and menu shortcuts.
+The keys of the app come from the same bindings as the keys of a pane.
+[`HostSettings+Keys.swift`](../yen-vt/Sources/YenVT/HostSettings+Keys.swift) gives a menu, the palette and a tab the key of their action, and gives the app the work of a key that no pane takes.
+A build with `--direct-panes` uses both through [`AppKeys.swift`](../yen-terminal/overlays/macos/Sources/YEN/AppKeys.swift); every other build asks the engine.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 
@@ -342,6 +344,7 @@ The field `shows` says what the tests prove: `effect` leads to what a person or 
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
 | The CLI explains built-in URL matching and `link-url = false` | Its help suggests configuring custom `link` rules | Both parsers reject nonempty custom rules |
 | `+ssh` forwards every argument after `--` or from the first SSH argument | A remote flag can select a local action | The remote command owns its arguments |
+| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action | The menu keeps the key and still runs the old action | A key must run only what the file says |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
 **What the outside checks need.**
