@@ -53,12 +53,16 @@ extension HostPane {
 
     /// The pane, told where its cells lie now.
     private func fittedPane() -> Pane? {
-        guard let pane = start(), let content, let projection = content.projection else { return nil }
-        let factor = CGFloat(projection.scale)
-        pane.area = PaneArea(width: UInt32(content.bounds.width * factor), height: UInt32(content.bounds.height * factor),
-                             left: UInt32(projection.layerFrame.minX * factor),
-                             top: UInt32(projection.layerFrame.minY * factor))
+        guard let pane = start(), let area = cellArea else { return nil }
+        pane.area = area
         return pane
+    }
+
+    var cellArea: PaneArea? {
+        guard let content, let projection = content.projection else { return nil }
+        let factor = CGFloat(projection.scale)
+        return PaneArea(width: UInt32(content.bounds.width * factor), height: UInt32(content.bounds.height * factor),
+                        left: UInt32(projection.layerFrame.minX * factor), top: UInt32(projection.layerFrame.minY * factor))
     }
 
     private func pasteWithMiddleButton(_ pane: Pane) throws {

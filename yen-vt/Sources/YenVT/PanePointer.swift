@@ -13,6 +13,8 @@ struct PanePointer {
     var pressed: Set<UInt32> = []
     /// Each button keeps its press destination through the release, even if Shift changes.
     var reported: Set<UInt32> = []
+    /// Where the left button last went down.
+    var leftPress: (x: Double, y: Double)?
     /// When the last press that the gesture took happened.
     var pressTime: UInt64?
     var autoscroll: DispatchSourceTimer?
@@ -49,6 +51,7 @@ extension Pane {
             let left = button == GHOSTTY_MOUSE_BUTTON_LEFT.rawValue
             if down {
                 pointer.pressed.insert(button)
+                if left { pointer.leftPress = (pointer.x, pointer.y) }
                 pointer.reported.remove(button)
                 if left, try extendsSelection(timeNs) {
                     try pointerMoved()

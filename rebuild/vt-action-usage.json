@@ -601,12 +601,16 @@
 		]
 	},
 	"inspector": {
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"owner": "b-zmx",
-		"need": "Build the inspector of a direct pane: DirectEvents refuses it."
+		"shows": "effect",
+		"tests": [
+			"DirectSurfaceTests.theInspectorActionShowsAndHidesIt",
+			"DirectWindowTests.theInspectorActionShowsThePanelsOfADirectPane",
+			"DirectSurfaceTests.eachInspectorPanelShowsItsValues"
+		]
 	},
 	"show_gtk_inspector": {
 		"answer": "not on macOS",

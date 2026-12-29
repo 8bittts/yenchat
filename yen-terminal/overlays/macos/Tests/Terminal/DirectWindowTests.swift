@@ -92,6 +92,24 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { controller.focusedSurface === left && left.window?.firstResponder === left })
     }
 
+    /// Through the app's own window, where `InspectableSurface` picks the inspector of the pane's engine.
+    @Test func theInspectorActionShowsThePanelsOfADirectPane() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface), content = try #require(controller.window?.contentView)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface), height = place(pane).height
+        await asAccessibilityClient {
+            #expect(!spoken(in: content).contains { $0.hasPrefix("Event Mode, ") })
+            #expect(surface.perform(action: "inspector:show"))
+            #expect(await until { spoken(in: content).contains("Event Mode, none") }, "\(spoken(in: content))")
+            #expect(!views(content).contains { $0 is YEN.InspectorView })
+            #expect(place(pane).height < height * 0.6)
+            #expect(surface.perform(action: "inspector:hide"))
+            #expect(await until { !spoken(in: content).contains { $0.hasPrefix("Event Mode, ") } && place(pane).height == height })
+        }
+    }
+
     @Test func anUnfocusedPaneIsVeiled() async throws {
         // Config.zig unfocused-split-opacity: 1 is a pane without a veil.
         for (fill, opacity) in [("ff0000", 0.4), ("0000ff", 0.7), ("0000ff", 1)] {
