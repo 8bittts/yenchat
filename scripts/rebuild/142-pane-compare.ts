@@ -60,6 +60,7 @@ import {
 	paneLimiters,
 	SMOKE,
 	sameWork,
+	skippedFrames,
 	writeInputs,
 } from "./lib/pane-cases";
 import { verifyInput } from "./lib/vt-inputs";
@@ -312,9 +313,11 @@ async function main(): Promise<void> {
 		}
 		const names = subjectNames(apps);
 		const failed = runs.flatMap((list, i) =>
-			failedControls(list).map((why) => `${names[i]}: ${why}`),
+			[...failedControls(list), ...skippedFrames(list)].map(
+				(why) => `${names[i]}: ${why}`,
+			),
 		);
-		// A smoke run has too few samples for its ranges to part on a loaded Mac.
+		// A smoke run has too few samples for its ranges to part on a loaded Mac, which also skips frames.
 		if (failed.length > 0 && !opts.smoke)
 			throw new Error(`a control did not hold: ${failed.join("; ")}`);
 		const measurement: Measurement = {

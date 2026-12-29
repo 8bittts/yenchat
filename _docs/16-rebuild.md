@@ -1367,7 +1367,8 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - The cost of drawing is per change of the program and the cost of scrolling is per scroll event, not per frame, because the engine also draws refreshes without a change.
   Both sides must get the same number of events.
 - Each cost has a count of instructions (`-minstr`, in millions) beside its CPU time.
-  On a busy Mac only the instructions compare two builds, and a run that skips frames still changes them, so compare `-frames` too.
+  On a busy Mac only the instructions compare two builds, and a run that skips frames still changes them, so a full run is refused when a side draws less than 0.9 frames for each event.
+- `update-all` repeats one character, which hits every shortcut of a layout; `update-words` is the cost of ordinary text.
 - A frame counts when its GPU work is done, so the numbers leave out the display's refresh, the window server and the HID path.
   Use the [numbered marker](09-quality.md#key-to-screen) for the time to the screen.
 - Each run holds two controls, and a full run fails when one does not hold: a key answered one 60 Hz frame late measures slower, and an update of every row takes more instructions than an update of one.

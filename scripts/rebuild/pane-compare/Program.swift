@@ -117,20 +117,22 @@ private func echo(_ rest: [String], _ report: inout Report, _ path: String) thro
 private let words = "the quick brown fox jumps over a lazy dog while seven wizards mix liquor in -> != quart jugs 漢字 é │ office"
     .split(separator: " ")
 
-/// A row of words in changing styles, the same for the same `change`.
-private func mixed(_ change: Int, _ row: Int, _ columns: Int) -> String {
+private let plainWords = words.filter { $0.allSatisfy { $0.isASCII && $0.isLetter } }
+
+/// A row of words, the same for the same `change`.
+private func line(_ words: [Substring], styled: Bool, _ change: Int, _ row: Int, _ columns: Int) -> String {
     var out = "", width = 0, n = change * 7 + row * 13
     while width < columns - 12 {
         n = (n &* 1_103_515_245 &+ 12345) & 0x7FFF_FFFF
         let word = words[(n >> 8) % words.count]
-        if n >> 4 & 3 == 0 { out += "\u{1B}[\(["0", "1", "38;5;\(n >> 12 & 255)", "3"][n >> 9 & 3])m" }
+        if styled, n >> 4 & 3 == 0 { out += "\u{1B}[\(["0", "1", "38;5;\(n >> 12 & 255)", "3"][n >> 9 & 3])m" }
         out += word + " "
         width += word.count + (word == "漢字" ? 3 : 1)
     }
     return out + "\u{1B}[0m\u{1B}[K"
 }
 
-/// Change one row, every row, every row in mixed text or one row beside pictures, 125 times a second.
+/// Change one row, every row, every row in plain words or in mixed text, or one row beside pictures, 125 times a second.
 private func paint(_ rest: [String], _ report: inout Report, _ path: String) throws {
     let columns = Int(report.grid.split(separator: "x")[0])!, rows = Int(report.grid.split(separator: "x")[1])!
     if rest[0] == "pictures" { pictures() }
@@ -141,7 +143,8 @@ private func paint(_ rest: [String], _ report: inout Report, _ path: String) thr
         let same = String(repeating: String(change % 10), count: columns)
         let text = switch rest[0] {
         case "all": Array(repeating: same, count: rows)
-        case "mixed": (0..<rows).map { mixed(change, $0, columns) }
+        case "words": (0..<rows).map { line(plainWords, styled: false, change, $0, columns) }
+        case "mixed": (0..<rows).map { line(words, styled: true, change, $0, columns) }
         default: [same]
         }
         // Synchronized output, so no frame holds half a change.

@@ -137,7 +137,7 @@ export function caseArguments(dir: string, size: Size): string[][] {
 		["output", "output-1gib-mib-per-s", file("plain"), String(size.bigRepeat)],
 		["key", "key-to-frame", keys, "0"],
 		["key", "key-to-frame-delayed", keys, String(DELAY_US)],
-		...["one", "all", "mixed", "pictures"].map((what) => [
+		...["one", "all", "words", "mixed", "pictures"].map((what) => [
 			"paint",
 			what,
 			String(size.paintSeconds),
@@ -238,6 +238,23 @@ export function failedControls(runs: MeasuredRun[]): string[] {
 		([slower, faster]) =>
 			`${slower} ${median(all(slower))} is not above ${faster} ${median(all(faster))}`,
 	);
+}
+
+/** Below this, a side drew several changes as one. A loaded Mac makes a pane do that. */
+const FRAMES_PER_EVENT = 0.9;
+
+/** The costs of runs that skipped frames. The engine may draw more than it was asked, which only adds to its cost. */
+export function skippedFrames(runs: MeasuredRun[]): string[] {
+	const drawn = runs
+		.filter((r) => r.reported)
+		.flatMap((r) => Object.entries(r.values))
+		.filter(([name]) => name.endsWith("-frames"));
+	if (drawn.length === 0) throw new Error("no frame count");
+	return drawn
+		.filter(([, frames]) => !(frames >= FRAMES_PER_EVENT))
+		.map(
+			([name, frames]) => `${name} ${frames} is below one frame for each event`,
+		);
 }
 
 export const higherIsBetter = (metric: string): boolean =>
