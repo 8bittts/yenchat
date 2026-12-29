@@ -347,7 +347,8 @@ The field `shows` says what the tests prove: `effect` leads to what a person or 
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
 | The CLI explains built-in URL matching and `link-url = false` | Its help suggests configuring custom `link` rules | Both parsers reject nonempty custom rules |
 | `+ssh` forwards every argument after `--` or from the first SSH argument | A remote flag can select a local action | The remote command owns its arguments |
-| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action | The menu keeps the key and still runs the old action | A key must run only what the file says |
+| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action; it then shows no key, also when its action has a second one | The menu keeps the key and still runs the old action | A key must run only what the file says |
+| Find Next, Find Previous and Hide Find Bar show their `performable:` keys and answer them while the search field has the cursor, unless the file gives such a key to another action | A menu shows no `performable:` key | No pane takes the key there |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
 **What the outside checks need.**

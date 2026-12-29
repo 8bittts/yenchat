@@ -12,6 +12,15 @@ extension HostSettings {
         return BindingMap(resolved(scheme).bindings.root).performableShortcut(action.shown).map { HostTrigger($0.trigger, name: $0.name) }
     }
 
+    /// The keys that do anything but only this action, also the first ones of sequences.
+    public func triggers(besides action: String, _ scheme: ColorScheme) -> [HostTrigger] {
+        let action = (try? BindingDeclaration.Action(Array(action.utf8)[...]))?.shown
+        return BindingMap(resolved(scheme).bindings.root).entries.compactMap { entry in
+            if case .leaf(let leaf) = entry.node, leaf.actions == [action] { return nil }
+            return HostTrigger(entry.trigger, name: entry.name)
+        }
+    }
+
     public func hasGlobalBindings(_ scheme: ColorScheme) -> Bool {
         resolved(scheme).bindings.root.entries.values.contains {
             if case .leaf(let leaf) = $0 { leaf.flags.contains(.global) } else { false }

@@ -72,6 +72,14 @@ struct HostAppKeysTests {
         #expect(own.performableShortcut(for: "end_search", .light) == nil)
     }
 
+    @Test func aKeyThatDoesMoreThanOneActionBelongsToOthers() throws {
+        let settings = try load("super+a=new_window\nsuper+b=new_window\nchain=new_tab\nsuper+c>super+d=new_window\nsuper+key_g=quit")
+        #expect(settings.triggers(besides: "new_window", .light) == [
+            .unicode(0x62, mods: command), .unicode(0x63, mods: command), .physical(keyCode: 5, mods: command),
+        ])
+        #expect(settings.triggers(besides: "no_action", .light).count == 4)
+    }
+
     private func key(_ code: UInt32, _ text: String = "", mods: UInt16? = nil, unshifted: UInt32 = 0,
                      action: KeyInput.Action = .press) -> HostKey {
         HostKey(keyCode: code, action: action, mods: mods ?? command, text: text, unshifted: unshifted)

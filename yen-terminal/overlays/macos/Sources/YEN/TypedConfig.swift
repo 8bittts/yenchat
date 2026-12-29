@@ -65,7 +65,9 @@ extension YEN.Config {
     @MainActor func menuShortcut(for action: String) -> KeyboardShortcut? {
         if let shortcut = keyboardShortcut(for: action) { return shortcut }
         guard ["navigate_search:next", "navigate_search:previous", "end_search"].contains(action) else { return nil }
-        return settings.performableShortcut(for: action, scheme).flatMap { YEN.keyboardShortcut(for: $0.engine) }
+        guard let shortcut = settings.performableShortcut(for: action, scheme)?.shortcut else { return nil }
+        // A file can bind the same key in another way, such as by its place on the keyboard.
+        return settings.triggers(besides: action, scheme).contains { $0.shortcut == shortcut } ? nil : shortcut
     }
 
     static func typedSettings(at path: String?) -> HostSettings {
