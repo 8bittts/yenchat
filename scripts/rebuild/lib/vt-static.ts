@@ -81,11 +81,32 @@ export function releaseSlice(pin: VTPin, work: string): string {
 	return slice;
 }
 
+const LIBRARY = "libYenVT.a";
+
+/** What an app links and includes from the static libraries in `work`. */
+export function staticLink(
+	work: string,
+	version: string,
+	shader: string,
+): StaticLink {
+	const slice = join(work, "release", SLICE);
+	return {
+		version,
+		includes: [
+			join(work, "modules"),
+			join(work, "Sources/YenVTPTY/include"),
+			join(slice, "Headers"),
+			join(dirname(shader), "Headers"),
+		],
+		archives: [join(work, LIBRARY), join(slice, "libghostty-vt.a"), shader],
+	};
+}
+
 /** Build libYenVT.a in the empty folder `work` and name what an app links and includes. */
 export async function buildStatic(work: string): Promise<StaticLink> {
 	mkdirSync(work);
 	const pin = vtPin();
-	const slice = releaseSlice(pin, work);
+	releaseSlice(pin, work);
 	const shader = await shaderLibraryReady();
 	const sources = join(work, "Sources");
 	cpSync(join(REPO_ROOT, "yen-vt/Sources"), sources, { recursive: true });
@@ -117,13 +138,7 @@ export async function buildStatic(work: string): Promise<StaticLink> {
 	]);
 	const modules = join(work, "modules");
 	mkdirSync(modules);
-	const includes = [
-		modules,
-		headers,
-		join(slice, "Headers"),
-		join(dirname(shader), "Headers"),
-	];
-	const library = join(work, "libYenVT.a");
+	const link = staticLink(work, pin.version, shader);
 	const files = readdirSync(pane)
 		.filter((name) => name.endsWith(".swift"))
 		.sort()
@@ -138,17 +153,13 @@ export async function buildStatic(work: string): Promise<StaticLink> {
 		...["-module-name", "YenVT"],
 		...["-file-prefix-map", `${work}=.`],
 		...["-module-cache-path", join(work, "module-cache")],
-		...includes.flatMap((path) => ["-I", path]),
+		...link.includes.flatMap((path) => ["-I", path]),
 		...files,
 		object,
 		"-o",
-		library,
+		join(work, LIBRARY),
 	]);
-	return {
-		version: pin.version,
-		includes,
-		archives: [library, join(slice, "libghostty-vt.a"), shader],
-	};
+	return link;
 }
 
 /** The settings that link the app with the static libraries. */

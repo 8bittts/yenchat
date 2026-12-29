@@ -11,10 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
+import { hostArgs } from "../scripts/rebuild/87-candidate-audit";
 import {
 	libraryAuditFindings,
 	linkedLibrary,
 	releasedHeaderControl,
+	releasedPin,
 } from "../scripts/rebuild/lib/candidate-root-audit";
 import { mustRun } from "../scripts/rebuild/lib/host";
 import {
@@ -182,6 +184,41 @@ describe("the audit of a root without the engine", () => {
 			path: `${WORK}/${SLICE}/libghostty-vt.a`,
 			sha256: pin.macos.library,
 		});
+	});
+
+	test("reads from the root's record whether it holds an engine", () => {
+		const name = (record: object) =>
+			put(join(dir, "root.json"), JSON.stringify(record));
+		put(join(dir, "src/yen-vt/vt-inputs.json"), JSON.stringify(pin));
+		name({ engine: null, library: { version: "9.9.9" } });
+		expect(releasedPin(dir)).toEqual(pin);
+		name({ engine: { files: [] } });
+		expect(releasedPin(dir)).toBeNull();
+		for (const record of [{}, { engine: { files: [] }, library: {} }]) {
+			name(record);
+			expect(() => releasedPin(dir)).toThrow("must name either");
+		}
+	});
+
+	test("the setting control builds as the root did", () => {
+		const work = join(dir, "host");
+		put(join(dir, "src/yen-vt/vt-inputs.json"), JSON.stringify(pin));
+		put(join(dir, "root.json"), '{"engine":null,"library":{}}');
+		const args = hostArgs(dir, work);
+		expect(args[args.indexOf("-project") + 1]).toBe(`${work}/YEN.xcodeproj`);
+		expect(args.at(-1)).toBe("build");
+		const flags = args.find((arg) => arg.startsWith("OTHER_LDFLAGS=")) ?? "";
+		expect([...flags.matchAll(/"([^"]+)"/g)].map((m) => m[1])).toEqual([
+			`${work}/vt/libYenVT.a`,
+			at("libghostty-vt.a"),
+			`${dir}/src/yen-vt/YenShader.xcframework/macos-arm64/libYenShader.a`,
+		]);
+		put(join(dir, "root.json"), '{"engine":{}}');
+		const engine = hostArgs(dir, work);
+		expect(engine[engine.indexOf("-project") + 1]).toBe(
+			`${dir}/src/yen-app/YEN.xcodeproj`,
+		);
+		expect(engine.join(" ")).not.toContain("OTHER_LDFLAGS");
 	});
 
 	test("the header control fails for its reason alone and is undone", () => {
