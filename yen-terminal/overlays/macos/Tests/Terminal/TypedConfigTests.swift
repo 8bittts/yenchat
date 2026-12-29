@@ -225,6 +225,7 @@ struct TypedConfigTests {
         #expect(same.map(\.name) == [])
     }
 
+    #if !YEN_TYPED_CONFIG
     /// The 2 known cases in which the engine leaves a menu a key that no longer runs its action.
     private static func staleKey(_ key: KeyboardShortcut, _ lines: [String]) -> String? {
         let spellings: [KeyboardShortcut: [String]] = [
@@ -236,16 +237,91 @@ struct TypedConfigTests {
         /// A line names the key alone or as the first of a sequence.
         func used(_ name: String, by flag: Substring? = nil) -> Bool {
             lines.contains { line in
-                let trigger = line.dropFirst("keybind = ".count).prefix { $0 != "=" }.split(separator: ":")
+                let trigger = line.prefix { $0 != "=" }.split(separator: ":")
                 return trigger.last?.split(separator: ">").first == name[...] && flag.map(trigger.dropLast().contains) != false
             }
         }
         if names.contains(where: { used($0, by: "performable") }) { return "performable" }
         return names.first == "super+a" && names.allSatisfy({ used($0) }) ? "two cases" : nil
     }
+    #endif
 
-    /// Menus, the palette and tabs ask for the key of an action. The order of the lines decides it, so many orders run.
+    /// The engine's own keys, by lines of a file: Config.zig Keybinds.init, and Binding.zig Set.put, chain and remove.
+    private static func menuKeys() throws -> [(lines: String, keys: [(action: String, key: KeyboardShortcut?)])] {
+        func key(_ key: KeyEquivalent, _ modifiers: EventModifiers = []) -> KeyboardShortcut {
+            .init(key, modifiers: modifiers.union(.command))
+        }
+        // The file names this one by its place, so the keyboard layout names the character.
+        let backquote = KeyEquivalent(try #require(KeyboardLayout.character(for: 0x32, modifiers: [])))
+        return [
+            ("", [
+                ("reload_config", key(",", .shift)), ("open_config", key(",")), ("quit", key("q")), ("check_for_updates", nil),
+                ("new_window", key("n")), ("new_tab", key("t")), ("close_surface", key("w")), ("close_tab", key("w", .option)),
+                ("close_window", key("w", .shift)), ("close_all_windows", key("w", [.option, .shift])),
+                ("new_split:right", key("d")), ("new_split:down", key("d", .shift)), ("new_split:left", nil), ("new_split:up", nil),
+                // Only a key that no menu can show, or a `performable:` one, starts these.
+                ("copy_to_clipboard", nil), ("paste_from_clipboard", nil), ("undo", nil), ("redo", nil), ("start_search", nil),
+                ("search_selection", nil), ("scroll_to_selection", nil), ("navigate_search:next", nil),
+                ("navigate_search:previous", nil), ("end_search", nil), ("clear_screen", nil), ("adjust_selection:left", nil),
+                ("paste_from_selection", key("v", .shift)), ("select_all", key("a")),
+                ("toggle_split_zoom", key(.return, .shift)), ("equalize_splits", key("=", .control)), ("reset_window_size", nil),
+                ("goto_split:previous", key("[")), ("goto_split:next", key("]")),
+                ("goto_split:up", key(.upArrow, .option)), ("goto_split:down", key(.downArrow, .option)),
+                ("goto_split:left", key(.leftArrow, .option)), ("goto_split:right", key(.rightArrow, .option)),
+                ("resize_split:up,10", key(.upArrow, .control)), ("resize_split:down,10", key(.downArrow, .control)),
+                ("resize_split:left,10", key(.leftArrow, .control)), ("resize_split:right,10", key(.rightArrow, .control)),
+                ("increase_font_size:1", key("+")), ("decrease_font_size:1", key("-")), ("reset_font_size", key("0")),
+                ("toggle_quick_terminal", .init(backquote, modifiers: .control)), ("inspector:toggle", key("i", .option)),
+                ("toggle_command_palette", key("p", .shift)), ("toggle_fullscreen", key("f", .control)),
+                ("previous_tab", key("[", .shift)), ("next_tab", key("]", .shift)), ("last_tab", key("9")), ("goto_tab:9", nil),
+                ("scroll_to_top", key(.home)), ("scroll_to_bottom", key(.end)), ("scroll_page_up", key(.pageUp)),
+                ("scroll_page_down", key(.pageDown)), ("jump_to_prompt:-1", key(.upArrow)), ("jump_to_prompt:1", key(.downArrow)),
+                ("write_screen_file:copy,plain", key("u", [.control, .shift])),
+                ("write_screen_file:paste,plain", key("u", .shift)), ("write_screen_file:open,plain", key("u", [.option, .shift])),
+            ] + (1...8).map { ("goto_tab:\($0)", key(KeyEquivalent(Character("\($0)")))) }),
+            // The newest key wins, and the one before comes back.
+            ("super+y=new_window", [("new_window", key("y")), ("new_tab", key("t"))]),
+            ("super+y=new_window\nsuper+y=unbind", [("new_window", key("n"))]),
+            // An action does not get another key when its key changes its action.
+            ("super+y=new_window\nsuper+y=new_tab", [("new_window", nil), ("new_tab", key("y"))]),
+            ("super+n=unbind", [("new_window", nil)]), ("clear", [("new_window", nil), ("goto_tab:1", nil)]),
+            ("super+n=new_tab", [("new_window", nil), ("new_tab", key("n"))]),
+            // Neither a sequence nor a chain has one key for one action.
+            ("super+y>super+x=new_window", [("new_window", key("n"))]), ("super+n>x=new_tab", [("new_window", nil), ("new_tab", key("t"))]),
+            ("super+n=new_window\nchain=new_tab", [("new_window", nil), ("new_tab", key("t"))]),
+            ("performable:super+y=new_window", [("new_window", key("n"))]), ("table/super+y=new_window", [("new_window", key("n"))]),
+            ("global:super+y=new_window", [("new_window", key("y"))]), ("super+shift+arrow_left=new_window", [("new_window", key(.leftArrow, .shift))]),
+            // A menu can not show a function key.
+            ("super+f5=new_window", [("new_window", nil)]),
+        ]
+    }
+
+    private func load(keys lines: [String]) throws -> YEN.Config {
+        let path = NSTemporaryDirectory() + "keys-\(UUID().uuidString).yen"
+        defer { unlink(path) }
+        try Data(lines.map { "keybind = \($0)" }.joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: path))
+        let config = YEN.Config(at: path)
+        try #require(config.loaded)
+        return config
+    }
+
+    /// Menus, the palette and tabs ask for the key of an action. In a build that asks the engine this also checks the list.
     @Test func eachActionHasTheKeyThatTheEngineGivesAMenu() throws {
+        for (lines, keys) in try Self.menuKeys() {
+            let config = try load(keys: lines.split(separator: "\n").map(String.init))
+            for (action, key) in keys {
+                #expect(config.keyboardShortcut(for: action) == key, "\(action) after\n\(lines)")
+                #expect(config.settings.shortcut(for: action, .light)?.shortcut == key, "\(action) after\n\(lines)")
+            }
+        }
+        #if !YEN_TYPED_CONFIG
+        try compareKeysWithTheEngine()
+        #endif
+    }
+
+    #if !YEN_TYPED_CONFIG
+    /// The order of the lines decides the key of an action, so many orders run.
+    private func compareKeysWithTheEngine() throws {
         let actions = ["new_window", "new_tab", "goto_tab:1", "new_split:auto", "last_tab"]
         let keys = ["super+a", "super+A", "super+b", "super+1", "super+digit_1", "ctrl+ä", "shift+enter", "super+home",
                     "super+a>super+b", "super+a>b", "table/super+b", "catch_all"]
@@ -255,20 +331,16 @@ struct TypedConfigTests {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
             return values[Int(seed >> 33) % values.count]
         }
-        let path = NSTemporaryDirectory() + "keys-\(UUID().uuidString).yen"
-        defer { unlink(path) }
         var found = 0, stale: Set<String> = []
         for round in 0..<120 {
-            let lines = (round % 3 == 0 ? [] : ["keybind = clear"]) + (0..<(round / 4)).map { _ in
-                if pick([true, false, false, false, false]) { return "keybind = chain=\(pick(actions))" }
-                return "keybind = \(pick(flags))\(pick(keys))=\(pick(actions + ["new_split", "unbind", "unbind"]))"
+            let lines = (round % 3 == 0 ? [] : ["clear"]) + (0..<(round / 4)).map { _ in
+                if pick([true, false, false, false, false]) { return "chain=\(pick(actions))" }
+                return "\(pick(flags))\(pick(keys))=\(pick(actions + ["new_split", "unbind", "unbind"]))"
             }
-            try Data(lines.joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: path))
-            let config = YEN.Config(at: path)
-            try #require(config.loaded)
+            let config = try load(keys: lines)
             for action in actions + ["no_action"] {
                 let expected = config.keyboardShortcut(for: action)
-                let actual = config.settings.shortcut(for: action, .light).flatMap { YEN.keyboardShortcut(for: $0.engine) }
+                let actual = config.settings.shortcut(for: action, .light)?.shortcut
                 if expected != nil { found += 1 }
                 if actual == nil, let expected, let reason = Self.staleKey(expected, lines) {
                     stale.insert(reason)
@@ -278,10 +350,9 @@ struct TypedConfigTests {
             }
         }
         #expect(found > 150)
-        #if !YEN_TYPED_CONFIG
         #expect(stale == ["two cases", "performable"])
-        #endif
     }
+    #endif
 
     @Test(arguments: [
         "background-blur = macos-glass-regular", "background-blur = macos-glass-clear", "background-blur = true",
