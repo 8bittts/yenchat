@@ -553,6 +553,105 @@ sign_with_retry fixture.app
 			expect(result.stderr).toContain("certificate missing");
 			expect(result.stdout).not.toContain("UNEXPECTED_RETRY");
 		}));
+	const SUBMISSION = "2efe2717-52ef-43a5-96dc-0797e4ca1041";
+	const notarize = (
+		root: string,
+		submit: { status: number; output: string },
+		log: { status: number; output: string },
+	) => {
+		const source = readFileSync(join(finalizeRoot, "04-dmg.sh"), "utf8");
+		const start = source.indexOf("NOTARIZE_STARTED=");
+		const end = source.indexOf("# Staple ticket to DMG");
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		write(join(root, "submit.out"), submit.output);
+		write(join(root, "log.out"), log.output);
+		write(join(root, "calls"), "");
+		const result = shell(
+			root,
+			`
+set -euo pipefail
+ROOT="$1"
+DMG_PATH=fixture.dmg NOTARIZATION_PROFILE=profile NOTARIZATION_KEYCHAIN=keychain
+xcrun() {
+ echo "$*" >> "$ROOT/calls"
+ case "$2" in
+  submit) cat "$ROOT/submit.out"; return ${submit.status} ;;
+  log) cat "$ROOT/log.out"; return ${log.status} ;;
+ esac
+ return 64
+}
+${source.slice(start, end)}
+echo REACHED_STAPLE
+`,
+			[root],
+		);
+		return {
+			...result,
+			calls: readFileSync(join(root, "calls"), "utf8").trim().split("\n"),
+		};
+	};
+	const verdict = (status: string) =>
+		`Submission ID received\n  id: ${SUBMISSION}\nProcessing complete\n  id: ${SUBMISSION}\n  status: ${status}\n`;
+	const APPLE_LOG =
+		'{ "issues": [{ "message": "The binary is not signed." }] }';
+	const logCall = `notarytool log ${SUBMISSION} --keychain-profile profile --keychain keychain`;
+
+	test.each([
+		["Invalid with exit 0", 0, "Invalid"],
+		["Rejected with exit 0", 0, "Rejected"],
+		["a failed submit command", 69, "In Progress"],
+	] as const)(
+		"a refused notarization prints Apple's log before it exits: %s",
+		(_, status, word) =>
+			fixture((root) => {
+				const r = notarize(
+					root,
+					{ status, output: verdict(word) },
+					{ status: 0, output: APPLE_LOG },
+				);
+				expect(r.status).toBe(1);
+				expect(r.stdout).toContain(`status: ${word}`);
+				expect(r.stdout).toContain(APPLE_LOG);
+				expect(r.stdout).not.toContain("REACHED_STAPLE");
+				expect(r.calls.slice(1)).toEqual([logCall]);
+			}),
+	);
+	test("a notarization log that cannot be read still fails and names the command", () =>
+		fixture((root) => {
+			const r = notarize(
+				root,
+				{ status: 0, output: verdict("Invalid") },
+				{ status: 69, output: "log is not available yet" },
+			);
+			expect(r.status).toBe(1);
+			expect(r.stdout).toContain("log is not available yet");
+			expect(r.stdout).toContain(`xcrun notarytool log ${SUBMISSION}`);
+			expect(r.stdout).not.toContain("REACHED_STAPLE");
+		}));
+	test("a submission without an id fails and asks Apple for no log", () =>
+		fixture((root) => {
+			const r = notarize(
+				root,
+				{ status: 1, output: "Error: No network route" },
+				{ status: 0, output: APPLE_LOG },
+			);
+			expect(r.status).toBe(1);
+			expect(r.stdout).toContain("No network route");
+			expect(r.stdout).toContain("no submission id");
+			expect(r.calls.length).toBe(1);
+		}));
+	test("an accepted notarization goes on and asks for no log", () =>
+		fixture((root) => {
+			const r = notarize(
+				root,
+				{ status: 0, output: verdict("Accepted") },
+				{ status: 0, output: APPLE_LOG },
+			);
+			expect(r.status, r.stderr).toBe(0);
+			expect(r.stdout).toContain("REACHED_STAPLE");
+			expect(r.calls.length).toBe(1);
+		}));
 	test("release asset upload retries a transient network error", () =>
 		fixture((root) => {
 			write(join(root, "calls"), "0");
