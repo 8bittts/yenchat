@@ -3,7 +3,8 @@ import Dispatch
 import GhosttyVt
 import Synchronization
 
-/// The terminal's memory. malloc keeps the pages of a freed picture in the process, so large blocks are mappings.
+/// The memory of terminals and pictures. malloc keeps the pages of a freed picture in the process, so large blocks
+/// are mappings.
 enum PageAllocator {
     static let threshold = 64 << 10
     /// More than the address space of a process, and small enough to round up.
@@ -51,9 +52,9 @@ enum PageAllocator {
         size >= threshold && 1 << Int(alignment) <= page
     }
 
-    private static func pages(_ size: Int) -> Int { (size + page - 1) & ~(page - 1) }
+    static func pages(_ size: Int) -> Int { (size + page - 1) & ~(page - 1) }
 
-    private static func map(_ count: Int) -> UnsafeMutableRawPointer? {
+    static func map(_ count: Int) -> UnsafeMutableRawPointer? {
         let start = spare.withLock { spare in
             spare.take(count, from: spare.ranges.indices.max { spare.ranges[$0].count < spare.ranges[$1].count })
         }
@@ -70,7 +71,7 @@ enum PageAllocator {
         return mach_vm_allocate(mach_task_self_, &address, mach_vm_size_t(count), VM_FLAGS_FIXED) == KERN_SUCCESS
     }
 
-    private static func release(_ range: Range<Int>) {
+    static func release(_ range: Range<Int>) {
         let (dropped, starts, changes) = spare.withLock { spare in
             let dropped = spare.add(range), starts = !spare.expires
             spare.expires = true

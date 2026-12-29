@@ -221,7 +221,7 @@ public struct CursorModel: Sendable, Equatable {
 /// into a texture, which every frame and presenter then shares.
 public final class ImagePixels: Sendable {
     private enum Store: @unchecked Sendable {
-        case bytes([UInt8])
+        case pages(PixelPages)
         case texture(any MTLTexture)
     }
 
@@ -229,17 +229,27 @@ public final class ImagePixels: Sendable {
     public let height: Int
     private let store: Mutex<Store>
 
-    init(width: Int, height: Int, rgba: [UInt8]) {
+    init(width: Int, height: Int, rgba: PixelPages) {
         self.width = width
         self.height = height
-        store = Mutex(.bytes(rgba))
+        store = Mutex(.pages(rgba))
     }
 
-    public var rgba: [UInt8] { store.withLock { bytes(of: $0) } }
+    public var rgba: [UInt8] {
+        store.withLock { store in
+            switch store {
+            case .pages(let pages): return Array(pages.bytes)
+            case .texture(let texture):
+                var bytes = [UInt8](repeating: 0, count: 4 * width * height)
+                read(texture, into: &bytes)
+                return bytes
+            }
+        }
+    }
 
     /// What the process holds next to the library's image and the texture.
     var heldBytes: Int {
-        store.withLock { if case .bytes(let bytes) = $0 { bytes.count } else { 0 } }
+        store.withLock { if case .pages(let pages) = $0 { pages.bytes.count } else { 0 } }
     }
 
     // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
@@ -250,22 +260,23 @@ public final class ImagePixels: Sendable {
                                                                      height: height, mipmapped: false)
             descriptor.storageMode = .shared
             descriptor.usage = .shaderRead
-            guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
+            guard let texture = device.makeTexture(descriptor: descriptor), let pixels = pages(of: store) else { return nil }
             texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
-                            withBytes: bytes(of: store), bytesPerRow: 4 * width)
+                            withBytes: pixels.bytes.baseAddress!, bytesPerRow: 4 * width)
             store = .texture(texture)
             return texture
         }
     }
 
-    private func bytes(of store: Store) -> [UInt8] {
+    private func pages(of store: Store) -> PixelPages? {
         switch store {
-        case .bytes(let bytes): return bytes
-        case .texture(let texture):
-            var bytes = [UInt8](repeating: 0, count: 4 * width * height)
-            texture.getBytes(&bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-            return bytes
+        case .pages(let pages): pages
+        case .texture(let texture): PixelPages(count: 4 * width * height) { read(texture, into: $0.baseAddress!) }
         }
+    }
+
+    private func read(_ texture: any MTLTexture, into bytes: UnsafeMutableRawPointer) {
+        texture.getBytes(bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
     }
 }
 

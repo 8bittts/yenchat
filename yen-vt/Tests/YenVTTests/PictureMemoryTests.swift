@@ -56,9 +56,9 @@ struct PictureMemoryTests {
             try #require(pipeline.capture().imagePixels.isEmpty)
         }
         try #require(core.memory().imageBytes == stored)
-        let kept = (Int(footprint()) - Int(start)) >> 20
-        // One picture has 16 MB.
-        #expect(kept < 12, "\(kept) MB stay")
+        func kept() -> Int { (Int(footprint()) - Int(start)) >> 20 }
+        // One picture has 16 MB. Freed pages wait half a second for the next one.
+        #expect(waitUntil(5) { kept() < 12 }, "\(kept()) MB stay")
     }
 
     private static func footprint() -> UInt64 {

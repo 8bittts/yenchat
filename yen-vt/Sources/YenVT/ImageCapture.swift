@@ -5,7 +5,7 @@ import GhosttyVt
 /// freezes its placement. Own the bytes before returning from the hold callback.
 final class ImageCapture: @unchecked Sendable {
     typealias Pixels = [UInt64: ImagePixels]
-    fileprivate typealias Source = (width: Int, height: Int, format: GhosttyKittyImageFormat, bytes: [UInt8])
+    fileprivate typealias Source = (width: Int, height: Int, format: GhosttyKittyImageFormat, pixels: PixelPages)
 
     struct Snapshot {
         fileprivate let ticket: UInt64
@@ -82,7 +82,7 @@ final class ImageCapture: @unchecked Sendable {
         var next = snapshot.cached.filter { visible.contains($0.key) }
         for p in missing {
             guard let source = snapshot.sources[p.generation],
-                  let rgba = toRGBA(source.bytes, format: source.format, count: source.width * source.height) else { continue }
+                  let rgba = toRGBA(source.pixels, format: source.format, count: source.width * source.height) else { continue }
             next[p.generation] = ImagePixels(width: source.width, height: source.height, rgba: rgba)
         }
         core.perform { _ in
@@ -118,33 +118,35 @@ final class ImageCapture: @unchecked Sendable {
         guard try vtValue(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels),
                           "kitty_graphics_image_get(PIXELS)") else { return nil }
         probe?.note("copy_image", onTerminalQueue: core.isOnQueue)
+        guard let copy = PixelPages(count: pixels.len, fill: { $0.copyMemory(from: .init(start: pixels.ptr, count: pixels.len)) })
+        else { return nil }
         copies += 1
-        return (Int(width), Int(height), format, copyBytes(pixels))
+        return (Int(width), Int(height), format, copy)
     }
 
     /// Widen the library's decoded formats to RGBA for drawing.
-    private func toRGBA(_ bytes: [UInt8], format: GhosttyKittyImageFormat, count: Int) -> [UInt8]? {
+    private func toRGBA(_ source: PixelPages, format: GhosttyKittyImageFormat, count: Int) -> PixelPages? {
         probe?.note("convert_image", onTerminalQueue: core.isOnQueue)
+        let depth: Int
         switch format {
-        case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA:
-            return bytes.count == count * 4 ? bytes : nil
-        case GHOSTTY_KITTY_IMAGE_FORMAT_RGB:
-            guard bytes.count == count * 3 else { return nil }
-            var out = [UInt8](repeating: 255, count: count * 4)
-            for i in 0..<count { out[i * 4] = bytes[i * 3]; out[i * 4 + 1] = bytes[i * 3 + 1]; out[i * 4 + 2] = bytes[i * 3 + 2] }
-            return out
-        case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY_ALPHA:
-            guard bytes.count == count * 2 else { return nil }
-            var out = [UInt8](repeating: 0, count: count * 4)
-            for i in 0..<count { let v = bytes[i * 2]; out[i * 4] = v; out[i * 4 + 1] = v; out[i * 4 + 2] = v; out[i * 4 + 3] = bytes[i * 2 + 1] }
-            return out
-        case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY:
-            guard bytes.count == count else { return nil }
-            var out = [UInt8](repeating: 255, count: count * 4)
-            for i in 0..<count { out[i * 4] = bytes[i]; out[i * 4 + 1] = bytes[i]; out[i * 4 + 2] = bytes[i] }
-            return out
-        default:
-            return nil
+        case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA: depth = 4
+        case GHOSTTY_KITTY_IMAGE_FORMAT_RGB: depth = 3
+        case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY_ALPHA: depth = 2
+        case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY: depth = 1
+        default: return nil
+        }
+        let bytes = source.bytes
+        guard bytes.count == count * depth else { return nil }
+        if depth == 4 { return source }
+        let (green, blue) = depth == 3 ? (1, 2) : (0, 0)
+        return PixelPages(count: count * 4) { out in
+            for i in 0..<count {
+                let pixel = i * depth
+                out[i * 4] = bytes[pixel]
+                out[i * 4 + 1] = bytes[pixel + green]
+                out[i * 4 + 2] = bytes[pixel + blue]
+                out[i * 4 + 3] = depth == 2 ? bytes[pixel + 1] : 255
+            }
         }
     }
 }
