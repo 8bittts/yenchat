@@ -53,6 +53,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { surfaces } from "./68-linked-engines";
 import { unregisterUnder } from "./lib/app-registration";
 import {
 	archiveFindings,
@@ -139,7 +140,8 @@ import { traceLog, traceRecord, traceSelfTest } from "./lib/host-tools-trace";
 import { type LibraryRecord, libraryRecord } from "./lib/released-library";
 import { scannerHomeFindings, scannerHomePattern } from "./lib/scanner-home";
 import { ENGINE_FILE, type EngineDecl, engineOnDisk } from "./lib/tracked-host";
-import { RELEASE_DIR, vtPin } from "./lib/vt-static";
+import { RELEASE_DIR, vtPin } from "./lib/vt-pin";
+import { staticApp } from "./lib/vt-static";
 
 const NAME = "c";
 const VENDOR_DIR = "yen-terminal/customizations/vendor";
@@ -585,7 +587,7 @@ function hostInputFacts(ctx: Ctx): WorkStamp {
 /** The released library in the app of a build without the engine; a finding stops the build. */
 function libraryFacts(ctx: Ctx): LibraryRecord {
 	const facts = libraryRecord(
-		join(ctx.layout.root, HOST_BUNDLE),
+		staticApp(join(ctx.layout.root, HOST_BUNDLE), surfaces()),
 		join(ctx.layout.root, HOST_WORK, RELEASE_DIR),
 		vtPin(ctx.layout.src),
 	);

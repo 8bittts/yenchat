@@ -95,7 +95,8 @@ import { writeOrCheck } from "./lib/exit-data";
 import { argValue, argValues, mustRun, REPO_ROOT } from "./lib/host";
 import { shaderLibrary, shaderSlice } from "./lib/shader-library";
 import { expectedSwift, trackedSources } from "./lib/tracked-host";
-import { STATIC_DIR, staticLink } from "./lib/vt-static";
+import { STATIC_DIR } from "./lib/vt-pin";
+import { staticLink } from "./lib/vt-static";
 
 const ENGINE_TREE = "src/yen-terminal/ghostty";
 const RESOLVED =

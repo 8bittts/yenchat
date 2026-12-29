@@ -4,10 +4,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { surfaces } from "../68-linked-engines";
 import { digestTree, fileDigest } from "./build-root";
 import type { Family } from "./linked-engines";
-import { releaseZip, SLICE, staticApp, type VTPin } from "./vt-static";
+import { releaseZip, SLICE, type VTPin } from "./vt-pin";
 
 /** The released library of a built app, as a receipt without the engine names it. */
 export interface LibraryRecord {
@@ -67,15 +66,14 @@ function treeFindings(want: string, have: string): FileFinding[] {
 	];
 }
 
-/** The facts of the library in the folder `release` that a build linked into `app`. */
+/** The facts of the library in the folder `release` that a build linked into the app with these engines. */
 export function libraryRecord(
-	app: string,
+	{ engines, findings }: Pick<LibraryRecord, "engines" | "findings">,
 	release: string,
 	pin: VTPin,
 ): LibraryRecord {
 	const archive = fileDigest(join(release, SLICE, "libghostty-vt.a"));
 	if (!archive) throw new Error("the build kept no released library");
-	const { engines, findings } = staticApp(app, surfaces());
 	return {
 		version: pin.version,
 		archive,

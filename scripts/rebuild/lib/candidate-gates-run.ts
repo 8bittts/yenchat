@@ -26,7 +26,7 @@ import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { REPO_ROOT, toolchainBin } from "./host";
 import { libraryFindings } from "./released-library";
 import { ENGINE_FILE, SHARE_FILE } from "./tracked-host";
-import { LIBRARY_INPUT, VT_PIN, vtPin } from "./vt-static";
+import { LIBRARY_INPUT, VT_PIN, vtPin } from "./vt-pin";
 
 const DETECT = "scripts/05-detect-failures.sh";
 const NOTICE_TEST = "tests/171-third-party-notices.test.ts";

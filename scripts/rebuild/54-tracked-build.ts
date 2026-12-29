@@ -91,9 +91,9 @@ import {
 	vtRequest,
 	vtSettings,
 } from "./lib/vt-debug";
+import { STATIC_DIR } from "./lib/vt-pin";
 import {
 	buildStatic,
-	STATIC_DIR,
 	type StaticLink,
 	staticApp,
 	staticSettings,

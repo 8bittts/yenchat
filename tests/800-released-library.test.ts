@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
+import { surfaces } from "../scripts/rebuild/68-linked-engines";
 import { hostArgs } from "../scripts/rebuild/87-candidate-audit";
 import { candidateArchive } from "../scripts/rebuild/lib/candidate-gates";
 import {
@@ -32,7 +33,8 @@ import {
 	libraryFindings,
 	libraryRecord,
 } from "../scripts/rebuild/lib/released-library";
-import type { VTPin } from "../scripts/rebuild/lib/vt-static";
+import type { VTPin } from "../scripts/rebuild/lib/vt-pin";
+import { staticApp } from "../scripts/rebuild/lib/vt-static";
 
 // A candidate without the engine links the released libghostty-vt. The signed
 // archive that its pin names is the reference for each unpacked file.
@@ -115,7 +117,7 @@ describe.skipIf(process.platform !== "darwin")(
 	"the receipt's facts of the library",
 	() => {
 		/** An app whose executable holds these functions. */
-		function app(...functions: string[]): string {
+		function app(...functions: string[]) {
 			const bundle = join(dir, "YEN.app");
 			const source = join(dir, "app.c");
 			const code = [...functions, "main"].map(
@@ -127,7 +129,7 @@ describe.skipIf(process.platform !== "darwin")(
 				...["-target", "arm64-apple-macosx27.0", source],
 				...["-o", join(bundle, "Contents/MacOS/yen")],
 			]);
-			return bundle;
+			return staticApp(bundle, surfaces());
 		}
 		const RELEASED = "ghostty_terminal_new";
 

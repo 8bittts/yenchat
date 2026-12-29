@@ -23,7 +23,7 @@ import { HOST_BUNDLE, HOST_WORK, pathCounts } from "./candidate-root-build";
 import type { CandidateRecord } from "./candidate-root-check";
 import { libraryFindings } from "./released-library";
 import { ASSET_SYMBOLS, REF_TREE } from "./tracked-host";
-import { RELEASE_DIR, releaseZip, SLICE, type VTPin, vtPin } from "./vt-static";
+import { RELEASE_DIR, releaseZip, SLICE, type VTPin, vtPin } from "./vt-pin";
 
 export const CANDIDATE_AUDIT = `${CANDIDATE_DIR}/audit.json`;
 export const CANDIDATE_CONTROLS = `${CANDIDATE_DIR}/controls.json`;

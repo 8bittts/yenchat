@@ -85,7 +85,8 @@ import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
 import { SHARE_FILE } from "./lib/tracked-host";
-import { LIBRARY_INPUT, releaseSlice, vtPin } from "./lib/vt-static";
+import { LIBRARY_INPUT, vtPin } from "./lib/vt-pin";
+import { releaseSlice } from "./lib/vt-static";
 
 /** Lower than the 16 GiB floor of the native builds: this run unpacks and clones one bundle and builds nothing. */
 const DISK_FLOOR_KB = 12 * 1024 * 1024;

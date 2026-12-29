@@ -9,7 +9,7 @@ import type { CodeDifference } from "./engine-code";
 import type { HostInputs } from "./host-inputs";
 import { type LibraryRecord, libraryRecordFindings } from "./released-library";
 import type { EngineDecl } from "./tracked-host";
-import type { VTPin } from "./vt-static";
+import type { VTPin } from "./vt-pin";
 
 interface EngineRecord {
 	admission: { library: string; findings: string[] };

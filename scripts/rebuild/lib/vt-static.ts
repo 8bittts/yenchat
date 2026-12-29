@@ -6,7 +6,6 @@ import {
 	cpSync,
 	mkdirSync,
 	readdirSync,
-	readFileSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,16 +21,8 @@ import {
 } from "./linked-engines";
 import { vtConditions } from "./vt-debug";
 import { assertCopy, headerDigest, verifyInput } from "./vt-inputs";
+import { releaseZip, SLICE, type VTPin, vtPin } from "./vt-pin";
 
-/** The pins of the released library. */
-export const VT_PIN = "yen-vt/vt-inputs.json";
-/** The macOS files in the unpacked release. */
-export const SLICE = "ghostty-vt.xcframework/macos-arm64_x86_64";
-/** The folder of the static libraries in a work folder of 54, and the unpacked release in it. */
-export const STATIC_DIR = "vt";
-export const RELEASE_DIR = `${STATIC_DIR}/release`;
-/** The unpacked release in the inputs of the candidate gates. */
-export const LIBRARY_INPUT = "yen-vt/release";
 /** The one framework that the app ships. */
 const FRAMEWORKS = ["@rpath/Sparkle.framework/Versions/B/Sparkle"];
 const TARGET = ["-target", "arm64-apple-macosx27.0"];
@@ -42,19 +33,6 @@ export interface StaticLink {
 	includes: string[];
 	archives: string[];
 }
-
-export interface VTPin {
-	version: string;
-	publicKey: string;
-	signed: Record<string, { sha256: string; signature: string }>;
-	macos: { library: string; headers: string };
-}
-
-export const vtPin = (root = REPO_ROOT): VTPin =>
-	JSON.parse(readFileSync(join(root, VT_PIN), "utf8"));
-
-export const releaseZip = (pin: VTPin): string =>
-	`ghostty-vt-${pin.version}.xcframework.zip`;
 
 /** Unpack the pinned release, from `VT_RELEASE` or the vendor cache, into `work/release` and return its macOS files. */
 export function releaseSlice(pin: VTPin, work: string): string {

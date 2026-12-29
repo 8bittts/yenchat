@@ -69,6 +69,7 @@ export function hostInputPaths(root: string): string[] {
 			BUNDLE_PHASE,
 			"scripts/lib/yen-zstd.zig",
 			"scripts/rebuild/lib/history-decoder.ts",
+			"scripts/rebuild/lib/vt-pin.ts",
 			"scripts/rebuild/lib/vt-static.ts",
 			"yen-vt/Shader",
 			"yen-vt/Sources",

@@ -95,7 +95,7 @@ import {
 	ASSET_SYMBOLS,
 	type EngineDecl,
 } from "../scripts/rebuild/lib/tracked-host";
-import { vtPin } from "../scripts/rebuild/lib/vt-static";
+import { vtPin } from "../scripts/rebuild/lib/vt-pin";
 
 const ROOT = join(import.meta.dir, "..");
 const VT = vtPin();

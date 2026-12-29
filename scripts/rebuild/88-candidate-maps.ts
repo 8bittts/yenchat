@@ -31,7 +31,7 @@ import {
 import { REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
 import { ENGINE_FILE, type EngineDecl } from "./lib/tracked-host";
-import { vtPin } from "./lib/vt-static";
+import { vtPin } from "./lib/vt-pin";
 
 function readJson<T>(path: string): T {
 	const full = join(REPO_ROOT, path);

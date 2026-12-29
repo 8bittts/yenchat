@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import type { GateContext } from "./candidate-gates-run";
 import { ENGINE_LIBRARY } from "./candidate-root";
 import { REPO_ROOT } from "./host";
-import { LIBRARY_INPUT, SLICE } from "./vt-static";
+import { LIBRARY_INPUT, SLICE } from "./vt-pin";
 
 export interface Control {
 	id: string;
