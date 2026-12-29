@@ -842,54 +842,46 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { controller.surfaceTree.count == 1 && new.window == nil })
     }
 
-    /// The masters of the pseudo terminals that this process holds.
-    private func terminals() -> Int {
-        (0..<getdtablesize()).count { descriptor in
-            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-            return fcntl(descriptor, F_GETPATH, &path) == 0 && String(cString: path) == "/dev/ptmx"
-        }
-    }
-
     enum Closed: String, CaseIterable { case pane, tab, window, windowOfTabs }
 
     /// All processes of a Mac share 511 terminals. Undo holds a closed pane until its time is over.
     @Test(arguments: Closed.allCases, ["50ms", "1h"])
     func whatIsClosedGivesItsTerminalsBack(_ closed: Closed, _ time: String) async throws {
         try configure("undo-timeout = \(time)")
-        let before = terminals()
+        let before = openTerminals()
         weak var last: TerminalController?
         do {
             let first = try await open(kept: false)
             last = first
-            #expect(await until { terminals() == before + 1 })
+            #expect(await until { openTerminals() == before + 1 })
             switch closed {
             case .pane:
                 let new = try await split(first)
-                #expect(await until { terminals() == before + 2 })
+                #expect(await until { openTerminals() == before + 2 })
                 try act(.closePane, in: new)
             case .tab:
                 let new = try await tab(first, kept: false)
-                #expect(await until { terminals() == before + 2 })
+                #expect(await until { openTerminals() == before + 2 })
                 try act(.closeTab(.this), in: new.focusedSurface)
             case .window:
                 _ = try await split(first)
-                #expect(await until { terminals() == before + 2 })
+                #expect(await until { openTerminals() == before + 2 })
                 try act(.closeWindow, in: first.focusedSurface)
             case .windowOfTabs:
                 _ = try await tab(first, kept: false)
-                #expect(await until { terminals() == before + 2 })
+                #expect(await until { openTerminals() == before + 2 })
                 try act(.closeWindow, in: first.focusedSurface)
             }
         }
         let left = closed == .pane || closed == .tab ? 1 : 0
         if time == "1h" {
             try await Task.sleep(for: .milliseconds(500))
-            #expect(terminals() == before + 2)
+            #expect(openTerminals() == before + 2)
             (NSApp.delegate as? AppDelegate)?.undoManager.removeAllActions()
         }
-        #expect(await until { terminals() == before + left }, "\(terminals() - before) terminals are open")
+        #expect(await until { openTerminals() == before + left }, "\(openTerminals() - before) terminals are open")
         if let last { close(last) }
-        #expect(await until { terminals() == before })
+        #expect(await until { openTerminals() == before })
     }
 
     @Test func aWindowOpensAtTheSizeOfTheScreenWhenMaximized() async throws {

@@ -36,6 +36,14 @@ import YenVT
     try await body()
 }
 
+/// The masters of the pseudo terminals that this process holds.
+func openTerminals() -> Int {
+    (0..<getdtablesize()).count { descriptor in
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return fcntl(descriptor, F_GETPATH, &path) == 0 && String(cString: path) == "/dev/ptmx"
+    }
+}
+
 /// What a suite needs to drive the app's own windows with panes on YEN's own engine.
 @MainActor
 protocol DirectAppTests {

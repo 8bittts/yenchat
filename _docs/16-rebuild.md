@@ -902,6 +902,7 @@ bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .securit
 
 The runner compares each passing test and suite with the selected source inventory and the final totals.
 A skipped test, duplicate, missing result or incomplete summary fails the run.
+So does a suite without a test, a suite listed twice, and a suite that leaves a pseudo terminal open, because all processes of a Mac share 511 of them.
 The tool gives its process clipboards of its own, so a test names one through `YEN.DirectSurface.board` and never through `NSPasteboard.general`.
 Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` and its own preferences.
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
