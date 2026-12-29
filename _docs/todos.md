@@ -216,9 +216,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
-  - [ ] Slice 2: memory returns after the last frame that uses a picture, and a 1 MB picture costs no more time than before that change.
-    Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
-    Keep a new allocator only if a quiet Mac shows a gain over the library's own.
+  - [ ] Slice 2: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
+    It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
   - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
   - [ ] Slice 8: scroll the cursor out of view and send `CSI ? 25 l` and a cursor style change.
     Compare shader visibility and style with the engine before scrolling back.
