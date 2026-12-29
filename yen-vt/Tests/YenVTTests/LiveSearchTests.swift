@@ -34,7 +34,7 @@ struct LiveSearchTests {
         try waitUntil(60) {
             let before = pane.core.perform { _ in pane.find.feeds }
             usleep(300_000)
-            return before > 0 && pane.core.perform { _ in pane.find.feeds } == before
+            return before > 0 && pane.find.isAtRest && pane.core.perform { _ in pane.find.feeds } == before
         }
     }
 
@@ -375,10 +375,11 @@ struct LiveSearchTests {
         let bar = Bar()
         #expect(bar.find("cat", in: pane))
         #expect(waitUntil(5) { bar.last?.total == 1 })
+        #expect(try rests(pane))
         pane.core.perform { _ in
             // More than any limit lets a finished scan gain. The scan waits for the terminal while the person types.
             for _ in 0..<60 { pane.writeOutput(String(repeating: "cat cat cat cat dog\r\n", count: 1000)) }
-            usleep(500_000)
+            #expect(waitUntil(10) { pane.find.isScanning })
             #expect(pane.find.select(next: next))
             #expect(bar.find("dog", in: pane))
         }
@@ -596,7 +597,7 @@ struct LiveSearchTests {
             usleep(150_000)
         }
         #expect(waitUntil(10) { bar.last?.total == nil })
-        #expect(pane.find.select(next: false))
+        #expect(try rests(pane) && pane.find.select(next: false))
         #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
         #expect(try #require(bar.last?.selected) < 70_000)
     }
@@ -623,9 +624,10 @@ struct LiveSearchTests {
         let bar = Bar()
         #expect(bar.find("a", in: pane))
         #expect(waitUntil(5) { bar.last?.total == 1 })
+        #expect(try rests(pane))
         pane.core.perform { _ in
             for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
-            usleep(500_000)
+            #expect(waitUntil(10) { pane.find.isScanning })
             #expect(pane.find.select(next: false))
         }
         #expect(try rests(pane))
@@ -654,7 +656,7 @@ struct LiveSearchTests {
         #expect(bar.find("cat", in: pane))
         #expect(waitUntil(5) { bar.last?.total == 1 })
         _ = try pane.capture()
-        usleep(400_000)
+        #expect(try rests(pane))
         let before = pane.core.perform { _ in pane.find.feeds }
         #expect(before > 0)
         for _ in 0..<20 {

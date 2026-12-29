@@ -107,6 +107,9 @@ final class LiveSearch: @unchecked Sendable {
         post(.select(next: next)) { !$0.needle.isEmpty }
     }
 
+    var isScanning: Bool { mailbox.withLock { $0.running } }
+    /// The scan has nothing left to do and no output to read later.
+    var isAtRest: Bool { mailbox.withLock { !$0.running && !$0.catchesUp } }
     var isActive: Bool { mailbox.withLock { !$0.needle.isEmpty } }
     /// The newest count, which can be ahead of the last report that the app has handled.
     var progress: SearchProgress { mailbox.withLock { $0.shown } }
