@@ -49,6 +49,11 @@ final class MetalDrawable: Sendable {
         }
     }
 
+    static func validate(source: any MTLTexture, destination: any MTLTexture) throws {
+        try validate(source: (source.width, source.height, source.pixelFormat),
+                     destination: (destination.width, destination.height, destination.pixelFormat))
+    }
+
     static func validate(source: Surface, destination: Surface) throws {
         guard source.format == .rgba8Unorm, destination.format == .bgra8Unorm,
               source.width == destination.width, source.height == destination.height else {
@@ -57,8 +62,7 @@ final class MetalDrawable: Sendable {
     }
 
     func encode(source: any MTLTexture, destination: any MTLTexture, commands: any MTLCommandBuffer) throws {
-        try Self.validate(source: (source.width, source.height, source.pixelFormat),
-                          destination: (destination.width, destination.height, destination.pixelFormat))
+        try Self.validate(source: source, destination: destination)
         guard source.device === device, destination.device === device,
               commands.device === device else {
             throw VTError.host("Pane textures and commands must share a Metal device")

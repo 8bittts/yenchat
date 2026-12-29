@@ -133,12 +133,15 @@ final class GlyphPresenter: Sendable {
                 current = Backing(raster: mode, atlas: atlas, pass: pass, target: target)
             }
             guard var backing = current else { throw VTError.host("Missing frame backing") }
-            backing.previous = try backing.pass.encode(frame, atlas: backing.atlas, into: backing.target,
+            // A shader reads the finished cells, so its result reaches the screen in a pass of its own.
+            let screen = effects?.shaders.isEmpty ?? true ? output.screen : nil
+            backing.previous = try backing.pass.encode(frame, atlas: backing.atlas, into: backing.target, screen: screen,
                                                        commands: commands, previous: backing.previous)
-            let shown = try effects?.draw(frame, cursor: backing.previous?.layout.cursor, cells: backing.target,
+            let shaded = try effects?.draw(frame, cursor: backing.previous?.layout.cursor, cells: backing.target,
                                           targets: &backing.shaderTargets, commands: commands,
                                           now: DispatchTime.now().uptimeNanoseconds)
-            try output.show(shown ?? backing.target, commands)
+            let shown = shaded ?? backing.target
+            try output.show(screen != nil && shown === backing.target ? nil : shown, commands)
             current = backing
         }
         commands.addCompletedHandler { [store] buffer in

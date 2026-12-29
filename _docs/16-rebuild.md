@@ -47,6 +47,7 @@ To be as fast as Ghostty the renderer does these things:
 The [render worker](../yen-vt/Sources/YenVT/RenderWorker.swift) captures the first frame after idle without waiting for a display tick.
 Shell output, selection, resize, scrolling, search, focus, cursor blink and color scheme changes request a frame.
 After a successful draw, the next display tick either draws pending work or returns the worker to idle.
+The display link runs on until a refresh finds that nobody asked for it, because a start and a stop for each frame cost more than one idle refresh.
 While a command is in flight, requests merge into one draw on the next display tick.
 A held frame schedules a wake at the terminal's deadline and suppresses captures until release or expiration.
 Only the first completion for each draw counts.
@@ -70,7 +71,8 @@ With no display link, the waiting worker must schedule its own retry after a cap
 The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) limits drawable acquisition to two waits off the render queue.
 A replacement can proceed past one stalled wait.
 Only the current surface can accept a new draw.
-The [final pass](../yen-vt/Sources/YenVT/MetalDrawable.swift) copies the RGBA backing texture to the layer's BGRA drawable at native resolution.
+The [glyph pass](../yen-vt/Sources/YenVT/GlyphPass.swift) draws the changed rows into the RGBA backing texture and the whole picture into the layer's BGRA drawable.
+With a custom shader, a [last pass](../yen-vt/Sources/YenVT/MetalDrawable.swift) copies the result of the shader to the drawable at native resolution.
 The [bitmap drawer](../yen-vt/Tests/YenVTTests/CoreGraphicsDrawer.swift) and its caches belong to the test target.
 They provide the offscreen reference for point cells.
 The live Metal presenter reads the pane’s synchronized font settings directly.
