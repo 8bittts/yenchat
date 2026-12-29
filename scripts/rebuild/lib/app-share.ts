@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import {
+	closeSync,
+	constants,
 	cpSync,
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	mkdtempSync,
+	openSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
@@ -11,7 +15,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
 import { mustRun, REPO_ROOT } from "./host";
@@ -72,7 +76,7 @@ async function themeArchive(url: string, pin: string) {
 		if (sha256(bytes) === pin) return bytes;
 	}
 	const response = await fetch(url);
-	assert(response.ok, `${url} answered ${response.status}`);
+	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
 	const archive = Buffer.from(await response.arrayBuffer());
 	assert.equal(sha256(archive), pin, `${url} does not have its pinned digest`);
 	mkdirSync(dirname(file), { recursive: true });
@@ -91,11 +95,9 @@ function put(path: string, data: string | Buffer): void {
 	writeFileSync(path, data);
 }
 
-async function writeThemes(decl: Share, work: string, out: string) {
-	const { archive, sha256: pin } = decl.themes;
-	assert(archive && pin, "The themes have no pinned archive");
+function writeThemes(themes: Buffer, work: string, out: string) {
 	const file = join(work, "themes.tar.gz");
-	writeFileSync(file, await themeArchive(archive, pin));
+	writeFileSync(file, themes);
 	const folder = join(work, "themes");
 	mkdirSync(folder);
 	mustRun("/usr/bin/tar", ["-xzf", file, "-C", folder]);
@@ -173,7 +175,58 @@ function declaration(root: string): Share {
 	return decl;
 }
 
-async function makeShare(root: string, decl: Share) {
+function checkLayout(dir: string, decl: Share) {
+	const dirs = new Set<string>();
+	for (const { path } of decl.files) {
+		for (let folder = dirname(path); folder !== "."; folder = dirname(folder)) {
+			assert(
+				!folder.startsWith("/") && !folder.startsWith(".."),
+				"Invalid resource path",
+			);
+			dirs.add(folder);
+		}
+	}
+	for (const entry of readdirSync(dir, {
+		recursive: true,
+		withFileTypes: true,
+	})) {
+		const name = relative(dir, join(entry.parentPath, entry.name));
+		if (entry.isDirectory())
+			assert(dirs.has(name), `unexpected directory ${name}`);
+		else assert(entry.isFile(), `unexpected link or special file ${name}`);
+	}
+}
+
+function install(root: string, work: string, out: string, decl: Share) {
+	const moved: string[] = [];
+	const installed: string[] = [];
+	try {
+		for (const name of MADE) {
+			const path = join(root, SHARE, name);
+			if (existsSync(path)) {
+				renameSync(path, join(work, name));
+				moved.push(name);
+			}
+			renameSync(join(out, name), path);
+			installed.push(name);
+		}
+		checkLayout(join(root, SHARE), decl);
+		assert.deepEqual(engineFindings(root, decl), []);
+		assert.deepEqual(
+			declaration(root),
+			decl,
+			"Resource inputs changed during installation",
+		);
+	} catch (error) {
+		for (const name of installed)
+			renameSync(join(root, SHARE, name), join(out, name));
+		for (const name of moved)
+			renameSync(join(work, name), join(root, SHARE, name));
+		throw error;
+	}
+}
+
+function makeShare(root: string, decl: Share, themes: Buffer) {
 	const work = mkdtempSync(join(root, HOST_DIR, ".share-"));
 	try {
 		const out = join(work, "share");
@@ -181,25 +234,57 @@ async function makeShare(root: string, decl: Share) {
 			recursive: true,
 			filter: (path) => !MADE.some((name) => path === join(root, SHARE, name)),
 		});
-		await writeThemes(decl, work, join(out, "yen/themes"));
+		writeThemes(themes, work, join(out, "yen/themes"));
 		writeShellFiles(root, work, join(out, "yen/shell-integration"));
 		writeTerminfo(root, work, join(out, "terminfo"));
-		const wrong = engineFindings(root, {
-			...decl,
-			artifact: out.slice(root.length + 1),
-		});
-		assert.deepEqual(wrong, []);
-		for (const name of MADE) {
-			rmSync(join(root, SHARE, name), { recursive: true, force: true });
-			renameSync(join(out, name), join(root, SHARE, name));
-		}
+		assert.deepEqual(
+			declaration(root),
+			decl,
+			"Resource inputs changed during generation",
+		);
+		checkLayout(out, decl);
+		assert.deepEqual(
+			engineFindings(root, { ...decl, artifact: relative(root, out) }),
+			[],
+		);
+		checkLayout(join(root, SHARE), decl);
+		if (engineFindings(root, decl).length > 0) install(root, work, out, decl);
 	} finally {
 		rmSync(work, { recursive: true, force: true });
 	}
 }
 
 export async function provideShare(root = REPO_ROOT): Promise<string> {
-	const decl = declaration(root);
-	if (engineFindings(root, decl).length > 0) await makeShare(root, decl);
-	return join(root, SHARE);
+	const dir = join(root, SHARE);
+	assert(lstatSync(dir).isDirectory(), "Expected a resource directory");
+	// lockf shares the open directory description with this process. Closing it releases the lock even after a crash.
+	const fd = openSync(
+		dir,
+		constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+	);
+	try {
+		const status = await Bun.spawn(["/usr/bin/lockf", "-s", "-t", "120", "0"], {
+			stdin: fd,
+			stdout: "ignore",
+			stderr: "inherit",
+		}).exited;
+		assert.equal(status, 0, "Could not lock the resource directory");
+		const decl = declaration(root);
+		const { archive, sha256: pin } = decl.themes;
+		assert(
+			archive && /^[a-f0-9]{64}$/.test(pin),
+			"The themes have no pinned archive",
+		);
+		const themes = await themeArchive(archive, pin);
+		assert.deepEqual(
+			declaration(root),
+			decl,
+			"Resource inputs changed during download",
+		);
+		checkLayout(dir, decl);
+		makeShare(root, decl, themes);
+		return dir;
+	} finally {
+		closeSync(fd);
+	}
 }

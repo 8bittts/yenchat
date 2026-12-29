@@ -237,11 +237,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
-  - [ ] Slice 6: take the 1,243 themes from the pinned archive, the shell scripts from the signed release, and `terminfo` from YEN's own source.
-    Keep the completions and the editor syntax files as tracked files.
-  - [ ] Slice 6: remove the translations and the empty `man` folder; the operator named the translations.
-    Correct the notice lists for each library that leaves the app.
-    The step that writes these resources must work in a fresh checkout and when several tests run it at once, and the app must start in English on a Mac set to another language.
+  - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).
+    Verify concurrent app builds in a fresh checkout without the engine.
+    Keep all seven shell files, the Nushell export check and the ban on extra theme folders.
+  - [ ] Slice 6: remove translations and the empty `man` folder from the shipped bundle and correct the notices for each library that leaves.
+    Verify that the app starts in English on a Mac set to another language.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
   - [ ] Slice 7: `/update-yen` updates the pin of the signed release and audits its additions.

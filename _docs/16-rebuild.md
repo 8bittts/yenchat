@@ -985,6 +985,22 @@ Without `--engine-structure` the next build refuses the library.
 Each build writes its products, caches, package checkout and temporary files to its own work folder, with its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR`.
 Xcode still records the built app in the user's LaunchServices database, so `54` removes the records under its folder and fails when one stays.
 
+### Direct pane resources
+
+Run `bun scripts/rebuild/143-app-share.ts` to prepare or check `yen-app/share` independently of the engine build.
+The current Xcode project still bundles the resources described under [Engine](#engine).
+Git holds the completions and editor files.
+The generator uses the archive in `yen-app/share.json` for 1,243 themes, the signed VT source for seven shell files and `CLITerminfo.swift` for both terminfo entries.
+It reads `YEN_VENDOR_CACHE` or `~/.cache/yen-vendor` and fetches missing archives.
+Set `VT_RELEASE` to a complete local release folder to disable downloads for the VT inputs.
+The VT verifier requires `minisign`.
+
+Concurrent generators lock the shared directory before checking the inputs and files.
+Each check regenerates the resources in a temporary directory so a new archive cannot reuse old output.
+If the installed files differ, it replaces only `yen` and `terminfo` after all staged files match the manifest.
+A reviewed pin change must account for the input and output digests in `share.json`, shell patches and third-party notices.
+The generator never rewrites those pins.
+
 ### Bundle
 
 The ReleaseLocal build makes the whole app bundle.
