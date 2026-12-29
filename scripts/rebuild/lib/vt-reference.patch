@@ -176,3 +176,10 @@
 -
 @@ -568 +564,0 @@
 -        self.yen_inner_tty.close();
+--- a/src/cli/args.zig
++++ b/src/cli/args.zig
+@@ -558,4 +557,0 @@
+-                // A colon inside a quoted key can leave the value without its own closing quote.
+-                var quoted: CommaSplitter = .init(value);
+-                _ = quoted.next() catch return error.InvalidValue;
+-
