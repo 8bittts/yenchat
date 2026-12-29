@@ -118,12 +118,13 @@ test "yen shader offscreen cursor" {
     r.terminal_state = .empty;
     defer r.terminal_state.deinit(alloc);
 
-    const Step = struct { write: []const u8 = "", scroll: enum { none, top, bottom } = .none };
+    const Step = struct { write: []const u8 = "", scroll: enum { none, top, down, bottom } = .none };
     const steps = [_]Step{
         .{ .write = "a\r\nb\r\nc\r\nd\x1b[6 q" },
         .{ .scroll = .top },
         .{ .write = "\x1b[?25l" },
         .{ .write = "\x1b[4 q" },
+        .{ .scroll = .down },
         .{ .write = "\x1b[?25h\x1b[2 q" },
         .{},
         .{ .write = "e" },
@@ -138,11 +139,18 @@ test "yen shader offscreen cursor" {
         switch (step.scroll) {
             .none => {},
             .top => t.scrollViewport(.top),
+            .down => t.scrollViewport(.{ .delta = 1 }),
             .bottom => t.scrollViewport(.bottom),
         }
         try r.terminal_state.update(alloc, &t);
-        r.updateCustomShaderUniformsFromState();
         const changed = r.terminal_state.dirty != .false;
+        const before = r.custom_shader_uniforms;
+        r.terminal_state.dirty = .full;
+        r.updateCustomShaderUniformsFromState();
+        const current = r.custom_shader_uniforms;
+        r.custom_shader_uniforms = before;
+        r.terminal_state.dirty = if (changed) .full else .false;
+        r.updateCustomShaderUniformsFromState();
         r.terminal_state.dirty = .false;
         const u = &r.custom_shader_uniforms;
         try out.writer.print("{s}\n  {f}", .{ if (i == 0) "[" else ",", std.json.fmt(.{
@@ -153,6 +161,8 @@ test "yen shader offscreen cursor" {
             .visible = u.cursor_visible,
             .style = u.current_cursor_style,
             .previousStyle = u.previous_cursor_style,
+            .currentVisible = current.cursor_visible,
+            .currentStyle = current.current_cursor_style,
         }, .{}) });
     }
     try out.writer.writeAll("\n]\n");

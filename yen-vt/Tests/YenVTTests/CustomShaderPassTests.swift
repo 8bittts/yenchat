@@ -180,16 +180,19 @@ struct CustomShaderPassTests {
     private struct OffscreenStep: Decodable {
         let write, scroll: String
         let changed, onScreen: Bool
-        let visible, style, previousStyle: UInt8
+        let visible, style, previousStyle, currentVisible, currentStyle: UInt8
     }
 
     /// Effects/engine-shaders.sh recorded the steps with Ghostty's own terminal and uniform code. Ghostty reads the cursor
-    /// only when a row on the screen changed; YEN also reads it while it is above or below the screen.
-    @Test func aCursorOutsideTheViewportEndsInTheEnginesState() async throws {
+    /// only when a row on the screen changed, and `current` is what it would read otherwise. YEN reads the visibility for each
+    /// frame, and also the style while the cursor is outside.
+    @Test func aShaderSeesTheCursorAlsoWhenNoRowChanged() async throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Effects/shader-offscreen.json")
         let steps = try JSONDecoder().decode([OffscreenStep].self, from: Data(contentsOf: file))
-        try #require(steps.count { $0.changed } == 4 && steps.contains { !$0.onScreen })
+        let late = steps.filter { [$0.visible, $0.style] != [$0.currentVisible, $0.currentStyle] }
+        try #require(late.contains { $0.onScreen } && late.contains { !$0.onScreen } && !late.contains { $0.changed })
+        try #require(steps.contains { $0.changed && !$0.onScreen && $0.visible == 0 })
         try VTLibrary.bootstrap()
         let grid = Geometry(cols: 8, rows: 2, cellWidth: 8, cellHeight: 16)
         let core = try TerminalCore(geometry: grid, scrollback: .reference, label: "shader-offscreen")
@@ -197,17 +200,19 @@ struct CustomShaderPassTests {
         let shader = try await effects("c = vec4(float(iCursorVisible), float(iCurrentCursorStyle), float(iPreviousCursorStyle), 255.0) / 255.0;")
         for (index, step) in steps.enumerated() {
             core.write(Array(step.write.utf8))
-            if step.scroll != "none" {
-                let tag = step.scroll == "top" ? GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP : GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM
-                try core.scrollViewport(GhosttyTerminalScrollViewport(tag: tag, value: .init()))
+            switch step.scroll {
+            case "top": try core.scrollViewport(.init(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP, value: .init()))
+            case "down": try core.scrollViewport(.init(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA, value: .init(delta: 1)))
+            case "bottom": try core.scrollViewport(.init(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM, value: .init()))
+            default: break
             }
             let frame = try pipeline.capture()
             #expect((frame.cursor != nil) == step.onScreen && (frame.dirty != "clean") == step.changed, "step \(index)")
             let pixel = try #require(try draw(shader, frame, seconds: Double(index)).first)
-            guard step.changed else { continue }
-            #expect(Array(pixel.prefix(2)) == [step.visible, step.style], "step \(index)")
-            // On the way back YEN has already seen the styles of the time outside, so its previous one is newer.
-            if step.scroll != "bottom" { #expect(pixel[2] == step.previousStyle, "step \(index)") }
+            #expect(pixel[0] == step.currentVisible, "step \(index)")
+            #expect(pixel[1] == (step.onScreen ? step.style : step.currentStyle), "step \(index)")
+            // YEN has already seen the styles of the time outside, so its previous one is newer there and on the way back.
+            if step.changed { #expect(pixel[2] == [4: 3, 8: 0][index] ?? step.previousStyle, "step \(index)") }
         }
     }
 
