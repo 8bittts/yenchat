@@ -126,6 +126,13 @@ test("only the symbols of the YenVT module may escape the dylib", () => {
 		expect(() => vt.verifyVTExports(invalid.join("\n"))).toThrow();
 });
 
+test("the offscreen reference drawer stays out of the VT library exports", () => {
+	const reference = "_$s5YenVT18CoreGraphicsDrawerVMa";
+	expect(() => vt.verifyVTExports([pane, event, reference].join("\n"))).toThrow(
+		"reference drawer",
+	);
+});
+
 test("the host binds the pane strongly to the verified dylib", () => {
 	const both = evidence([pane, event]);
 	vt.verifyVTBindings(link.library, both);
