@@ -236,8 +236,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
-  - [ ] Slice 6: pin the host tools again with `86 --trace-tools` before the next candidate.
-    The app's resources need `minisign`, which the pinned list lacks, and nothing needs `msgunfmt` any more.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: remove each `import YENKit` from the app with slices 4 and 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
     The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.

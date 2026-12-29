@@ -1001,8 +1001,9 @@ YEN ships no translation and no `man` folder, and gate `05` refuses either, a se
 Git holds the completions and editor files.
 The generator uses the archive in `yen-app/share.json` for 1,243 themes, the signed VT source for seven shell files and `CLITerminfo.swift` for both terminfo entries.
 It reads `YEN_VENDOR_CACHE` or `~/.cache/yen-vendor` and fetches missing archives.
+The fetch of the theme archive stops with an error when the whole archive is not there in 60 seconds.
 Set `VT_RELEASE` to a complete local release folder to disable downloads for the VT inputs.
-The VT verifier requires `minisign`, which a candidate root finds only when `rebuild/build/candidate/host-tools-trace.json` pins it.
+The VT verifier requires `minisign`, which a candidate root finds only because `rebuild/build/candidate/host-tools-trace.json` pins it.
 
 Concurrent generators lock the shared directory before checking the inputs and files.
 Each check regenerates the resources in a temporary directory so a new archive cannot reuse old output.
@@ -1041,7 +1042,7 @@ The ReleaseLocal build makes the whole app bundle.
 Xcode compiles the sources and catalogs, embeds Sparkle and copies the folders of `yen-app/share`.
 One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, YEN's shell additions, the themes and the notices, and writes the version and commit into `Info.plist`.
 
-- Both direct native test builds use `yen_build_for_testing` to prepare the same decoder in a private scratch directory.
+- Both direct native test builds use `yen_build_for_testing`, which makes `yen-app/share` and prepares the same decoder in a private scratch directory.
 - Xcode grants the bundle phase read access to `$(YEN_HISTORY_DECODER)` as a separate declared input.
   The phase checks the copied bytes before writing its receipt.
 - The phase gives the driver a view folder with one link per path it reads (`bundle.scripts[].view` in `rebuild/tracked/project-model.json`), and a read of any other path fails the build.
@@ -1097,7 +1098,7 @@ The candidate is the build that the guest runs judge before a release.
 - The inputs folder holds exactly `engine.tar.gz`, whose digest the commit's `yen-terminal/.ghostty-baseline` pins.
 - Each vendored tool must have the digest of the commit's `yen-terminal/.<tool>-baseline`.
 - `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` pins Zig, Xcode and the SDK, and any other version builds nothing.
-- `rebuild/build/candidate/host-tools-trace.json` pins `git`, `msgfmt`, `msgunfmt`, `node` and `python3` by path, digest and version.
+- `rebuild/build/candidate/host-tools-trace.json` pins `curl`, `git`, `minisign`, `msgfmt`, `node` and `python3` by path, digest and version.
   A tool that moved to another path still counts when its digest and version are equal; after any other change, write the file again with `--trace-tools`.
 - `--pack` writes the app and its dSYMs as 2 archives and the record `pack.json`.
   A rebuild does not give the same bytes, so keep the archives outside temporary storage.
