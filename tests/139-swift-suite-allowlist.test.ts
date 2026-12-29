@@ -138,13 +138,14 @@ describe("Swift suite allowlist drift", () => {
 });
 
 describe("the direct pane runner", () => {
-	const passed = (tests: number, suites = SUITES.length) =>
-		`✔ Test run with ${tests} tests in ${suites} suites passed after 1.0 seconds.`;
-	const suites = SUITES.map((file) => {
-		const source = readFileSync(file, "utf8");
-		const name = file.split("/").at(-1)?.replace(".swift", "");
-		return [
-			...Array.from(
+	const passed = (tests: number) =>
+		`✔ Test run with ${tests} tests in 1 suite passed after 1.0 seconds.`;
+	/** What the tool prints for each suite, by name. */
+	const complete = Object.fromEntries(
+		SUITES.map((file) => {
+			const source = readFileSync(file, "utf8");
+			const name = file.split("/").at(-1)?.replace(".swift", "");
+			const tests = Array.from(
 				source.matchAll(/@Test\b[\s\S]*?func (\w+)\(([^)]*)\)/g),
 				([attribute, test, params = ""]) => {
 					const labels = Array.from(
@@ -156,30 +157,38 @@ describe("the direct pane runner", () => {
 						: "";
 					return `✔ Test ${test}(${labels})${cases} passed after 0.01 seconds.`;
 				},
-			),
-			`✔ Suite ${name} passed after 0.1 seconds.`,
-		];
-	});
-	const results = suites.flat();
-	const all = results.length - suites.length;
-	const summary = passed(all);
+			);
+			const suite = `✔ Suite ${name} passed after 0.1 seconds.`;
+			return [name, [...tests, suite, passed(tests.length)]];
+		}),
+	) as Record<string, string[]>;
 	const filtered = [
 		"✔ Test theFirstPromptIsTheSame(_:) with 2 test cases passed after 5.061 seconds.",
 		"✔ Suite DirectSessionTests passed after 71.909 seconds.",
 		"✔ Test run with 1 test in 1 suite passed after 71.910 seconds.",
 	].join("\n");
 
-	/** The runner with a stand-in tool that prints `last` and ends with 0. */
-	function run(last: string, filter?: string) {
+	/** The runner with a stand-in tool that prints `last`, or the log of the suite it must run, and ends with 0. */
+	async function run(
+		last: string | Record<string, string[]>,
+		filter?: string,
+		before = "",
+	) {
 		const root = mkdtempSync(join(tmpdir(), "app-tests-"));
-		const tool = join(root, "tool");
+		const tool = join(root, "AppTests.app/Contents/MacOS/tests");
+		mkdirSync(dirname(tool), { recursive: true });
+		for (const name of Object.keys(complete)) {
+			const log = typeof last === "string" ? last : last[name]?.join("\n");
+			writeFileSync(join(root, name), `${log}\n`);
+		}
+		// The third argument is the pattern of one suite.
 		writeFileSync(
 			tool,
-			`#!/bin/sh\necho "◇ Test run started."\necho "${last}"\n`,
+			`#!/bin/sh\n${before}\necho "◇ Test run started."\nname=\${3#*AppTests??}\ncat "${root}/\${name%%/*}"\n`,
 		);
 		chmodSync(tool, 0o755);
 		try {
-			return runTests(root, tool, filter);
+			return await runTests(root, tool, filter);
 		} finally {
 			rmSync(root, { force: true, recursive: true });
 		}
@@ -190,7 +199,65 @@ describe("the direct pane runner", () => {
 			expect(() => run("✔ Test one() passed", filter)).toThrow();
 			expect(() => run(passed(0), filter)).toThrow();
 		}
-		expect(() => run(passed(all - 1))).toThrow();
+		expect(() => run(complete, "NoSuchTest")).toThrow("No app test matches");
+	});
+
+	test("each suite runs in its own process and must finish there", () => {
+		const names = Object.keys(complete);
+		expect(names).toHaveLength(SUITES.length);
+		for (const name of names) {
+			const lines = complete[name] ?? [];
+			const others = names.filter((other) => other !== name);
+			expect(() => run({ ...complete, [name]: lines.slice(0, -1) })).toThrow(
+				name,
+			);
+			expect(() =>
+				run({ ...complete, [name]: complete[others[0] ?? ""] ?? [] }),
+			).toThrow();
+		}
+	});
+
+	test("a suite without a test fails", async () => {
+		const empty = join(mkdtempSync(join(tmpdir(), "app-suite-")), "No.swift");
+		writeFileSync(empty, "struct No {}\n");
+		SUITES.push(empty);
+		try {
+			expect(() => run(complete)).toThrow("No has no test");
+		} finally {
+			SUITES.pop();
+			rmSync(dirname(empty), { force: true, recursive: true });
+		}
+	});
+
+	test("two suites run at a time, each as an app of its own", async () => {
+		const seen = mkdtempSync(join(tmpdir(), "app-seen-"));
+		const events = join(seen, "events");
+		// The first one waits for a second, so a run of one at a time shows as 1.
+		const before = [
+			`echo start >> "${events}"`,
+			`plutil -extract CFBundleIdentifier raw "$0/../../Info.plist" >> "${seen}/ids"`,
+			`echo "$HOME" >> "${seen}/homes"`,
+			`echo "$YEN_USER_DEFAULTS_SUITE" >> "${seen}/preferences"`,
+			`echo "$YEN_CONFIG_PATH" >> "${seen}/configs"`,
+			`n=0; while [ $(grep -c start "${events}") -lt 2 ] && [ $n -lt 40 ]; do sleep 0.05; n=$((n+1)); done`,
+			`sleep 0.1; echo end >> "${events}"`,
+		].join("\n");
+		const lines = (file: string) =>
+			readFileSync(join(seen, file), "utf8").trim().split("\n");
+		try {
+			await run(complete, undefined, before);
+			let running = 0;
+			const counts = lines("events").map((event) => {
+				running += event === "start" ? 1 : -1;
+				return running;
+			});
+			expect(counts).toHaveLength(2 * SUITES.length);
+			expect(Math.max(...counts)).toBe(2);
+			for (const file of ["ids", "homes", "preferences", "configs"])
+				expect(new Set(lines(file)).size, file).toBe(SUITES.length);
+		} finally {
+			rmSync(seen, { force: true, recursive: true });
+		}
 	});
 
 	test("two tools have distinct preference domains", () => {
@@ -208,25 +275,28 @@ describe("the direct pane runner", () => {
 		expect(() => run(filtered, "DirectSurfaceTests")).toThrow();
 		expect(() => run(filtered, "DirectSessionTests")).toThrow();
 	});
-	test("a complete run passes", () => {
-		expect(run([...results, summary].join("\n"))).toContain("Test run with");
-		expect(run(filtered, "theFirstPromptIsTheSame")).toContain("Test run with");
+	test("a complete run passes", async () => {
+		const runs = (await run(complete)).match(/^✔ Test run with/gm);
+		expect(runs).toHaveLength(SUITES.length);
+		expect(await run(filtered, "theFirstPromptIsTheSame")).toContain(
+			"Test run with",
+		);
 	});
 
-	test("filters use the test module and Swift argument labels", () => {
+	test("filters use the test module and Swift argument labels", async () => {
 		const id = String.raw`^AppTests\.DirectSessionTests/theFirstPromptIsTheSame\(_:\)$`;
-		expect(run(filtered, id)).toContain("Test run with");
+		expect(await run(filtered, id)).toContain("Test run with");
 		expect(() => run(filtered, id.replace("AppTests", "YEN"))).toThrow();
 		expect(() => run(filtered, id.replace("_:", ""))).toThrow();
 	});
 
-	test("both backend cases must pass even when filtered", () => {
+	test("both backend cases must pass even when filtered", async () => {
 		const name = "aNewAppearanceReachesTheWindowColors";
 		const id = String.raw`^AppTests\.DirectSurfaceTests/${name}\(direct:\)$`;
 		const paired = filtered
 			.replace("DirectSessionTests", "DirectSurfaceTests")
 			.replace("theFirstPromptIsTheSame(_:)", `${name}(direct:)`);
-		expect(run(paired, id)).toContain("Test run with");
+		expect(await run(paired, id)).toContain("Test run with");
 		for (const cases of ["", " with 1 test case", " with 3 test cases"]) {
 			const log = paired.replace(" with 2 test cases", cases);
 			expect(() => run(log, id)).toThrow();
@@ -234,33 +304,42 @@ describe("the direct pane runner", () => {
 		expect(() => run(paired.replace("direct:", "_:"), name)).toThrow();
 	});
 
+	/** A complete run in which one suite prints `lines`. */
+	const withSession = (lines: string[]) => ({
+		...complete,
+		DirectSessionTests: lines,
+	});
+	const session = complete.DirectSessionTests ?? [];
+
 	test("the full run needs both session attachment orders", () => {
 		const both =
 			"bothKindsOfPaneAttachOneSession(directFirst:) with 2 test cases";
-		const log = [...results, summary].join("\n");
-		expect(log).toContain(both);
-		expect(() =>
-			run(log.replace(both, both.replace("2 test cases", "1 test case"))),
-		).toThrow();
+		expect(session.join("\n")).toContain(both);
+		const one = session.map((line) =>
+			line.replace(both, both.replace("2 test cases", "1 test case")),
+		);
+		expect(() => run(withSession(one))).toThrow();
 	});
 
 	test("the total cannot hide a skip, missing test, duplicate or missing suite", () => {
+		const results = session.slice(0, -1);
+		const summary = session.slice(-1);
 		for (const lines of [
 			["✘ Test releasingTheViewEndsItsChild() skipped."],
 			[...results, "✘ Test releasingTheViewEndsItsChild() skipped."],
 			[],
 			results.slice(1),
-			[results[1], ...results.slice(1)],
+			[...results.slice(1, 2), ...results.slice(1)],
 			results.slice(0, -1),
-			[...results, summary],
+			[...results, ...summary],
 		]) {
-			expect(() => run([...lines, summary].join("\n"))).toThrow();
+			expect(() => run(withSession([...lines, ...summary]))).toThrow();
 		}
 	});
 
 	test("a filtered run still needs individual passes and one final summary", () => {
 		for (const log of [
-			passed(1, 1),
+			passed(1),
 			filtered.replace("1 test in", "2 tests in"),
 			filtered.replace("1 suite", "2 suites"),
 			filtered.replace("2 test cases", "0 test cases"),
