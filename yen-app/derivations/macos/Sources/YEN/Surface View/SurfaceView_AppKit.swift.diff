@@ -562,23 +562,28 @@
 +                   ) {
 +                    NSApp.sendAction(selector, to: self, from: nil)
 +                    return true
+@@ -1450 +1442 @@
+-            let mod: UInt32
++            let mod: YEN.Input.Mods
 @@ -1452,5 +1444,5 @@
 -            case 0x39: mod = GHOSTTY_MODS_CAPS.rawValue
 -            case 0x38, 0x3C: mod = GHOSTTY_MODS_SHIFT.rawValue
 -            case 0x3B, 0x3E: mod = GHOSTTY_MODS_CTRL.rawValue
 -            case 0x3A, 0x3D: mod = GHOSTTY_MODS_ALT.rawValue
 -            case 0x37, 0x36: mod = GHOSTTY_MODS_SUPER.rawValue
-+            case 0x39: mod = YEN_MODS_CAPS.rawValue
-+            case 0x38, 0x3C: mod = YEN_MODS_SHIFT.rawValue
-+            case 0x3B, 0x3E: mod = YEN_MODS_CTRL.rawValue
-+            case 0x3A, 0x3D: mod = YEN_MODS_ALT.rawValue
-+            case 0x37, 0x36: mod = YEN_MODS_SUPER.rawValue
++            case 0x39: mod = .caps
++            case 0x38, 0x3C: mod = .shift
++            case 0x3B, 0x3E: mod = .ctrl
++            case 0x3A, 0x3D: mod = .alt
++            case 0x37, 0x36: mod = .super
 @@ -1465 +1457 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
-+            let mods = YEN.yenMods(event.modifierFlags)
-@@ -1468 +1460 @@
++            let mods = YEN.Input.Mods(nsFlags: event.modifierFlags)
+@@ -1468,2 +1460,2 @@
 -            var action = GHOSTTY_ACTION_RELEASE
+-            if mods.rawValue & mod != 0 {
 +            var action = YEN.Input.Action.release
++            if mods.contains(mod) {
 @@ -1489 +1481 @@
 -                    action = GHOSTTY_ACTION_PRESS
 +                    action = .press

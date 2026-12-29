@@ -1439,13 +1439,13 @@ extension YEN {
         }
 
         override func flagsChanged(with event: NSEvent) {
-            let mod: UInt32
+            let mod: YEN.Input.Mods
             switch event.keyCode {
-            case 0x39: mod = YEN_MODS_CAPS.rawValue
-            case 0x38, 0x3C: mod = YEN_MODS_SHIFT.rawValue
-            case 0x3B, 0x3E: mod = YEN_MODS_CTRL.rawValue
-            case 0x3A, 0x3D: mod = YEN_MODS_ALT.rawValue
-            case 0x37, 0x36: mod = YEN_MODS_SUPER.rawValue
+            case 0x39: mod = .caps
+            case 0x38, 0x3C: mod = .shift
+            case 0x3B, 0x3E: mod = .ctrl
+            case 0x3A, 0x3D: mod = .alt
+            case 0x37, 0x36: mod = .super
             default: return
             }
 
@@ -1454,11 +1454,11 @@ extension YEN {
 
             // The keyAction function will do this AGAIN below which sucks to repeat
             // but this is super cheap and flagsChanged isn't that common.
-            let mods = YEN.yenMods(event.modifierFlags)
+            let mods = YEN.Input.Mods(nsFlags: event.modifierFlags)
 
             // If the key that pressed this is active, its a press, else release.
             var action = YEN.Input.Action.release
-            if mods.rawValue & mod != 0 {
+            if mods.contains(mod) {
                 // If the key is pressed, its slightly more complicated, because we
                 // want to check if the pressed modifier is the correct side. If the
                 // correct side is pressed then its a press event otherwise its a release

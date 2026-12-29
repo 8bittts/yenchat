@@ -72,7 +72,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .searchSelected(let selected): view.searchState?.selected = selected.map(UInt.init)
         case .keySequence(let trigger?):
             post(YEN.Notification.didContinueKeySequence,
-                 [YEN.Notification.KeySequenceKey: YEN.keyboardShortcut(for: trigger.engine) as Any])
+                 [YEN.Notification.KeySequenceKey: trigger.shortcut as Any])
         case .keySequence(nil): post(YEN.Notification.didEndKeySequence)
         case .keyTable(let table): post(YEN.Notification.didChangeKeyTable, [YEN.Notification.KeyTableKey: table.action])
         default: break
@@ -377,23 +377,15 @@ private extension HostKeyTable {
 }
 
 extension HostTrigger {
-    var engine: yen_input_trigger_s {
-        var trigger = yen_input_trigger_s()
+    /// The key as a menu shows it, or nil for one that no menu can show.
+    @MainActor var shortcut: KeyboardShortcut? {
         switch self {
         case .physical(let keyCode, let mods):
-            let key = YEN.Input.Key.allCases.first { $0.keyCode == keyCode }
-            trigger.tag = YEN_TRIGGER_PHYSICAL
-            trigger.key.physical = key?.cKey ?? YEN_KEY_UNIDENTIFIED
-            trigger.mods = yen_input_mods_e(UInt32(mods))
+            YEN.Input.Key(keyCode: keyCode).flatMap { YEN.keyboardShortcut(for: $0, mods: .init(rawValue: UInt32(mods))) }
         case .unicode(let scalar, let mods):
-            trigger.tag = YEN_TRIGGER_UNICODE
-            trigger.key.unicode = scalar
-            trigger.mods = yen_input_mods_e(UInt32(mods))
-        case .catchAll(let mods):
-            trigger.tag = YEN_TRIGGER_CATCH_ALL
-            trigger.mods = yen_input_mods_e(UInt32(mods))
+            UnicodeScalar(scalar).flatMap { YEN.keyboardShortcut(for: $0, mods: .init(rawValue: UInt32(mods))) }
+        case .catchAll: nil
         }
-        return trigger
     }
 }
 

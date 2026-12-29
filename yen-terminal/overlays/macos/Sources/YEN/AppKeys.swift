@@ -6,7 +6,7 @@ import YenVT
 extension YEN.Config {
     /// The key that menus, the palette and tabs show for an action, as `keybind` names it.
     @MainActor func keyboardShortcut(for action: String) -> KeyboardShortcut? {
-        settings.shortcut(for: action, scheme).flatMap { YEN.keyboardShortcut(for: $0.engine) }
+        settings.shortcut(for: action, scheme)?.shortcut
     }
 }
 
