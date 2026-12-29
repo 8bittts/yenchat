@@ -244,12 +244,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Verify that the app starts in English on a Mac set to another language.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
-  - [ ] Slice 7: integrate the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6) on `rebuild` and rehearse a full vendor update.
-    Check release tags, missing `minisign`, changed definitions and matching addition counts.
-    Verify the zmx input ID, replay and both pane runs on the same pin.
+  - [ ] Slice 7: move the `libghostty-vt` pin in a full vendor run with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
+    Verify the zmx input ID, replay and both pane runs on the new pin.
     Keep issue 15464 open until a signed release includes its fix.
-  - [ ] Slice 7: integrate the [theme review](02-design-system.md#upstream-theme-review) on `rebuild` and verify both vendor routes in a full rehearsal.
-    Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
+  - [ ] Slice 7: list a changed theme collection with the [theme review](02-design-system.md#upstream-theme-review) in a full vendor run, get the operator's answer, and take or keep the collection through both vendor routes.
+    Keep the question about every changed collection and the check of the direct pin when the engine goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
