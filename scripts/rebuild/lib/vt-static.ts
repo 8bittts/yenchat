@@ -14,6 +14,7 @@ import { signedRelease } from "../../49-vendor-vt";
 import { shaderLibraryReady } from "../141-shader-library";
 import { mustRun, REPO_ROOT } from "./host";
 import { classify, type FileFacts, type Surfaces } from "./linked-engines";
+import { vtConditions } from "./vt-debug";
 import { assertCopy, headerDigest, verifyInput } from "./vt-inputs";
 
 const PIN = join(REPO_ROOT, "yen-vt/vt-inputs.json");
@@ -138,7 +139,7 @@ export function staticSettings(link: StaticLink): string[] {
 		paths.map((path) => `${flag}"${path}"`).join(" ");
 	return [
 		"ENABLE_DEBUG_DYLIB=NO",
-		`OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG ${quoted(link.includes, "-I ")}`,
+		`OTHER_SWIFT_FLAGS=$(inherited) ${vtConditions(true)} ${quoted(link.includes, "-I ")}`,
 		`OTHER_LDFLAGS=$(inherited) ${quoted(link.archives)} -lc++`,
 	];
 }
