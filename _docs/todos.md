@@ -237,7 +237,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Keep all seven shell files, the Nushell export check and the ban on extra theme folders.
   - [ ] Slice 6: remove translations and the empty `man` folder from the shipped bundle and correct the notices for each library that leaves.
     Verify that the app starts in English on a Mac set to another language.
-  - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
   - [ ] Slice 7: integrate the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6) on `rebuild` and rehearse a full vendor update.
     Check release tags, missing `minisign`, changed definitions and matching addition counts.
