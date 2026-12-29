@@ -125,6 +125,46 @@ struct TypedConfigTests {
         }
     }
 
+    private enum Found: CaseIterable { case nothing, empty, text, brokenLink }
+
+    /// Each of the 4 default files is missing, empty, with text, or a link without its target.
+    @Test func openConfigNamesTheFileOfTheEngine() throws {
+        #expect(YEN.Config.fileToOpen(at: "/tmp/named.yen") == "/tmp/named.yen")
+        let files = FileManager.default, environment = ProcessInfo.processInfo.environment
+        let home = try #require(environment["CFFIXED_USER_HOME"]), release = "com.yenchat.yen"
+        try #require(URL.applicationSupportDirectory.path.hasPrefix(home + "/") && environment["XDG_CONFIG_HOME"] == nil)
+        let support = home + "/Library/Application Support/", own = try #require(Bundle.main.bundleIdentifier)
+
+        /// What opens, and what is there afterwards. The engine's folder has the name of this tool.
+        func answer(_ bundle: String, _ found: [Found], _ open: () -> String) throws -> [String] {
+            let folders = [support + bundle, home + "/.config/yen"]
+            defer { folders.forEach { try? files.removeItem(atPath: $0) } }
+            let paths = folders.flatMap { [$0 + "/config.yen", $0 + "/config"] }
+            for (path, found) in zip(paths, found) where found != .nothing {
+                try files.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                switch found {
+                case .brokenLink: try files.createSymbolicLink(atPath: path, withDestinationPath: home + "/nowhere")
+                case .text: try Data("title = mine\n".utf8).write(to: URL(fileURLWithPath: path))
+                default: try Data().write(to: URL(fileURLWithPath: path))
+                }
+            }
+            let path = open()
+            return [path.replacing(bundle, with: "BUNDLE")] + paths.map { files.fileExists(atPath: $0) ? "file" : "none" }
+        }
+
+        var named = environment
+        named["YEN_CONFIG_PATH"] = nil
+        var opened: Set<String> = []
+        for index in 0..<256 {
+            let found = [64, 16, 4, 1].map { Found.allCases[index / $0 % 4] }
+            let engine = try answer(own, found) { YEN.AllocatedString(yen_config_open_path()).string }
+            let typed = try answer(release, found) { HostSettings.fileToOpen(bundleIdentifier: release, environment: named) }
+            #expect(typed == engine, "\(found)")
+            opened.insert(engine[0])
+        }
+        #expect(opened.count == 4)
+    }
+
     /// What both readers answer after the engine took the words of a command line, which it takes once in a process.
     static func answers() -> [String: [String]] {
         let config = YEN.Config(at: ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"]), typed = Typed(config)
