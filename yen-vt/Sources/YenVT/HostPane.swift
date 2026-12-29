@@ -113,18 +113,19 @@ public final class HostPane {
         return pane
     }
 
-    /// The files of the `input` setting can be slow, so the start reads them on its own queue.
+    /// The folder and the files of the `input` setting can be slow, so the start looks at them on its own queue.
     private func prepare(_ configuration: PaneConfiguration, _ settings: HostSettings.Resolved) throws -> PaneStart.Prepare {
         let record = configuration.sessionRecord, plan = configuration.launch
         // A join never consumes startup input. If the daemon disappears, do not run the user's command.
         let join = record == nil || !launch.readsFiles(settings.values) ? nil
             : try launch.configuration(settings, scheme: scheme, reattachOnly: true).launch
-        return { [launch, values = settings.values] isCancelled in
+        return { [launch, values = settings.values, home = HostLaunch.accountHome] isCancelled in
+            let folder = launch.folder(values, home: home)
             do {
-                return PaneStart(launch: plan, input: try launch.input(values, isCancelled: isCancelled))
+                return PaneStart(launch: plan.starting(in: folder), input: try launch.input(values, isCancelled: isCancelled))
             } catch let error as VTError {
                 guard let record, let join, SessionTerminal(record: record).isLive else { throw error }
-                return PaneStart(launch: join)
+                return PaneStart(launch: join.starting(in: folder))
             }
         }
     }

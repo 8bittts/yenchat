@@ -30,16 +30,17 @@ public struct HostLaunch: Sendable {
         self.scale = scale
     }
 
+    @MainActor static var accountHome: String? { getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } }
+
+    /// Everything but the folder, which `folder` finds on the start queue.
     @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme,
                                   isFirst: Bool = false, reattachOnly: Bool = false) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
         let home = account.map { String(cString: $0.pw_dir) }
         let terminal = startedInTerminal
         let shell = (terminal ? inherited["SHELL"] : nil) ?? account.map { String(cString: $0.pw_shell) }
-        let folder = workingDirectory.flatMap(Self.usableFolder) ?? configuredFolder(
-            settings.values, unset: terminal ? FileManager.default.currentDirectoryPath : home)
         let bundle = resources.flatMap(Self.realPath).flatMap { try? ShellResources.inventory(in: $0) }
-        let spec = LaunchSpec(executable: "", arguments: [], environment: childEnvironment, workingDirectory: folder)
+        let spec = LaunchSpec(executable: "", arguments: [], environment: childEnvironment, workingDirectory: nil)
         var identity = Identity.yen(version: version)
         identity.terminfoName = settings.values.term.string
         var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
@@ -61,7 +62,7 @@ public struct HostLaunch: Sendable {
             account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
             hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
             environment: pane.launch.environment, overrides: configuredOverrides(settings.values),
-            workingDirectory: folder)
+            workingDirectory: nil)
         return pane
     }
 
@@ -78,8 +79,14 @@ public struct HostLaunch: Sendable {
         return command.map { .shell($0) } ?? values.command.map(LaunchSpec.LocalCommand.init)
     }
 
+    /// Where the pane starts. A folder on a dead network volume can hold this call for ever.
+    func folder(_ values: ConfigurationValues, home: String?) -> String? {
+        workingDirectory.flatMap(Self.usableFolder) ?? configuredFolder(
+            values, unset: startedInTerminal ? FileManager.default.currentDirectoryPath : home)
+    }
+
     /// A folder that is gone must not stop a new pane (src/termio/Exec.zig start).
-    func configuredFolder(_ values: ConfigurationValues, unset: String?) -> String? {
+    private func configuredFolder(_ values: ConfigurationValues, unset: String?) -> String? {
         switch values.workingDirectory {
         case .path(let path): access(path.string, F_OK) == 0 ? path.string : nil
         case .inherit: nil

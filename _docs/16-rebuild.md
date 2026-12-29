@@ -225,6 +225,7 @@ The cost is therefore the number of matches times the number of pages.
 With 200 MB of scrollback (489 pages of 80 columns), 1 feed took 22 million instructions for 10,000 matches, 98 million for 50,000 and 17 billion for 11 million.
 The last one held the terminal, and with it each key, for many seconds.
 The engine runs the same check under its terminal lock every 24 ms for as long as a search is open (`REFRESH_INTERVAL` in `src/terminal/search/Thread.zig`), so it has the same hold and no limit.
+The limit below is a difference from the engine, which counts every match and wraps to the oldest one.
 
 - The scan stops after the page on which it passes 50,000 matches.
   The find bar then shows no total, and `?` in its place once a match is chosen.
@@ -642,7 +643,8 @@ The direct pane [opens its terminal itself](../yen-vt/Sources/YenVTPTY/yen_vt_pt
 A start uses only a terminal with a new node and tries the next one otherwise.
 Two starts at the same moment can want the same number, and the kernel then answers the loser with its internal errno -6 (`EREDRIVEOPEN`), so that start opens again.
 The app's pane starts its child on a queue of its own, as the engine does, so a slow start holds neither the app nor another pane.
-That queue also reads the files of the `input` setting, which must be regular files, so a named pipe is refused without waiting for a writer.
+That queue also checks the working folder, because a dead network volume may never answer, and a folder that is gone does not stop the pane.
+It reads the files of the `input` setting, which must be regular files, so a named pipe is refused without waiting for a writer.
 Input and size changes before the child exists reach it when it arrives.
 A close cancels a start that has no child yet: it stops a file read at its next part and waits for nothing.
 Once the start opens the terminal, the kernel can already hold a child, so a close waits up to 2 seconds for it on a worker queue and then reports a close without a status.
