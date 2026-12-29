@@ -1,5 +1,6 @@
 import Foundation
 import GhosttyVt
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -119,6 +120,47 @@ struct InspectorOutputTests {
         #expect(read("*******", hidden: true).isEmpty)
         // A gap would tell the length of a password that shows as stars.
         #expect(read("b", hidden: false).map(\.number) == [2])
+    }
+}
+
+/// The recording of a pane, without the pane.
+@MainActor
+struct InspectorOutputLogTests {
+    private final class Flags: Sendable {
+        let readsPassword = Atomic(false), isSecure = Atomic(false)
+    }
+
+    private func recording(_ flags: Flags) throws -> InspectorOutputLog {
+        let log = InspectorOutputLog()
+        try log.turnOn(text: true, readsPassword: { flags.readsPassword.load(ordering: .relaxed) },
+                       isSecure: { flags.isSecure.load(ordering: .relaxed) })
+        return log
+    }
+
+    /// The main thread answers about secure input in its next turn.
+    private func feed(_ output: String, to log: InspectorOutputLog) async throws {
+        Array(output.utf8).withUnsafeBytes { log.feed($0) }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+
+    /// A gap would tell the length of a password that shows as stars.
+    @Test(arguments: ["password", "secure input", "stop"]) func hiddenEventsUseNoNumber(reason: String) async throws {
+        let flags = Flags(), log = try recording(flags)
+        try await feed("a", to: log)
+        flags.readsPassword.store(reason == "password", ordering: .relaxed)
+        flags.isSecure.store(reason == "secure input", ordering: .relaxed)
+        if reason == "stop" {
+            Array("*******\u{7}".utf8).withUnsafeBytes { log.feed($0) }
+            log.stop(.person)
+            log.resume()
+        } else {
+            try await feed("*******\u{7}", to: log)
+        }
+        flags.readsPassword.store(false, ordering: .relaxed)
+        flags.isSecure.store(false, ordering: .relaxed)
+        try await feed("b", to: log)
+        #expect(log.events.map(\.number) == [1, 2])
+        #expect(log.events.map(\.text) == ["'a' (U+61)", "'b' (U+62)"])
     }
 }
 

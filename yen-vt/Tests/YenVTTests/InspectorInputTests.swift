@@ -61,6 +61,16 @@ struct InspectorInputTests {
         #expect(host.pane.recordedKeys.isEmpty)
     }
 
+    /// key.zig label
+    @Test func aKeyWithoutANameShowsItsText() async throws {
+        let host = try await HostFixture.typing()
+        defer { host.pane.close() }
+        host.pane.recordKeys(true) { false }
+        _ = host.pane.send(HostKey(keyCode: 0xffff, action: .press, text: "é"))
+        _ = host.pane.send(HostKey(keyCode: 0xffff, action: .press))
+        #expect(InspectorKey.sections(host.pane.recordedKeys).flatMap(\.rows).map(\.label) == ["Press: unidentified", "Press: é"])
+    }
+
     /// The view tells rows apart by their id, and a newer key must not take the id of an older one.
     @Test func theSameKeyTwiceGivesTwoRowsThatKeepTheirIds() async throws {
         let host = try await HostFixture.typing()

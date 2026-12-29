@@ -186,6 +186,38 @@ struct InspectorPrivacyTests {
         #expect(host.pane.recordedKeys.map(\.text) == ["b"])
     }
 
+    /// An input method can commit a phrase in parts. The app sends each part as a press of key 0 without a release.
+    @Test(arguments: [false, true]) func everyPartOfASecretCompositionIsHidden(firstPartInSecret: Bool) async throws {
+        let secure = Secure(), host = try await recording(Self.echo, secure: secure)
+        defer { host.pane.close() }
+        func commit(_ text: String) { _ = host.pane.send(HostKey(keyCode: 0, action: .press, text: text)) }
+        secure.isOn = true
+        _ = host.pane.send(HostKey(keyCode: 5, action: .press, unshifted: 0x67, composing: true))
+        if firstPartInSecret { commit("한") }
+        secure.isOn = false
+        _ = host.pane.send(HostKey(keyCode: 5, action: .release, unshifted: 0x67))
+        if !firstPartInSecret { commit("한") }
+        _ = host.pane.send(HostKey(keyCode: 15, action: .press, unshifted: 0x72, composing: true))
+        commit("글")
+        #expect(host.pane.recordedKeys.isEmpty)
+        _ = host.pane.send(.letter("b"))
+        #expect(host.pane.recordedKeys.map(\.text) == ["b"])
+    }
+
+    /// The panel can open while the program is in the middle of a sequence.
+    @Test func theRestOfASequenceIsNotShownAsText() async throws {
+        let host = try HostFixture(#"stty raw -echo; printf 'READY\033]2;title'; dd bs=1 count=1 2>/dev/null; printf 'more\007'; exec cat -u"#)
+        defer { host.pane.close() }
+        host.pane.start()
+        try #require(await shows("READY", host))
+        host.pane.recordOutput(true, text: true) { false }
+        host.pane.send(text: "1")
+        #expect(await host.until { host.recorder.events.contains { if case .title("title1more") = $0 { true } else { false } } })
+        host.pane.send(text: "x")
+        #expect(await host.until { text(host).hasSuffix("x") })
+        #expect(text(host) == "x")
+    }
+
     @Test func aClosedPaneKeepsNothing() async throws {
         let host = try await recording(Self.echo), pane = try #require(host.pane.pane)
         type("ab", host)
