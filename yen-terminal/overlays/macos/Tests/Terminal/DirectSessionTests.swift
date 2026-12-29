@@ -160,6 +160,30 @@ struct DirectSessionTests {
         }
     }
 
+    /// The words of a language setting, and the region of the account when it is not the one of this Mac.
+    @Test(arguments: [
+        (["LANG": ""], "en_US"), (["LANG": ""], "de_DE"), (["LANG": ""], "en_DE"), (["LANG": ""], "zh_Hans_CN"),
+        (["LANG": "fr_FR.UTF-8"], "en_US"), (["LANG": "nonsense"], "de_DE"), (["LANG": "", "LC_ALL": "it_IT.UTF-8"], "en_DE"),
+        (["LANG": "", "LC_ALL": "nonsense"], "en_US")
+    ])
+    func theAppStartsItsProcessAsTheEngineDoes(_ language: [String: String], _ region: String) throws {
+        func start(_ by: String) throws -> String {
+            let child = Process(), output = Pipe()
+            child.executableURL = Bundle.main.executableURL
+            child.arguments = ["--start-process", by, "-AppleLocale", region]
+            child.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("LC_") }.merging(language) { $1 }
+            child.standardOutput = output
+            try child.run()
+            let data = try #require(try output.fileHandleForReading.readToEnd())
+            child.waitUntilExit()
+            #expect(child.terminationStatus == 0)
+            return String(decoding: data, as: UTF8.self)
+        }
+        let engine = try start("engine")
+        #expect(engine.contains("LANG=") && engine.contains("SIGPIPE=ignored"))
+        #expect(try start("app") == engine)
+    }
+
     @Test(arguments: ["zsh", "bash"]) func theFirstPromptIsTheSame(_ shell: String) async throws {
         let home = try Home()
         var screens: [String] = []

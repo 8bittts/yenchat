@@ -2,6 +2,7 @@ import AppKit
 import Testing
 @testable import YEN
 import YENKit
+import YenVT
 
 /// Keeps the person's screen and clipboard as they are while the app's own windows run: each window
 /// stays fully transparent, no call can activate the app, change its Dock icon or start full screen,
@@ -65,6 +66,20 @@ if CommandLine.arguments.dropFirst().first == "--read-config" {
     precondition(YEN.initialize(count: Int(CommandLine.argc) - 1, arguments: CommandLine.unsafeArgv + 1), "yen_init failed")
     let answers = try MainActor.assumeIsolated { try JSONEncoder().encode(TypedConfigTests.answers()) }
     print(String(decoding: answers, as: UTF8.self))
+    exit(0)
+}
+if CommandLine.arguments.dropFirst().first == "--start-process" {
+    if CommandLine.arguments[2] == "engine" {
+        precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
+    } else {
+        ProcessStart.run()
+    }
+    var limit = rlimit()
+    getrlimit(RLIMIT_NOFILE, &limit)
+    let pipe = signal(SIGPIPE, SIG_DFL)
+    let ignored = unsafeBitCast(pipe, to: Int.self) == unsafeBitCast(SIG_IGN, to: Int.self)
+    print("LANG=\(getenv("LANG").map { String(cString: $0) } ?? "none") locale=\(String(cString: setlocale(LC_ALL, nil)))",
+          "files=\(limit.rlim_cur) SIGPIPE=\(ignored ? "ignored" : "default")")
     exit(0)
 }
 precondition(YEN.initialize(count: 1, arguments: CommandLine.unsafeArgv), "yen_init failed")
