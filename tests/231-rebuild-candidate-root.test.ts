@@ -76,6 +76,7 @@ import {
 } from "../scripts/rebuild/lib/candidate-root-build";
 import {
 	type CandidateControls,
+	type CandidateRecord,
 	codeFindings,
 	REQUIRED_CONTROLS,
 	recordFindings,
@@ -832,7 +833,10 @@ describe("record judge", () => {
 		members: 277,
 		members_only_one_side: 0,
 	};
-	const record = () => ({
+	type EngineReceipt = CandidateRecord & {
+		engine: NonNullable<CandidateRecord["engine"]>;
+	};
+	const record = (): EngineReceipt => ({
 		commit: COMMIT,
 		host_inputs: { ...inputs },
 		vendored_pins_sha256: vendoredPinsSha256(PINS),
@@ -855,7 +859,7 @@ describe("record judge", () => {
 			},
 		},
 		unregistered: "unregistered=2 remaining=0",
-		isolation_failures: [] as string[],
+		isolation_failures: [],
 	});
 	const controls = (): CandidateControls => ({
 		bundle_manifest_sha256: "m",

@@ -7,7 +7,16 @@ import { vendoredPinsSha256 } from "./build-root";
 import { ENGINE_LIBRARY } from "./candidate-root";
 import type { CodeDifference } from "./engine-code";
 import type { HostInputs } from "./host-inputs";
+import { type LibraryRecord, libraryRecordFindings } from "./released-library";
 import type { EngineDecl } from "./tracked-host";
+import type { VTPin } from "./vt-static";
+
+interface EngineRecord {
+	admission: { library: string; findings: string[] };
+	files: { path: string; size: number; sha256: string }[];
+	/** How a rebuilt library differs from the declared one (`86`): section sizes and code bytes per member. */
+	library_difference?: unknown;
+}
 
 /** What the committed receipt holds that the judge reads. */
 export interface CandidateRecord {
@@ -17,12 +26,10 @@ export interface CandidateRecord {
 	vendored_pins_sha256?: string;
 	steps: { step: string; marker: string }[];
 	bundle: { files: number; manifest_sha256: string; yen_commit: string };
-	engine: {
-		admission: { library: string; findings: string[] };
-		files: { path: string; size: number; sha256: string }[];
-		/** How a rebuilt library differs from the declared one (`86`): section sizes and code bytes per member. */
-		library_difference?: unknown;
-	};
+	/** The engine that the root built, or null in a candidate without it. */
+	engine: EngineRecord | null;
+	/** The released library of a candidate without the engine. */
+	library?: LibraryRecord;
 	unregistered: string;
 	isolation_failures: string[];
 }
@@ -133,14 +140,17 @@ export function differenceFindings(difference: unknown): string[] {
 	return out;
 }
 
-function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
+function engineRecordFindings(
+	engine: EngineRecord,
+	decl: EngineDecl,
+): string[] {
 	const out: string[] = [];
-	const { library, findings } = r.engine.admission;
+	const { library, findings } = engine.admission;
 	if (!["equal", "structure"].includes(library) || findings.length > 0)
 		out.push(`the engine was not admitted (${library})`);
 	if (library === "structure")
-		out.push(...differenceFindings(r.engine.library_difference));
-	const recorded = new Map(r.engine.files.map((x) => [x.path, x]));
+		out.push(...differenceFindings(engine.library_difference));
+	const recorded = new Map(engine.files.map((x) => [x.path, x]));
 	for (const f of decl.files) {
 		const built = recorded.get(f.path);
 		// A library admitted by structure differs by definition; the admission covers it.
@@ -149,9 +159,22 @@ function engineRecordFindings(r: CandidateRecord, decl: EngineDecl): string[] {
 		else if (compared && (built.sha256 !== f.sha256 || built.size !== f.size))
 			out.push(`the recorded engine's ${f.path} is not the declared file`);
 	}
-	if (r.engine.files.length !== decl.files.length)
+	if (engine.files.length !== decl.files.length)
 		out.push("the recorded engine holds another number of files");
 	return out;
+}
+
+/** Exactly one terminal engine stands in a receipt, and it is the one this tree pins. */
+function terminalFindings(
+	{ engine, library }: CandidateRecord,
+	decl: EngineDecl,
+	vt: VTPin,
+): string[] {
+	if (engine && library)
+		return ["the receipt names both the engine and the released library"];
+	if (engine) return engineRecordFindings(engine, decl);
+	if (library) return libraryRecordFindings(library, vt);
+	return ["the receipt names no terminal engine"];
 }
 
 function controlFindings(c: CandidateControls): string[] {
@@ -174,6 +197,7 @@ function controlFindings(c: CandidateControls): string[] {
  * Why a receipt alone is no evidence for this tree: other host inputs than
  * the tree holds, a commit, source step and bundle stamp that disagree, an
  * engine that was not admitted or differs outside its debug sections, a
+ * released library that is not the pinned one or not the app's only engine, a
  * LaunchServices record left behind, or an isolation failure. The host inputs
  * digest is what binds the receipt to the tree: the commit the root fetched
  * need not be a commit of this branch.
@@ -182,6 +206,7 @@ export function rootFindings(
 	r: CandidateRecord,
 	current: HostInputs,
 	decl: EngineDecl,
+	vt: VTPin,
 	pins: string,
 ): string[] {
 	const out = [...commitFindings(r)];
@@ -194,7 +219,7 @@ export function rootFindings(
 		r.host_inputs.files !== current.files
 	)
 		out.push("the root was built from other host inputs than this tree holds");
-	out.push(...engineRecordFindings(r, decl));
+	out.push(...terminalFindings(r, decl, vt));
 	if (!/^unregistered=\d+ remaining=0$/.test(r.unregistered))
 		out.push("the LaunchServices cleanup left a record");
 	if (r.isolation_failures.length > 0) out.push("the root's isolation failed");
@@ -237,11 +262,12 @@ export function recordFindings(input: {
 	controls: CandidateControls;
 	current: HostInputs;
 	decl: EngineDecl;
+	vt: VTPin;
 	/** The vendor pins of the record's commit. */
 	pins: [string, string][];
 }): string[] {
-	const { record: r, audit, controls, current, decl, pins } = input;
-	const out = rootFindings(r, current, decl, vendoredPinsSha256(pins));
+	const { record: r, audit, controls, current, decl, vt, pins } = input;
+	const out = rootFindings(r, current, decl, vt, vendoredPinsSha256(pins));
 	if (audit.findings.length > 0) out.push("the audit holds findings");
 	if (audit.bundle_manifest_sha256 !== r.bundle.manifest_sha256)
 		out.push("the audit read another bundle than the receipt");
