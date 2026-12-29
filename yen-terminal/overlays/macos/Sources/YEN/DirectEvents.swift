@@ -200,7 +200,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
             guard let undo = view.undoManager, undo.canRedo else { return false }
             undo.redo()
         case .focusWindow(let next): return focusWindow(next: next)
-        case .inspector: return false
+        case .inspector(let mode): view.inspectorVisible = mode == .show || (mode == .toggle && !view.inspectorVisible)
         case .copy(let contents, let clipboard):
             return Self.board(clipboard).take(contents, write: setPasteboardData)
         case .paste(let clipboard):

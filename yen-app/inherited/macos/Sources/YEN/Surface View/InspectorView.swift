@@ -29,7 +29,7 @@ extension YEN {
                     SplitView(.vertical, $split, dividerColor: yen.config.splitDividerColor, left: {
                         SurfaceWrapper(surfaceView: surfaceView, isSplit: isSplit)
                     }, right: {
-                        InspectorViewRepresentable(surfaceView: surfaceView)
+                        inspector
                             .focused($inspectorFocus)
                             .focusedValue(\.yenSurfaceView, surfaceView)
                     }, onEqualize: {
@@ -51,6 +51,18 @@ extension YEN {
                     YEN.moveFocus(to: surfaceView)
                 }
             }
+        }
+
+        @ViewBuilder private var inspector: some View {
+            #if DEBUG && YEN_VT_DEBUG
+            if let direct = surfaceView.surfaceModel as? YEN.DirectSurface {
+                DirectInspectorView(pane: direct.host)
+            } else {
+                InspectorViewRepresentable(surfaceView: surfaceView)
+            }
+            #else
+            InspectorViewRepresentable(surfaceView: surfaceView)
+            #endif
         }
 
         private func onControlInspector(_ notification: SwiftUI.Notification) {

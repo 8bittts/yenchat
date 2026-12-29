@@ -26,6 +26,16 @@ extension HostPane {
     public func send(_ key: HostKey) -> Bool {
         guard let pane = start() else { return false }
         let input = keys.sequence.remapped(key.input)
+        guard keyLog != nil, !keyRecordingIsPaused else {
+            keyLog?.skip(input)
+            return send(key, as: input, to: pane)
+        }
+        keyLog?.begin(input)
+        defer { keyLog?.finish() }
+        return send(key, as: input, to: pane)
+    }
+
+    private func send(_ key: HostKey, as input: KeyInput, to pane: Pane) -> Bool {
         switch dispatch(key.input, encoded: input, to: pane) {
         case .consumed, .closed: return true
         case .ignored: return false
@@ -35,7 +45,9 @@ extension HostPane {
         attempt {
             if try pane.keyboardLocked() { return used = true }
             try followKey(input, pane)
-            used = try !pane.send(key: input).isEmpty
+            let bytes = try pane.send(key: input)
+            keyLog?.sent(bytes)
+            used = !bytes.isEmpty
         }
         if used, processExited { _ = delegate?.panePerform(.closePane) }
         return used
@@ -47,7 +59,11 @@ extension HostPane {
             if keys.consumedLeaders.remove(physical) != nil { return .consumed }
             if let index = keys.pendingLeaders.firstIndex(where: { $0.key == event.key }) {
                 keys.pendingLeaders.remove(at: index)
-                attempt { keys.queued += try pane.encode(key: input) }
+                attempt {
+                    let bytes = try pane.encode(key: input)
+                    keyLog?.sent(bytes)
+                    keys.queued += bytes
+                }
                 return .consumed
             }
         } else if event.action == .press {
@@ -58,9 +74,12 @@ extension HostPane {
         var result = BindingResolution(.proceed)
         attempt {
             result = try cursor.dispatch(event, everywhere: { action, cursor in
-                self.sharing(&cursor) { self.performEverywhere(action) }
+                self.keyLog?.ran(action.name)
+                return self.sharing(&cursor) { self.performEverywhere(action) }
             }, perform: { action, cursor in
-                self.sharing(&cursor) { self.perform(action) ? .performed : .unavailable }
+                let done = self.sharing(&cursor) { self.perform(action) }
+                if done { self.keyLog?.ran(action.name) }
+                return done ? .performed : .unavailable
             })
         }
         keys.sequence = cursor
@@ -70,7 +89,11 @@ extension HostPane {
             if !keys.pendingLeaders.contains(where: { $0.key == event.key }) {
                 keys.pendingLeaders.append(input)
             }
-            attempt { keys.queued += try pane.encode(key: input) }
+            attempt {
+                let bytes = try pane.encode(key: input)
+                keyLog?.sent(bytes)
+                keys.queued += bytes
+            }
             keys.shown = true
             if let leader = cursor.leader { delegate?.paneSent(.keySequence(HostTrigger(leader))) }
         case .flush: flushLeaders()

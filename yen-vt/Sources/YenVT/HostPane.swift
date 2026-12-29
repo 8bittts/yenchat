@@ -45,6 +45,8 @@ public final class HostPane {
     var effects = HostEffects()
     /// Where the app last put the pointer; negative outside the pane.
     var pointer = CGPoint(x: -1, y: -1)
+    /// Nil while no inspector is open.
+    var keyLog: InspectorKeyLog?
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
@@ -196,6 +198,7 @@ public final class HostPane {
 
     private func end() {
         ended = true
+        keyLog = nil
         deadline?.cancel()
         closed(true)
     }
@@ -208,6 +211,7 @@ public final class HostPane {
         watchPasswordPrompt()
         content?.removeFromSuperview()
         content = nil
+        keyLog = nil
         session.requestClose()
     }
 

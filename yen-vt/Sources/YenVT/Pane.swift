@@ -234,7 +234,7 @@ public final class Pane: @unchecked Sendable {
     public var exitStatus: ProcessExit? { process.exit }
     public var bytesRead: Int { process.totalBytesRead }
     public var foregroundProcessGroup: pid_t { process.foregroundProcessGroup }
-    var readsPassword: Bool { process.readsPassword }
+    var readsPassword: Bool? { process.readsPassword }
 
     /// Wait until the exit status is available and its event is queued. Output can still be in flight.
     public func waitForExit(timeout: TimeInterval) -> Bool {
