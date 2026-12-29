@@ -168,7 +168,7 @@ struct LiveSearchTests {
         #expect(waitUntil(20) { bar.last?.total == 0 })
         let without = try frames()
         #expect(bar.find("a", in: pane))
-        #expect(waitUntil(60) { bar.last?.total == 60_000 * 19 })
+        #expect(waitUntil(60) { bar.shown.withLock { $0.count > 2 } && bar.last?.total == nil })
         let with = try frames()
         print("FRAMES without \(without) with \(with)")
         #expect(with < without * 3)
@@ -193,6 +193,38 @@ struct LiveSearchTests {
         let oldest = try #require(bar.last?.selected)
         // The last page can add as many matches as it has cells.
         #expect(oldest >= 50_000 && oldest < 150_000)
+    }
+
+    /// The library scans both screens but tells only the count of the one in use.
+    @Test func theOtherScreenDoesNotHideAFullScan() throws {
+        let pane = try pane("", rows: 24)
+        defer { pane.close() }
+        for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(10) { bar.shown.withLock { $0.count > 1 } && bar.last?.total == nil })
+        usleep(400_000)
+        let before = pane.core.perform { _ in pane.find.feeds }
+        pane.writeOutput("\u{1b}[?1049h\u{1b}[Hcat")
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 1, selected: nil) })
+        usleep(400_000)
+        // One look at the new screen, and no more of the scan that stopped.
+        #expect(pane.core.perform { _ in pane.find.feeds } == before + 1)
+        pane.writeOutput("\u{1b}[?1049l")
+        #expect(waitUntil(5) { bar.last?.total == nil })
+        #expect(pane.find.select(next: false))
+        #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
+        #expect(try #require(bar.last?.selected) < 150_000)
+    }
+
+    @Test func aSearchThatStartsOnTheOtherScreenFindsBoth() throws {
+        let pane = try pane(String(repeating: "cat\r\n", count: 3000) + "\u{1b}[?1049h\u{1b}[Hcat cat")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 2 })
+        pane.writeOutput("\u{1b}[?1049l")
+        #expect(waitUntil(5) { bar.last?.total == 3000 })
     }
 
     /// Output adds matches to a finished scan too, so the scan starts again when it holds too many.

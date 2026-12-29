@@ -170,7 +170,10 @@ public final class Pane: @unchecked Sendable {
         effects.prompts = core.prompts
         effects.passwords = core.passwords
         core.selectionChanged = { sink.send(.selectionChanged) }
-        core.written = { [effects] in effects.settle() }
+        core.written = { [effects, weak find] in
+            effects.settle()
+            find?.changed()
+        }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in

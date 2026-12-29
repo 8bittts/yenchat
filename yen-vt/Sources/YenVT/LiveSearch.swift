@@ -2,7 +2,7 @@ import Foundation
 import GhosttyVt
 import Synchronization
 
-/// What the find bar shows. Index 0 is the newest match.
+/// What the find bar shows. Index 0 is the newest match. A scan that stopped at its limit has no total.
 struct SearchProgress: Sendable, Equatable {
     var total: Int?
     var selected: Int?
@@ -24,6 +24,8 @@ final class LiveSearch: @unchecked Sendable {
         var report: @Sendable (SearchProgress) -> Void = { _ in }
         var shown = SearchProgress()
         var chosen: Cells?
+        var catchesUp = false
+        var pause = LiveSearch.pause
     }
 
     /// The first and the last cell of a match, by page.
@@ -38,14 +40,23 @@ final class LiveSearch: @unchecked Sendable {
         }
     }
 
+    /// Each feed of a finished scan, and each selection, checks every match against the page list while it holds
+    /// the terminal (src/terminal/search/screen.zig pruneHistory). _docs/16-rebuild.md has the measured cost.
+    private static let limit = 50_000
+    private static let pause = Duration.milliseconds(100)
+
     private let core: TerminalCore
     private let redraw: @Sendable () -> Void
     private let mailbox = Mutex(Mailbox())
     private let queue = DispatchQueue(label: "yen-vt.find", qos: .userInitiated)
-    // Guards the handle. Take the terminal queue before this lock, never the other way.
-    private let lock = NSLock()
+    // Owned by the scan queue.
     private var handle: GhosttySearch?
+    /// How many matches the scan had when it first came to rest.
+    private var rest: Int?
+    private var stopped = false
+    private var alternate = false
     // Owned by the terminal queue.
+    private var seen: UInt64?
     private(set) var rowLookups = 0
     private(set) var feeds = 0
 
@@ -60,21 +71,17 @@ final class LiveSearch: @unchecked Sendable {
 
     /// Search for a text, or end the search with an empty one. Answers false when there is nothing to end.
     func find(_ needle: String, report: @escaping @Sendable (SearchProgress) -> Void) -> Bool {
-        let ran = mailbox.withLock { box in
+        post(.needle(needle)) { box in
             guard !needle.isEmpty || !box.needle.isEmpty else { return false }
             box.needle = needle
             box.report = report
             return true
         }
-        if ran { post(.needle(needle)) }
-        return ran
     }
 
     /// Move to the next older match, or to the next newer one. Answers false without a search.
     func select(next: Bool) -> Bool {
-        guard isActive else { return false }
-        post(.select(next: next))
-        return true
+        post(.select(next: next)) { !$0.needle.isEmpty }
     }
 
     var isActive: Bool { mailbox.withLock { !$0.needle.isEmpty } }
@@ -87,7 +94,7 @@ final class LiveSearch: @unchecked Sendable {
     func highlights() -> [Int: [SearchHighlight]] {
         let (needle, chosen) = mailbox.withLock { ($0.needle, $0.chosen) }
         guard !needle.isEmpty else { return [:] }
-        defer { post(.catchUp) }
+        if core.compressionActivity() != seen { changed() }
         let found = try? core.onQueue("search_feed") { t in
             var view: GhosttySearch?
             defer { ghostty_search_free(view) }
@@ -107,18 +114,35 @@ final class LiveSearch: @unchecked Sendable {
         }
     }
 
+    /// Call it on the terminal queue after output. The scan reads the terminal again a little later, and it
+    /// leaves the terminal free for at least 10 times as long as its last read held it.
+    func changed() {
+        let pause = mailbox.withLock { box -> Duration? in
+            guard !box.needle.isEmpty, !box.catchesUp else { return nil }
+            box.catchesUp = true
+            return box.pause
+        }
+        guard let pause else { return }
+        queue.asyncAfter(deadline: .now() + pause / .seconds(1)) { [weak self] in self?.post(.catchUp) { _ in true } }
+    }
+
     // MARK: Scan queue
 
-    private func post(_ command: Command) {
-        let start = mailbox.withLock { box in
-            if command != .catchUp || !box.commands.contains(.catchUp) { box.commands.append(command) }
+    /// Queue a command unless `accept` refuses it. Both happen in one step, so no command overtakes the needle.
+    @discardableResult
+    private func post(_ command: Command, _ accept: (inout Mailbox) -> Bool) -> Bool {
+        let (accepted, starts) = mailbox.withLock { box in
+            guard accept(&box) else { return (false, false) }
+            box.commands.append(command)
             defer { box.running = true }
-            return !box.running
+            return (true, !box.running)
         }
-        guard start else { return }
-        queue.async { [weak self] in
-            while self?.step() == true {}
+        if starts {
+            queue.async { [weak self] in
+                while self?.step() == true {}
+            }
         }
+        return accepted
     }
 
     /// One command or one bounded part of the scan. Answers false when nothing is left to do.
@@ -140,49 +164,91 @@ final class LiveSearch: @unchecked Sendable {
     private func run(_ command: Command) throws {
         switch command {
         case .needle(let text):
-            try core.perform { t in
-                if handle == nil { try vt(ghostty_search_new(nil, &handle, t), "search_new") }
-                try locked { try Self.set(text, on: $0) }
-            }
-            if text.isEmpty { report(SearchProgress()) }
+            try start(text)
         case .select(let next):
             _ = try core.perform { _ in
-                try locked { handle in
-                    try vtValue(next ? ghostty_search_select_next(handle) : ghostty_search_select_prev(handle),
-                                "search_select")
-                }
+                alternate = try core.onAlternateScreen()
+                return try vtValue(next ? ghostty_search_select_next(handle) : ghostty_search_select_prev(handle), "search_select")
             }
-        case .catchUp: return try feed()
+        case .catchUp:
+            return try core.perform { _ in
+                defer { mailbox.withLock { $0.catchesUp = false } }
+                if isActive { try feed() }
+            }
         }
         redraw()
     }
 
+    private func start(_ needle: String) throws {
+        (rest, stopped) = (nil, false)
+        try core.perform { t in
+            if handle == nil { try vt(ghostty_search_new(nil, &handle, t), "search_new") }
+            guard let handle else { throw VTError.host("No search was created") }
+            try Self.set(needle, on: handle)
+            if needle.isEmpty { report(SearchProgress()) } else { try feed() }
+        }
+    }
+
+    /// Forget every match, also the chosen one, and scan from the newest row again.
+    private func startAgain() throws {
+        core.perform { _ in
+            ghostty_search_free(handle)
+            handle = nil
+        }
+        try start(mailbox.withLock { $0.needle })
+    }
+
     private func advance() throws -> Bool {
         guard isActive else { return false }
+        // Each feed has already searched all of the other screen, and the total leaves out the main one.
+        guard !alternate else {
+            try reportMatches(total: total())
+            return false
+        }
         var status = GHOSTTY_SEARCH_STATUS_RUNNING
-        try locked { try vt(ghostty_search_tick($0, &status), "search_tick") }
-        if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED {
-            try feed()
+        // Without a tick the feeds only read the newest page, and they check no match.
+        if stopped {
+            try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_STATUS, &status), "search_get(STATUS)")
+        } else {
+            try vt(ghostty_search_tick(handle, &status), "search_tick")
         }
-        let (progress, chosen) = try locked { handle in
-            var total = 0, selected = 0
-            var match = GhosttySelection()
-            try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &total), "search_get(TOTAL_MATCHES)")
-            let some = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_INDEX, &selected),
-                                   "search_get(SELECTED_INDEX)")
-            let chosen = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &match),
-                                     "search_get(SELECTED_MATCH)") ? Cells(match) : nil
-            return (SearchProgress(total: total, selected: some ? selected : nil), chosen)
+        let total = try total()
+        if let rest, total > rest + Self.limit {
+            try startAgain()
+            return true
         }
-        report(progress, chosen: chosen)
-        return status != GHOSTTY_SEARCH_STATUS_COMPLETE
+        stopped = status != GHOSTTY_SEARCH_STATUS_COMPLETE && total > Self.limit
+        if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED, !stopped { try feed() }
+        try reportMatches(total: stopped ? nil : total)
+        let done = stopped || status == GHOSTTY_SEARCH_STATUS_COMPLETE
+        if done, rest == nil { rest = total }
+        return !done
     }
 
     private func feed() throws {
-        try core.perform { _ in
+        let time = try core.perform { _ in
             feeds += 1
-            try locked { try vt(ghostty_search_feed($0), "search_feed") }
+            alternate = try core.onAlternateScreen()
+            defer { seen = core.compressionActivity() }
+            return try ContinuousClock().measure { try vt(ghostty_search_feed(handle), "search_feed") }
         }
+        mailbox.withLock { $0.pause = max(Self.pause, time * 10) }
+    }
+
+    private func total() throws -> Int {
+        var total = 0
+        try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &total), "search_get(TOTAL_MATCHES)")
+        return total
+    }
+
+    private func reportMatches(total: Int?) throws {
+        var selected = 0
+        var match = GhosttySelection()
+        let some = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_INDEX, &selected),
+                               "search_get(SELECTED_INDEX)")
+        let chosen = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &match),
+                                 "search_get(SELECTED_MATCH)") ? Cells(match) : nil
+        report(SearchProgress(total: total, selected: some ? selected : nil), chosen: chosen)
     }
 
     private func report(_ progress: SearchProgress, chosen: Cells? = nil) {
@@ -192,13 +258,6 @@ final class LiveSearch: @unchecked Sendable {
         }
         report?(progress)
         if report != nil || moved { redraw() }
-    }
-
-    private func locked<T>(_ body: (GhosttySearch) throws -> T) throws -> T {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let handle else { throw VTError.host("No search was created") }
-        return try body(handle)
     }
 
     // MARK: Matches

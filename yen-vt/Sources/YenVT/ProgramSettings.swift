@@ -104,7 +104,8 @@ final class HistoryCompression {
     }
 }
 
-private extension TerminalCore {
+extension TerminalCore {
+    /// It changes with the pages of the main screen: with a new page, a resize or a scroll, but not with each cell.
     func compressionActivity() -> UInt64? {
         perform { t in
             var activity: UInt64 = 0
@@ -112,7 +113,7 @@ private extension TerminalCore {
         }
     }
 
-    func compressStep() -> GhosttyTerminalCompressionResult? {
+    fileprivate func compressStep() -> GhosttyTerminalCompressionResult? {
         perform { t in
             var result = GHOSTTY_TERMINAL_COMPRESSION_RESULT_COMPLETE
             return ghostty_terminal_compress(t, GHOSTTY_TERMINAL_COMPRESSION_MODE_INCREMENTAL, &result) == GHOSTTY_SUCCESS
