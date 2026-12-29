@@ -14,11 +14,24 @@ import { signedRelease } from "../../49-vendor-vt";
 import { factsOf } from "../68-linked-engines";
 import { shaderLibraryReady } from "../141-shader-library";
 import { mustRun, REPO_ROOT } from "./host";
-import { classify, type FileFacts, type Surfaces } from "./linked-engines";
+import {
+	classify,
+	type Family,
+	type FileFacts,
+	type Surfaces,
+} from "./linked-engines";
 import { vtConditions } from "./vt-debug";
 import { assertCopy, headerDigest, verifyInput } from "./vt-inputs";
 
-const PIN = join(REPO_ROOT, "yen-vt/vt-inputs.json");
+/** The pins of the released library. */
+export const VT_PIN = "yen-vt/vt-inputs.json";
+/** The macOS files in the unpacked release. */
+export const SLICE = "ghostty-vt.xcframework/macos-arm64_x86_64";
+/** The folder of the static libraries in a work folder of 54, and the unpacked release in it. */
+export const STATIC_DIR = "vt";
+export const RELEASE_DIR = `${STATIC_DIR}/release`;
+/** The one framework that the app ships. */
+const FRAMEWORKS = ["@rpath/Sparkle.framework/Versions/B/Sparkle"];
 const TARGET = ["-target", "arm64-apple-macosx27.0"];
 const SHA256SUMS = "SHA256SUMS";
 
@@ -28,16 +41,22 @@ export interface StaticLink {
 	archives: string[];
 }
 
-interface Pin {
+export interface VTPin {
 	version: string;
 	publicKey: string;
 	signed: Record<string, { sha256: string; signature: string }>;
 	macos: { library: string; headers: string };
 }
 
-/** The macOS slice of the pinned release, from `VT_RELEASE` or the vendor cache. */
-function releaseSlice(pin: Pin, work: string): string {
-	const zip = `ghostty-vt-${pin.version}.xcframework.zip`;
+export const vtPin = (root = REPO_ROOT): VTPin =>
+	JSON.parse(readFileSync(join(root, VT_PIN), "utf8"));
+
+export const releaseZip = (pin: VTPin): string =>
+	`ghostty-vt-${pin.version}.xcframework.zip`;
+
+/** Unpack the pinned release, from `VT_RELEASE` or the vendor cache, into `work/release` and return its macOS files. */
+export function releaseSlice(pin: VTPin, work: string): string {
+	const zip = releaseZip(pin);
 	const from =
 		process.env.VT_RELEASE ||
 		signedRelease(pin.version, pin.publicKey, [zip, `${zip}.minisig`]);
@@ -55,7 +74,7 @@ function releaseSlice(pin: Pin, work: string): string {
 		}
 	}
 	mustRun("/usr/bin/unzip", ["-q", join(copy, zip), "-d", copy]);
-	const slice = join(copy, "ghostty-vt.xcframework/macos-arm64_x86_64");
+	const slice = join(copy, SLICE);
 	assertCopy(slice);
 	verifyInput(join(slice, "libghostty-vt.a"), pin.macos.library);
 	assert.equal(headerDigest(join(slice, "Headers")), pin.macos.headers);
@@ -65,7 +84,7 @@ function releaseSlice(pin: Pin, work: string): string {
 /** Build libYenVT.a in the empty folder `work` and name what an app links and includes. */
 export async function buildStatic(work: string): Promise<StaticLink> {
 	mkdirSync(work);
-	const pin = JSON.parse(readFileSync(PIN, "utf8")) as Pin;
+	const pin = vtPin();
 	const slice = releaseSlice(pin, work);
 	const shader = await shaderLibraryReady();
 	const sources = join(work, "Sources");
@@ -148,6 +167,18 @@ export function staticSettings(link: StaticLink): string[] {
 /** The facts of an app without the engine, whose hidden functions count. */
 export const staticFacts = (path: string, name: string): FileFacts =>
 	factsOf(path, name, "app-main", path, true);
+
+/** The engines of a built app and why they are not the released library alone. */
+export function staticApp(
+	app: string,
+	names: Surfaces,
+): { engines: Family[]; findings: string[] } {
+	const facts = staticFacts(join(app, "Contents/MacOS/yen"), "yen");
+	return {
+		engines: classify(facts, names).families,
+		findings: staticFindings(facts, names, FRAMEWORKS),
+	};
+}
 
 /** Why an executable does not hold the released library as its only engine; `own` names the frameworks its bundle ships. */
 export function staticFindings(

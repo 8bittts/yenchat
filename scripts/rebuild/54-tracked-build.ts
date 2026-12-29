@@ -93,9 +93,9 @@ import {
 } from "./lib/vt-debug";
 import {
 	buildStatic,
+	STATIC_DIR,
 	type StaticLink,
-	staticFacts,
-	staticFindings,
+	staticApp,
 	staticSettings,
 } from "./lib/vt-static";
 
@@ -532,7 +532,7 @@ export function writeStaticProject(work: string, model: ProjectModel): string {
 
 /** Build the static libraries of a build without the engine, in the work folder. */
 async function staticLibrary(work: string): Promise<StaticLink> {
-	const dir = join(work, "vt");
+	const dir = join(work, STATIC_DIR);
 	rmSync(dir, { recursive: true, force: true });
 	const library = await buildStatic(dir);
 	console.log(`RAN|tracked-build|static library version=${library.version}`);
@@ -541,13 +541,8 @@ async function staticLibrary(work: string): Promise<StaticLink> {
 
 /** Refuse a built app that holds another engine than the released library. */
 function checkStaticApp(work: string, config: string): void {
-	const main = join(
-		work,
-		`dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`,
-	);
-	const findings = staticFindings(staticFacts(main, "yen"), surfaces(), [
-		"@rpath/Sparkle.framework/Versions/B/Sparkle",
-	]);
+	const app = join(work, `dd/Build/Products/${config}/YEN.app`);
+	const { findings } = staticApp(app, surfaces());
 	if (findings.length > 0)
 		throw new Error(`static link refused: ${findings.join("; ")}`);
 	console.log("RAN|tracked-build|engine=release-static findings=0");
