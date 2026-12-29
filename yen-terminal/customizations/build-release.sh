@@ -40,6 +40,8 @@ for arg in "$@"; do
             ;;
         --without-engine)
             WITHOUT_ENGINE=true
+            # Each gate that needs the engine tree prints its own SKIP line.
+            export YEN_ALLOW_MISSING_VENDOR_TREE=1
             ;;
         --help|-h)
             echo "Usage: ./customizations/build-release.sh [--build-only] [--local] [--skip-vendor] [--without-engine]"
