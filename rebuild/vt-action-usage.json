@@ -549,7 +549,6 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectSurfaceTests.theInspectorActionShowsAndHidesIt",
 			"DirectWindowTests.theInspectorActionShowsThePanelsOfADirectPane",
