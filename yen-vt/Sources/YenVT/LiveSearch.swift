@@ -31,12 +31,11 @@ final class LiveSearch: @unchecked Sendable {
     /// The first and the last cell of a match, by page.
     private struct Cells: Equatable {
         let start, end: PageRow
-        let columns: [UInt16]
+        let first, last: UInt16
 
         init(_ match: GhosttySelection) {
-            start = PageRow(match.start)
-            end = PageRow(match.end)
-            columns = [match.start.x, match.end.x]
+            (start, end) = (PageRow(match.start), PageRow(match.end))
+            (first, last) = (match.start.x, match.end.x)
         }
     }
 

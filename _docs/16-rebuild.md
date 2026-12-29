@@ -232,6 +232,7 @@ The engine runs the same check under its terminal lock every 24 ms for as long a
 - A scan that gains 50,000 more matches from output starts again from the newest row and forgets the chosen match.
 - Output and changed pages feed the scan after 100 ms at the earliest, and after 10 times the length of the last feed if that is longer.
 - Each frame looks for the matches in view by itself, so the marks are complete whatever the scan has found.
+  It pays for the matches on the 1 or 2 pages in view, so only a short text that fills them, such as 1 letter, makes it slow.
 
 **Key bindings.**
 The [lookup](../yen-vt/Sources/YenVT/BindingTrigger.swift) selects one entry from a single table.
