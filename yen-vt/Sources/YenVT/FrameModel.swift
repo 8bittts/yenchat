@@ -100,9 +100,20 @@ struct CellText: Sendable, Equatable {
 }
 
 public struct CellModel: Sendable, Equatable {
-    public var text: String { didSet { content = CellText(text) } }
-    /// What the layout asks of `text`, read once.
+    public var text: String {
+        get {
+            if content.isCluster { return cluster }
+            guard content.scalar >= 128 else { return content.scalar == 0 ? "" : Self.ascii[Int(content.scalar)] }
+            return Unicode.Scalar(content.scalar).map(String.init) ?? "\u{FFFD}"
+        }
+        set {
+            content = CellText(newValue)
+            cluster = content.isCluster ? newValue : ""
+        }
+    }
     private(set) var content: CellText
+    /// The text of a cell with more than one character, or an empty one.
+    private var cluster = ""
     public var foreground: RGB?
     public var background: RGB?
     /// GhosttyStyleFlags bits: bold, italic, faint, blink, inverse,
@@ -114,8 +125,8 @@ public struct CellModel: Sendable, Equatable {
     public var underlineColor: RGB?
 
     init(text: String, foreground: RGB?, background: RGB?, flags: UInt16, wide: UInt8, underlineColor: RGB? = nil) {
-        self.text = text
         content = CellText(text)
+        cluster = content.isCluster ? text : ""
         self.foreground = foreground
         self.background = background
         self.flags = flags
@@ -126,12 +137,11 @@ public struct CellModel: Sendable, Equatable {
     /// Canonically equivalent strings are equal, but can be shaped differently.
     func looksLike(_ other: CellModel) -> Bool {
         content == other.content && wide == other.wide && background == other.background && hasInk(of: other)
-            && (!content.isCluster || text.utf8.elementsEqual(other.text.utf8))
+            && (!content.isCluster || cluster.utf8.elementsEqual(other.cluster.utf8))
     }
 
     /// A cell with one character, or none for 0.
     init(_ style: CellStyle, scalar: UInt32, wide: UInt8) {
-        text = scalar == 0 ? "" : scalar < 128 ? Self.ascii[Int(scalar)] : Unicode.Scalar(scalar).map(String.init) ?? "\u{FFFD}"
         content = CellText(scalar: scalar)
         foreground = style.foreground
         background = style.background

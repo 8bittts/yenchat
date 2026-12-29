@@ -233,8 +233,8 @@ struct GlyphLayout {
         }
         let sameColors = old?.selectionColors == frame.selectionColors, full = frame.dirty == "full"
         var positions = RowFinder(oldLines)
-        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
-                             physical: page.physical)
+        let font = page.physical
+        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont, physical: font)
         let composed = ComposedText(frame)
         self.composed = composed
         var shaped = 0
@@ -253,7 +253,7 @@ struct GlyphLayout {
                 continue
             }
             shaped += 1
-            built.append(try Self.shape(frame, row, page, cursor: split, composed: composed?.row == row ? composed : nil,
+            built.append(try Self.shape(frame, row, page, font: font, cursor: split, composed: composed?.row == row ? composed : nil,
                                         patterns: &patterns, curl: &curl))
         }
         self.patterns = patterns
@@ -275,7 +275,8 @@ struct GlyphLayout {
         return lhs.cells.elementsEqual(rhs.cells) { $0.looksLike($1) }
     }
 
-    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?, composed: ComposedText?,
+    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, font physical: PhysicalFont?,
+                              cursor: Int?, composed: ComposedText?,
                               patterns: inout UnderlinePatterns?, curl: inout CurlyUnderline?) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
@@ -285,7 +286,6 @@ struct GlyphLayout {
         let paper = paint.paper(frame.background, alpha: 0, over: frame.background)
         var result = Row(paint)
         result.glyphs.reserveCapacity(tiles.count)
-        let physical = page.physical
         // The reference keeps text steady under SGR 5. Only the cursor blinks.
         let decorations: UInt16 = physical == nil ? 0
             : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink | StyleBit.faint
@@ -424,6 +424,7 @@ struct GlyphLayout {
 
     func batches() -> [GlyphQuad] {
         var result = [GlyphQuad]()
+        result.reserveCapacity(rows.reduce(8) { $0 + layout[$1].backgrounds.count + layout[$1].glyphs.count })
         var index = 0
         while index < rows.count {
             let first = rows[index]

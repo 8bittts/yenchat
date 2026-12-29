@@ -268,7 +268,7 @@ enum TextShaper {
 
         private mutating func append(_ ids: UnsafeBufferPointer<CGGlyph>, _ indices: UnsafeBufferPointer<CFIndex>,
                                      _ positions: UnsafeBufferPointer<CGPoint>, _ advances: UnsafeBufferPointer<CGSize>) {
-            for i in ids.indices {
+            for i in 0..<ids.count {
                 let known = owners[indices[i]], owner = known == Self.trail ? cell : Int(known)
                 // Only the first character of a later cell moves the origin. Any other glyph is part of a
                 // ligature or a mark, and stays relative to the cell before it.
@@ -287,7 +287,9 @@ enum TextShaper {
         private func pixels(_ offset: CGFloat) -> Int32 { Int32(min(max(offset.rounded(), -65536), 65536)) }
 
         private func startsCell(_ index: Int, _ owner: Int) -> Bool {
-            owners[..<index].last { $0 != Self.trail }.map { $0 != owner } ?? true
+            var before = index - 1
+            while before >= 0, owners[before] == Self.trail { before -= 1 }
+            return before < 0 || owners[before] != owner
         }
     }
 }

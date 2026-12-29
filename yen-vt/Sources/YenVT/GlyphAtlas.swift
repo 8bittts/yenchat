@@ -124,6 +124,7 @@ final class GlyphPage {
     /// The four styles of a points page. A physical page asks its list.
     private let faces: [TextFace]
     private let list: FaceList?
+    private let breaksAtCursor: Bool
     let shaped: ShapedRuns
     private let baseline: CGFloat
     private var tiles = [GlyphQuad]()
@@ -155,10 +156,12 @@ final class GlyphPage {
             }
             faces = (0..<4).map { TextFace(font: font.font(bold: $0 & 1 != 0, italic: $0 & 2 != 0)) }
             list = nil
+            breaksAtCursor = false
             baseline = CGFloat(font.cellSize().height) - CTFontGetDescent(faces[0].font)
         case .physical(let face):
             faces = []
             list = try FaceList(face)
+            breaksAtCursor = face.styles.breaksAtCursor
             baseline = CGFloat(face.topBaseline)
         }
     }
@@ -170,6 +173,7 @@ final class GlyphPage {
         raster = other.raster
         faces = other.faces
         list = other.list
+        breaksAtCursor = other.breaksAtCursor
         shaped = ShapedRuns(other.shaped)
         baseline = other.baseline
     }
@@ -184,7 +188,7 @@ final class GlyphPage {
     }
 
     func substitutions(_ row: RowModel, cursor: Int?) -> RowGlyphs {
-        guard let physical, let list else {
+        guard let list else {
             var result = RowGlyphs(cells: row.cells)
             let changed = GlyphRun.substitutions(row, cursor: cursor) { text, flags in
                 GlyphRun.shape(text, font: faces[Int(flags & 3)].font)
@@ -196,7 +200,7 @@ final class GlyphPage {
             result.decided = Set(changed.keys)
             return result
         }
-        let splitter = RunSplitter(row: row, cursor: physical.styles.breaksAtCursor ? cursor : nil, faces: list)
+        let splitter = RunSplitter(row: row, cursor: breaksAtCursor ? cursor : nil, faces: list)
         var result = RowGlyphs(cells: row.cells)
         splitter.forEach { start, run in
             result.runs.append((start, run.face, shaped.shaped(run, shape: list.shape)))
@@ -238,17 +242,24 @@ final class GlyphPage {
     private func text(of run: RowGlyphs.Run, in row: RowGlyphs, height: Int32) throws -> ShapedRun.Text {
         var text = ShapedRun.Text(), known = plain.removeValue(forKey: run.face) ?? []
         defer { plain[run.face] = known }
-        text.places.reserveCapacity(run.shaped.glyphs.count)
-        for (index, glyph) in run.shaped.glyphs.enumerated() {
-            if row.cells[run.start + Int(glyph.cell)].content.isBlank {
-                text.places.append(-1)
-                continue
+        let glyphs = run.shaped.glyphs
+        if let most = glyphs.lazy.map(\.glyph).max(), Int(most) >= known.count {
+            known += repeatElement(-1, count: Int(most) + 1 - known.count)
+        }
+        text.places = try .init(unsafeUninitializedCapacity: glyphs.count) { places, count in
+            for (index, glyph) in glyphs.enumerated() {
+                var found: Int32 = -1
+                if !row.cells[run.start + Int(glyph.cell)].content.isBlank {
+                    found = known[Int(glyph.glyph)]
+                    if found < 0 {
+                        found = Int32(try place(row.placed(index, of: run)))
+                        known[Int(glyph.glyph)] = found
+                    }
+                    text.ink = tiles[Int(found)].moved(right: glyph.x, up: glyph.y).ink(height, with: text.ink)
+                }
+                places.initializeElement(at: index, to: found)
+                count = index + 1
             }
-            let number = Int(glyph.glyph)
-            if number >= known.count { known += repeatElement(-1, count: number + 1 - known.count) }
-            if known[number] < 0 { known[number] = Int32(try place(row.placed(index, of: run))) }
-            text.places.append(known[number])
-            text.ink = tiles[Int(known[number])].moved(right: glyph.x, up: glyph.y).ink(height, with: text.ink)
         }
         return text
     }
@@ -289,7 +300,9 @@ final class GlyphPage {
             page.tiles.withUnsafeBufferPointer { tiles in
                 shaped.glyphs.withUnsafeBufferPointer { glyphs in
                     list.append(addingCapacity: glyphs.count) { rest in
-                        for (glyph, place) in zip(glyphs, text.places) where place >= 0 {
+                        for index in 0..<glyphs.count {
+                            let glyph = glyphs[index], place = text.places[index]
+                            if place < 0 { continue }
                             let column = start + Int(glyph.cell)
                             var quad = tiles[Int(place)].moved(right: glyph.x + Int32(column * width), up: glyph.y)
                             paint(&quad)
