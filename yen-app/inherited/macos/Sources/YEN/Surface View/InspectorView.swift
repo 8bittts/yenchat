@@ -54,7 +54,7 @@ extension YEN {
         }
 
         @ViewBuilder private var inspector: some View {
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if let direct = surfaceView.surfaceModel as? YEN.DirectSurface {
                 DirectInspectorView(pane: direct.host)
             } else {
