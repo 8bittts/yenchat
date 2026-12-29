@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { withoutEngine } from "../scripts/rebuild/54-tracked-build";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadPlan } from "../scripts/rebuild/53-tracked-host";
+import {
+	withoutEngine,
+	writeStaticProject,
+	xcodebuildArgs,
+} from "../scripts/rebuild/54-tracked-build";
 import { surfaces } from "../scripts/rebuild/68-linked-engines";
+import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 import type { FileFacts } from "../scripts/rebuild/lib/linked-engines";
+import { renderProject } from "../scripts/rebuild/lib/tracked-project";
 import {
 	staticFindings,
 	staticSettings,
@@ -122,13 +132,59 @@ describe("the build settings of an app without the engine", () => {
 		archives: ["/w/libYenVT.a", "/w/libghostty-vt.a"],
 	};
 
-	test("link each archive and take YENKit out of the link step", () => {
+	test("link each archive and find each module", () => {
 		expect(staticSettings(link)).toEqual([
 			"ENABLE_DEBUG_DYLIB=NO",
-			"EXCLUDED_SOURCE_FILE_NAMES=$(inherited) YENKit.xcframework",
 			'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -I "/w/modules" -I "/w/a b/Headers"',
 			'OTHER_LDFLAGS=$(inherited) "/w/libYenVT.a" "/w/libghostty-vt.a" -lc++',
 		]);
+	});
+
+	test("belong to a project in the work folder that names no YENKit and starts at yen-app", () => {
+		const { model } = loadPlan(REPO_ROOT);
+		const committed = renderProject(model);
+		const project = renderProject(model, "/r/yen-app");
+		const engine = /YENKit|A5D495A1299BEC7E00DD1313|A571AB1D2A206FCF00248498/;
+		expect(committed).toMatch(engine);
+		expect(project).not.toMatch(engine);
+		const left = committed
+			.split("\n")
+			.filter((line) => !engine.test(line))
+			.join("\n");
+		expect(project.replace(/projectDirPath = [^;]*;/, "")).toBe(
+			left.replace(/projectDirPath = [^;]*;/, ""),
+		);
+		expect(project).toContain('projectDirPath = "/r/yen-app";');
+		const at = (library?: typeof link) => {
+			const args = xcodebuildArgs(
+				"/work",
+				"ReleaseLocal",
+				"build",
+				undefined,
+				library,
+			);
+			return args[args.indexOf("-project") + 1];
+		};
+		const work = mkdtempSync(join(tmpdir(), "yen-static-project-"));
+		try {
+			const written = writeStaticProject(work, model);
+			expect(written).toBe(join(work, "YEN.xcodeproj"));
+			expect(readFileSync(join(written, "project.pbxproj"), "utf8")).toBe(
+				renderProject(model, join(REPO_ROOT, "yen-app")),
+			);
+			const scheme = readFileSync(
+				join(written, "xcshareddata/xcschemes/YEN.xcscheme"),
+				"utf8",
+			);
+			const containers = [
+				...scheme.matchAll(/ReferencedContainer = "([^"]*)"/g),
+			].map((m) => m[1]);
+			expect(containers).toEqual(Array(4).fill(`container:${written}`));
+		} finally {
+			rmSync(work, { recursive: true });
+		}
+		expect(at(link)).toBe("/work/YEN.xcodeproj");
+		expect(at()).toBe(join(REPO_ROOT, "yen-app/YEN.xcodeproj"));
 	});
 
 	test("refuse a path that Xcode would expand", () => {
