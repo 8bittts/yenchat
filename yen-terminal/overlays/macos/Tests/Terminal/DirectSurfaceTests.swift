@@ -809,19 +809,23 @@ struct DirectSurfaceTests {
     }
 
     /// What the input method does at each key, and what the program then has.
-    struct DeadKeys {
+    struct Composition {
         let keys: [(marks: String, commits: String)]
         let received: String
     }
 
     /// A dead key marks its accent. The next key replaces it, Escape and Backspace drop it, and a second accent
-    /// types the first.
+    /// types the first. Japanese and Chinese convert the marked text before they commit it; Korean commits a finished
+    /// syllable with the key that starts the next one.
     @Test(arguments: [
-        DeadKeys(keys: [("´", ""), ("", "é")], received: "é"), DeadKeys(keys: [("´", ""), ("", "´´")], received: "´´"),
-        DeadKeys(keys: [("´", ""), ("´", "´"), ("", "é")], received: "´é"), DeadKeys(keys: [("´", ""), ("", "")], received: ""),
-        DeadKeys(keys: [("´", ""), ("", ""), ("", "e")], received: "e")
+        Composition(keys: [("´", ""), ("", "é")], received: "é"), Composition(keys: [("´", ""), ("", "´´")], received: "´´"),
+        Composition(keys: [("´", ""), ("´", "´"), ("", "é")], received: "´é"), Composition(keys: [("´", ""), ("", "")], received: ""),
+        Composition(keys: [("´", ""), ("", ""), ("", "e")], received: "e"),
+        Composition(keys: [("に", ""), ("にほ", ""), ("日本", ""), ("", "日本")], received: "日本"),
+        Composition(keys: [("ㅎ", ""), ("하", ""), ("한", ""), ("ㄱ", "한"), ("", "그")], received: "한그"),
+        Composition(keys: [("zhong wen", ""), ("中文", ""), ("", "中文")], received: "中文")
     ], [false, true])
-    func aDeadKeyTypesOnlyItsResult(_ sample: DeadKeys, _ direct: Bool) async throws {
+    func aCompositionTypesOnlyItsResult(_ sample: Composition, _ direct: Bool) async throws {
         let pane = try await hexPane(direct: direct), view = pane.view
         for (index, key) in sample.keys.enumerated() {
             view.inputMethod = { [unowned view] _ in

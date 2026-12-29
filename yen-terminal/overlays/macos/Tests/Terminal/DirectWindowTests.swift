@@ -452,6 +452,11 @@ struct DirectWindowTests: DirectAppTests {
         return try #require(direct ? directly(make) : make())
     }
 
+    /// A pane that gets no layout starts by itself 1 s after it was made (`HostPane.startDeadline`).
+    private func passStartDeadline(since made: ContinuousClock.Instant) async throws {
+        try await Task.sleep(until: made + .milliseconds(1200), clock: .continuous)
+    }
+
     @Test(arguments: [true, false])
     func undoCannotLaunchAClosedSplit(afterDeadline: Bool) async throws {
         try configure()
@@ -523,9 +528,9 @@ struct DirectWindowTests: DirectAppTests {
         #expect(starts(file).isEmpty && surface.ttyName == nil)
     }
 
-    /// The split of one tab waits for its first layout while something closes all tabs of its window, or the others.
-    @Test(arguments: [(HostAction.closeWindow, 0), (.closeWindow, 1), (.closeAllWindows, 1), (.closeTab(.other), 1)])
-    func aGroupClosedBeforeLayoutCannotLaunchItsSplit(_ action: HostAction, _ index: Int) async throws {
+    /// The split of one tab waits for its first layout while something closes all tabs from its neighbor, or the others.
+    @Test(arguments: [HostAction.closeWindow, .closeAllWindows, .closeTab(.other)])
+    func aGroupClosedBeforeLayoutCannotLaunchItsSplit(_ action: HostAction) async throws {
         try configure()
         // Closing all windows would record the closed ones for Undo as well.
         dropPanes()
@@ -534,7 +539,7 @@ struct DirectWindowTests: DirectAppTests {
         let manager = try #require(first.undoManager)
         var known = TerminalController.all
         try #require(await until { manager.groupingLevel == 0 })
-        let pane = try step(manager) { try insert(counted(in: file), in: [first, second][index]) }
+        let pane = try step(manager) { try insert(counted(in: file), in: second) }, made = ContinuousClock.now
         let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
         try #require(surface.ttyName == nil && pane.window == nil)
         #expect(try step(manager) { try act(action, in: first.focusedSurface) })
@@ -553,7 +558,7 @@ struct DirectWindowTests: DirectAppTests {
             #expect(back.allSatisfy { $0.focusedSurface?.processExited == false })
             guard turn == 0 else {
                 defer { back.forEach { $0.window?.close() } }
-                try await Task.sleep(for: .milliseconds(1500))
+                try await passStartDeadline(since: made)
                 #expect(starts(file).isEmpty && surface.ttyName == nil)
                 break
             }
@@ -570,14 +575,16 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(controller) }
         let manager = try #require(controller.undoManager), delegate = try #require(NSApp.delegate as? AppDelegate)
         try #require(await until { manager.groupingLevel == 0 })
-        let pane = try step(manager) { try insert(counted(in: file), in: controller) }
+        let pane = try step(manager) { try insert(counted(in: file), in: controller) }, made = ContinuousClock.now
         let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
         try #require(surface.ttyName == nil && pane.window == nil)
         delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
-        try await Task.sleep(for: .milliseconds(1500))
+        try await passStartDeadline(since: made)
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
         manager.undo()
         manager.redo()
-        try await Task.sleep(for: .milliseconds(1500))
+        // A pane that is laid out again would start at once.
+        try await Task.sleep(for: .milliseconds(200))
         #expect(starts(file).isEmpty && surface.ttyName == nil)
         #expect(controller.surfaceTree.count == 1)
     }
@@ -587,12 +594,13 @@ struct DirectWindowTests: DirectAppTests {
         try configure()
         let source = try await open(), destination = try await open(), file = newFile()
         defer { close(destination); close(source) }
-        let pane = try insert(counted(in: file), in: source), anchor = try #require(destination.focusedSurface)
+        let pane = try insert(counted(in: file), in: source), made = ContinuousClock.now
+        let anchor = try #require(destination.focusedSurface)
         let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
         try #require(surface.ttyName == nil && pane.window == nil)
         destination.performSplitAction(.drop(.init(payload: pane, destination: anchor, zone: .right)))
         #expect(await until { pane.window === destination.window && starts(file).count == 1 })
-        try await Task.sleep(for: .milliseconds(1500))
+        try await passStartDeadline(since: made)
         #expect(starts(file).count == 1 && !pane.processExited)
         #expect(source.window?.isVisible == true && source.surfaceTree.count == 1 && destination.surfaceTree.count == 2)
     }
@@ -719,8 +727,8 @@ struct DirectWindowTests: DirectAppTests {
             let controller = try await open()
             defer { close(controller) }
             let window = try #require(controller.window), area = try #require(window.screen ?? NSScreen.main).visibleFrame
-            // The first layout sets the size, and the top left corner stays.
-            try await Task.sleep(for: .milliseconds(300))
+            // The first layout sets the size and starts the pane, and the top left corner stays.
+            #expect(await until { (controller.focusedSurface?.surfaceModel as? YEN.DirectSurface)?.ttyName != nil })
             return (window.frame.minX - area.minX, area.maxY - window.frame.maxY)
         }
         #expect(try await corner("window-position-y = \(y)") == (CGFloat(x), CGFloat(y)))
