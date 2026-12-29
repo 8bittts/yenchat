@@ -388,6 +388,43 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(await until { pane.splitConfiguration().fontSize == before + 2 })
     }
 
+    /// Binding.zig Set.reverse: a binding by the key's place is another trigger than Command-N of the defaults, so the menu
+    /// keeps that key, and a pane of either engine runs the item before its own binding.
+    @Test(arguments: [true, false]) func aMenuKeyComesBeforeABindingOfItsPlace(direct: Bool) async throws {
+        final class Target: NSObject {
+            var ran = 0
+            @objc func run(_ item: NSMenuItem) { ran += 1 }
+        }
+        let delegate = try #require(NSApp.delegate as? AppDelegate), menu = NSMenu(), target = Target()
+        let item = menu.addItem(withTitle: "New Window", action: #selector(Target.run), keyEquivalent: "")
+        item.target = target
+        delegate.setValue(item, forKey: "menuNewWindow")
+        defer { delegate.setValue(nil, forKey: "menuNewWindow") }
+        let file = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
+        try configure("keybind = super+key_n=text:hello\nkeybind = super+key_j=text:hello")
+        defer {
+            try? Data().write(to: URL(fileURLWithPath: file))
+            app.reloadConfig()
+        }
+        delegate.perform(Selector(("yenConfigDidChange:")), with: Notification(
+            name: .yenConfigDidChange, userInfo: [Notification.Name.YENConfigChangeKey: app.config]))
+        #expect(await until { item.keyEquivalent == "n" })
+
+        let pane = try Pane(zsh("stty raw -echo; printf READY; exec cat -v"), direct: direct)
+        #expect((pane.view.surfaceModel is YEN.DirectSurface) == direct)
+        func shown() -> String { pane.view.surfaceModel?.contents(visibleOnly: false).components(separatedBy: "READY").last ?? "" }
+        #expect(await pane.until { pane.view.surfaceModel?.contents(visibleOnly: false).contains("READY") == true })
+        pane.view.focusDidChange(true)
+        for (code, expected) in [(CGKeyCode(0x2D), 1), (0x26, 1)] {
+            let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+            key.flags = .maskCommand
+            #expect(pane.view.performKeyEquivalent(with: try #require(NSEvent(cgEvent: key))))
+            #expect(target.ran == expected)
+        }
+        #expect(await pane.until { shown().contains("hello") })
+        #expect(shown().trimmingCharacters(in: .whitespacesAndNewlines) == "hello")
+    }
+
     /// What VoiceOver reads from a pane: the text, its lines and ranges, and the selection.
     private struct Spoken: Equatable {
         let text, selected: String?

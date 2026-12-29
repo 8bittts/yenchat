@@ -423,7 +423,7 @@ The tests of a row lead to what a person or a program sees; a test that only sho
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
 | The CLI explains built-in URL matching and `link-url = false` | Its help suggests configuring custom `link` rules | Both parsers reject nonempty custom rules |
 | `+ssh` forwards every argument after `--` or from the first SSH argument | A remote flag can select a local action | The remote command owns its arguments |
-| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action; it then shows no key, also when its action has a second one | The menu keeps the key and still runs the old action | A key must run only what the file says |
+| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action; it then shows no key, also when its action has a second one | The menu keeps the key and still runs the old action | In these two cases the file takes the key from the action. A menu still runs its key when the file binds that key by its place, such as `super+key_n=text:hello`, as in the engine |
 | Find Next, Find Previous and Hide Find Bar show their `performable:` keys and answer them while the search field has the cursor, unless the file gives such a key to another action | A menu shows no `performable:` key | No pane takes the key there |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
@@ -970,6 +970,8 @@ Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` a
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
 `--direct-panes` makes direct panes and YEN's own configuration reader the default, and `YENDirectPanes` set to `false` then selects the engine.
+When that setting changes while windows are open, both kinds of pane can be open together.
+An `all:` key pressed in a pane on the engine then does not reach the direct panes; this ends when the engine goes.
 With it, `54` also builds `ReleaseLocal`, for measurements and checks that need a Release app; `135` runs its tests in that mode.
 The option stays off until every check passes on direct panes, and no other build has them.
 
