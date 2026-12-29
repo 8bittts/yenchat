@@ -38,18 +38,17 @@ struct SurfaceGeometryTests {
         printf '\033[?2026l'
         exec /bin/sleep 60
         """#
-        let recorder = EventRecorder()
         let probe = ExecutorProbe()
         var switches = PaneTestSwitches()
         switches.probe = probe
-        let pane = try Fixture.pane(Fixture.command(script), holdTimeout: 60, switches: switches, recorder: recorder)
+        let pane = try Fixture.pane(Fixture.command(script), holdTimeout: 60, switches: switches)
         defer { pane.close() }
         try #require(waitUntil { pane.title == "ready" })
         let installed = pane.geometry
         pane.writeOutput("\u{1b}[?2026h-first")
+        try #require(pane.renderHoldActive)
         try pane.resize(cellWidth: installed.cellWidth + 1, cellHeight: installed.cellHeight + 1)
         #expect(!pane.renderHoldActive)
-        #expect(recorder.events.contains(.renderHold(false)))
         let current = pane.geometry
         #expect(PaneSurface.replacement(for: installed, in: pane) == current)
 

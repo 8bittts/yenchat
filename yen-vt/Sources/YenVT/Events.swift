@@ -32,7 +32,6 @@ public enum PaneEvent: Sendable, Equatable {
     /// In cells; 0 keeps that side.
     case resizeWindowRequest(columns: UInt16, rows: UInt16)
     case unknownSequence(tag: Int32, bytes: [UInt8], truncated: Bool)
-    case renderHold(Bool)
     case renderHoldTimedOut
     case clipboardWritten(location: Int32, mimes: [String])
     case clipboardRead(location: Int32, mimes: [String])
