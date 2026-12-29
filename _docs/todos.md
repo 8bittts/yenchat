@@ -235,7 +235,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 4: one key table of the app answers `global:` keys and keys that no pane takes, and a reverse lookup gives menus, palette and tabs their shortcuts.
     A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
-  - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).
     Verify concurrent app builds in a fresh checkout without the engine.
     Keep all seven shell files, the Nushell export check and the ban on extra theme folders.
