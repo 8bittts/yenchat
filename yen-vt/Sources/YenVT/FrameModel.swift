@@ -71,8 +71,16 @@ public struct CursorColors: Sendable, Equatable {
     }
 }
 
+/// What a style of the terminal gives its cells.
+struct CellStyle {
+    let foreground, background, underlineColor: RGB?
+    let flags: UInt16
+}
+
 public struct CellModel: Sendable, Equatable {
-    public var text: String
+    public var text: String { didSet { content = CellText(text) } }
+    /// What the layout asks of `text`, read once.
+    private(set) var content: CellText
     public var foreground: RGB?
     public var background: RGB?
     /// GhosttyStyleFlags bits: bold, italic, faint, blink, inverse,
@@ -81,7 +89,41 @@ public struct CellModel: Sendable, Equatable {
     /// GhosttyCellWide: 0 narrow, 1 wide, 2 spacer tail, 3 spacer head.
     public var wide: UInt8
     /// The SGR 58 underline color, or nil for the text color.
-    public var underlineColor: RGB? = nil
+    public var underlineColor: RGB?
+
+    init(text: String, foreground: RGB?, background: RGB?, flags: UInt16, wide: UInt8, underlineColor: RGB? = nil) {
+        self.text = text
+        content = CellText(text)
+        self.foreground = foreground
+        self.background = background
+        self.flags = flags
+        self.wide = wide
+        self.underlineColor = underlineColor
+    }
+
+    /// Canonically equivalent strings are equal, but can be shaped differently.
+    func looksLike(_ other: CellModel) -> Bool {
+        content == other.content && wide == other.wide && background == other.background && hasInk(of: other)
+            && (!content.isCluster || text.utf8.elementsEqual(other.text.utf8))
+    }
+
+    /// A cell with one character, or none for 0.
+    init(_ style: CellStyle, scalar: UInt32, wide: UInt8) {
+        text = scalar == 0 ? "" : scalar < 128 ? Self.ascii[Int(scalar)] : Unicode.Scalar(scalar).map(String.init) ?? "\u{FFFD}"
+        content = CellText(scalar: scalar)
+        foreground = style.foreground
+        background = style.background
+        flags = style.flags
+        self.wide = wide
+        underlineColor = style.underlineColor
+    }
+
+    private static let ascii = (UInt32(0)..<128).map { String(Unicode.Scalar($0)!) }
+
+    /// Whether text of both cells can share a run. The background is painted under the glyph, so it does not count.
+    func hasInk(of other: CellModel) -> Bool {
+        flags == other.flags && foreground == other.foreground && underlineColor == other.underlineColor
+    }
 
     func leadingColumn(_ column: Int) -> Int {
         wide == 2 ? max(0, column - 1) : column
@@ -97,7 +139,7 @@ public struct CellModel: Sendable, Equatable {
         let (ink, paper) = pair(in: frame)
         guard let mark else {
             // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
-            let filled = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+            let filled = background != nil && flags & StyleBit.inverse == 0 && content.scalar == 0x2588
             return (ink, filled ? ink : paper)
         }
         let colors = switch mark {

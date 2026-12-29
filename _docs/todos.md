@@ -144,7 +144,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Keep the nonblocking rejection of named pipes and cancel a pending regular file read on close.
   - [ ] Slice 1: a search with millions of matches must not hold the main thread, and marks must show on matches found after a scroll.
     One feed of a finished scan can hold the terminal for seconds with 200 MB of scrollback: measure it, compare it with the engine and write the limit down.
-  - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
+  - [ ] Slice 2: draw mixed text that changes in every frame with no more instructions than the engine (69.9 million for an update against 56.4), and one changed row (2.0 against 1.4). A full frame of plain rows costs 4.9 against 5.7.
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
   - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.

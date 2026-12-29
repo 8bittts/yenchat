@@ -3,12 +3,13 @@ import Foundation
 
 /// Neighboring cells that one face shapes together. It holds no color and no place in the row, so equal
 /// text has an equal run.
-struct TextRun: Hashable {
-    struct Unit: Hashable {
+struct TextRun: Equatable {
+    struct Unit: Equatable {
         let scalar: UInt32
         private let offset: UInt32
         /// The column, counted from the start of the run.
         var cell: Int { Int(offset) }
+        fileprivate var bits: UInt64 { UInt64(scalar) << 32 | UInt64(offset) }
 
         init(scalar: UInt32, cell: Int) {
             self.scalar = scalar
@@ -18,11 +19,14 @@ struct TextRun: Hashable {
 
     let face: FaceList.Index
     let units: [Unit]
+    /// Whether the units alone decide the tiles: each cell is narrow and holds one character that is no symbol.
+    var isPlain = false
 
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(face)
-        // One call for each number takes most of the time of a lookup.
-        units.withUnsafeBytes { hasher.combine(bytes: $0) }
+    /// Equal runs have equal digests. A program that finds others with the same one only fills their bucket.
+    var digest: UInt {
+        var value = UInt(bitPattern: face.hashValue)
+        for unit in units { value = (value ^ UInt(unit.bits)) &* 0x9E37_79B9_7F4A_7C15 }
+        return value >> 32
     }
 }
 
@@ -35,13 +39,15 @@ struct ShapedGlyph: Equatable {
 }
 
 /// The characters of a cell, read once for a row.
-struct CellText {
+struct CellText: Sendable, Equatable {
     /// The first character, or 0 in a blank cell.
     let scalar: UInt32
     /// Whether more characters follow the first.
     let isCluster: Bool
     /// Whether the cell shows no character. A space with a mark is not blank.
     var isBlank: Bool { scalar == 0 || scalar == 0x20 && !isCluster }
+
+    init(scalar: UInt32) { (self.scalar, isCluster) = (scalar, false) }
 
     init(_ text: String) {
         if text.utf8.count == 1 {
@@ -59,25 +65,19 @@ struct RunSplitter {
     let row: RowModel
     let cursor: Int?
     let faces: FaceList
-    let texts: [CellText]
-
-    init(row: RowModel, cursor: Int?, faces: FaceList) {
-        self.row = row
-        self.cursor = cursor
-        self.faces = faces
-        texts = row.cells.map { CellText($0.text) }
-    }
 
     static let placeholder: UInt32 = 0x10EEEE
     private static let space: UInt32 = 0x20
 
     func runs() -> [(start: Int, run: TextRun)] {
-        let cells = row.cells
-        let end = (texts.lastIndex { $0.scalar != 0 }).map { $0 + 1 } ?? 0
+        let cells = row.cells, ascii = faces.ascii
+        let end = (cells.lastIndex { $0.content.scalar != 0 }).map { $0 + 1 } ?? 0
+        // The columns where the selection changes.
+        let edges = row.selection.map { ($0.lowerBound, $0.upperBound + 1) } ?? (-1, -1)
         var result = [(start: Int, run: TextRun)](), units = [TextRun.Unit]()
-        var start = 0, open: FaceList.Index?
+        var start = 0, open: FaceList.Index?, prior = CellText(""), isPlain = true
         func close() {
-            if let face = open { result.append((start, TextRun(face: face, units: units))) }
+            if let face = open { result.append((start, TextRun(face: face, units: units, isPlain: isPlain))) }
             open = nil
         }
         func enter(_ face: FaceList.Index, _ column: Int) {
@@ -85,41 +85,43 @@ struct RunSplitter {
             close()
             open = face
             start = column
+            isPlain = true
             units = []
             units.reserveCapacity(end - column)
         }
         for column in 0..<end {
-            if open != nil, breaks(at: column, start: start) { close() }
-            if cells[column].flags & StyleBit.invisible != 0 {
+            let content = cells[column].content, flags = cells[column].flags, spacer = cells[column].wide > 1
+            if open != nil, column == edges.0 || column == edges.1
+                || !spacer && (!cells[column].hasInk(of: cells[start]) || breaks(prior, content, at: column, start: start)) {
+                close()
+            }
+            prior = content
+            if flags & StyleBit.invisible != 0 {
                 close()
                 continue
             }
             // A spacer belongs to the wide character before it.
-            if cells[column].wide > 1 { continue }
-            let style = Int(cells[column].flags & 3)
-            if let face = character(texts[column], style: style) {
+            if spacer { continue }
+            let style = Int(flags & 3)
+            if let face = character(content, style: style, ascii) {
                 enter(face, column)
-                units.append(.init(scalar: texts[column].scalar, cell: column - start))
+                units.append(.init(scalar: content.scalar, cell: column - start))
+                if content.scalar >= CellSymbols.first || cells[column].wide != 0 { isPlain = false }
             } else {
                 let (face, scalars) = cluster(cells[column].text.unicodeScalars.map(\.value), style: style)
                 enter(face, column)
                 units += scalars.map { .init(scalar: $0, cell: column - start) }
+                if content.scalar != 0 { isPlain = false }
             }
         }
         close()
         return result
     }
 
-    private func breaks(at column: Int, start: Int) -> Bool {
-        if let selection = row.selection, selection.contains(column) != selection.contains(column - 1) { return true }
-        if row.cells[column].wide > 1 { return false }
-        // The background is painted under the glyph, so it does not end a run.
-        if row.cells[column].flags != row.cells[start].flags
-            || row.cells[column].foreground != row.cells[start].foreground
-            || row.cells[column].underlineColor != row.cells[start].underlineColor { return true }
-        if splitsLigature(texts[column - 1], texts[column]) { return true }
+    private func breaks(_ prior: CellText, _ text: CellText, at column: Int, start: Int) -> Bool {
+        if splitsLigature(prior, text) { return true }
         guard let cursor, column == cursor || start == cursor && column == start + 1 else { return false }
-        return !texts[column].isCluster
+        return !text.isCluster
     }
 
     /// The engine keeps the letters of fi, fl and st apart.
@@ -132,7 +134,8 @@ struct RunSplitter {
     }
 
     /// The face of a cell with one character, or nil when the cell needs a closer look.
-    private func character(_ text: CellText, style: Int) -> FaceList.Index? {
+    private func character(_ text: CellText, style: Int, _ ascii: [FaceList.Index??]) -> FaceList.Index? {
+        if text.scalar < 128, text.scalar != 0, !text.isCluster, let known = ascii[Int(text.scalar) << 2 | style] { return known }
         guard text.scalar != 0, !text.isCluster, text.scalar < 0xFE00 || text.scalar > 0xFE0F,
               text.scalar != Self.placeholder else { return nil }
         return faces.index(text.scalar, style: style, presentation: nil)
