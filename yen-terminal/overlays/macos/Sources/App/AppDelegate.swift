@@ -822,6 +822,15 @@ class AppDelegate: NSObject,
         reloadDockMenu()
     }
 
+    /// Only YEN's own panes leave this item a key.
+    private var hideFindBarShortcutItem: NSMenuItem? {
+        #if YEN_VT_DEBUG
+        menuHideFindBar
+        #else
+        nil
+        #endif
+    }
+
     /// The menu item of each engine action. When 2 actions have one shortcut, the later item gets it.
     private var menuShortcutItems: KeyValuePairs<String, NSMenuItem?> {
         [
@@ -852,6 +861,7 @@ class AppDelegate: NSObject,
             "scroll_to_selection": menuScrollToSelection,
             "navigate_search:next": menuFindNext,
             "navigate_search:previous": menuFindPrevious,
+            "end_search": hideFindBarShortcutItem,
 
             "toggle_split_zoom": menuZoomSplit,
             "goto_split:previous": menuPreviousSplit,

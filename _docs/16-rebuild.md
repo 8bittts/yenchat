@@ -187,6 +187,9 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 `YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
 [`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [build with the direct library](#check-vt-at-debug-startup).
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
+`YEN.App` holds the settings and the readiness, and the view and the factory take it in place of the engine's app handle.
+A build with `--direct-panes` starts, reloads and follows the system's appearance without that handle, and `YEN.App.startEngine` makes it for the first engine pane.
+Every other build makes it at the start.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
 The input method uses cell offsets from the viewport.
@@ -237,7 +240,9 @@ Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, 
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.
 [`HostPane+Input.swift`](../yen-vt/Sources/YenVT/HostPane+Input.swift) resolves pane key sequences and sends unconsumed input to the program.
-The app still uses the engine for global keys and menu shortcuts.
+The keys of the app come from the same bindings as the keys of a pane.
+[`HostSettings+Keys.swift`](../yen-vt/Sources/YenVT/HostSettings+Keys.swift) gives a menu, the palette and a tab the key of their action, and gives the app the work of a key that no pane takes.
+A build with `--direct-panes` uses both through [`AppKeys.swift`](../yen-terminal/overlays/macos/Sources/YEN/AppKeys.swift); every other build asks the engine.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 
@@ -365,6 +370,8 @@ The tests of a row lead to what a person or a program sees; a test that only sho
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
 | The CLI explains built-in URL matching and `link-url = false` | Its help suggests configuring custom `link` rules | Both parsers reject nonempty custom rules |
 | `+ssh` forwards every argument after `--` or from the first SSH argument | A remote flag can select a local action | The remote command owns its arguments |
+| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action; it then shows no key, also when its action has a second one | The menu keeps the key and still runs the old action | A key must run only what the file says |
+| Find Next, Find Previous and Hide Find Bar show their `performable:` keys and answer them while the search field has the cursor, unless the file gives such a key to another action | A menu shows no `performable:` key | No pane takes the key there |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
 **What the outside checks need.**

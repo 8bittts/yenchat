@@ -2,7 +2,7 @@
 	"ignore": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift performPaneAction"
 		],
 		"tests": [
 			"HostKeyTests.anIgnoredKeyIsNeitherSentNorUsed"
@@ -588,7 +588,7 @@
 	"set_window_theme": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift appAction"
+			"HostPane+Actions.swift appWork"
 		],
 		"tests": [
 			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
@@ -743,7 +743,7 @@
 	"undo": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift windowActions"
 		],
 		"tests": [
 			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
@@ -753,7 +753,7 @@
 	"redo": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift windowActions"
 		],
 		"tests": [
 			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",

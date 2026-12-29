@@ -68,7 +68,7 @@
 +
 @@ -232 +224 @@
 -        init(_ app: ghostty_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
-+        init(_ app: yen_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
++        init(_ app: App, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
 @@ -237 +229 @@
 -                self.derivedConfig = DerivedConfig(appDelegate.ghostty.config)
 +                self.derivedConfig = DerivedConfig(appDelegate.yen.config)
@@ -562,23 +562,28 @@
 +                   ) {
 +                    NSApp.sendAction(selector, to: self, from: nil)
 +                    return true
+@@ -1450 +1442 @@
+-            let mod: UInt32
++            let mod: YEN.Input.Mods
 @@ -1452,5 +1444,5 @@
 -            case 0x39: mod = GHOSTTY_MODS_CAPS.rawValue
 -            case 0x38, 0x3C: mod = GHOSTTY_MODS_SHIFT.rawValue
 -            case 0x3B, 0x3E: mod = GHOSTTY_MODS_CTRL.rawValue
 -            case 0x3A, 0x3D: mod = GHOSTTY_MODS_ALT.rawValue
 -            case 0x37, 0x36: mod = GHOSTTY_MODS_SUPER.rawValue
-+            case 0x39: mod = YEN_MODS_CAPS.rawValue
-+            case 0x38, 0x3C: mod = YEN_MODS_SHIFT.rawValue
-+            case 0x3B, 0x3E: mod = YEN_MODS_CTRL.rawValue
-+            case 0x3A, 0x3D: mod = YEN_MODS_ALT.rawValue
-+            case 0x37, 0x36: mod = YEN_MODS_SUPER.rawValue
++            case 0x39: mod = .caps
++            case 0x38, 0x3C: mod = .shift
++            case 0x3B, 0x3E: mod = .ctrl
++            case 0x3A, 0x3D: mod = .alt
++            case 0x37, 0x36: mod = .super
 @@ -1465 +1457 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
-+            let mods = YEN.yenMods(event.modifierFlags)
-@@ -1468 +1460 @@
++            let mods = YEN.Input.Mods(nsFlags: event.modifierFlags)
+@@ -1468,2 +1460,2 @@
 -            var action = GHOSTTY_ACTION_RELEASE
+-            if mods.rawValue & mod != 0 {
 +            var action = YEN.Input.Action.release
++            if mods.contains(mod) {
 @@ -1489 +1481 @@
 -                    action = GHOSTTY_ACTION_PRESS
 +                    action = .press
@@ -803,10 +808,13 @@
 +            // Decoding uses the global YEN app
 @@ -1905 +1805 @@
 -                  let app = appDel.ghostty.app else {
-+                  let app = appDel.yen.app else {
++                  appDel.yen.readiness == .ready else {
 @@ -1911 +1811 @@
 -            var config = Ghostty.SurfaceConfiguration()
 +            var config = YEN.SurfaceConfiguration()
+@@ -1916 +1816 @@
+-            self.init(app, baseConfig: config, uuid: uuid)
++            self.init(appDel.yen, baseConfig: config, uuid: uuid)
 @@ -1940 +1840 @@
 -extension Ghostty.SurfaceView {
 +extension YEN.SurfaceView {

@@ -57,6 +57,10 @@ extension YEN {
                 guard standalone || current.contains(view.id) else { continue }
                 _ = pane.perform(action: action)
             }
+            // `YENDirectPanes` can still put a pane on the engine.
+            for pane in controllers.flatMap({ $0.surfaceTree.compactMap(\.surfaceModel) }) where !(pane is DirectSurface) {
+                _ = pane.perform(action: action)
+            }
         }
 
         static func applyEverywhere(_ config: YEN.Config) {
@@ -258,7 +262,7 @@ private extension YEN.Input.Mods {
     var host: UInt16 { UInt16(truncatingIfNeeded: rawValue) }
 }
 
-private extension YEN.Input.RawKey {
+extension YEN.Input.RawKey {
     var host: HostKey {
         let step: KeyInput.Action = switch action {
         case .press: .press

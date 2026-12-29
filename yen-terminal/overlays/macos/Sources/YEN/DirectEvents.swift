@@ -72,7 +72,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .searchSelected(let selected): view.searchState?.selected = selected.map(UInt.init)
         case .keySequence(let trigger?):
             post(YEN.Notification.didContinueKeySequence,
-                 [YEN.Notification.KeySequenceKey: YEN.keyboardShortcut(for: trigger.engine) as Any])
+                 [YEN.Notification.KeySequenceKey: trigger.shortcut as Any])
         case .keySequence(nil): post(YEN.Notification.didEndKeySequence)
         case .keyTable(let table): post(YEN.Notification.didChangeKeyTable, [YEN.Notification.KeyTableKey: table.action])
         default: break
@@ -206,10 +206,9 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .paste(let clipboard):
             guard let text = Self.board(clipboard).getOpinionatedStringContents() else { return false }
             pasteText(text)
-        case .everyPane(let work): Self.performEverywhere(work)
         case .closeAllWindows, .toggleVisibility, .toggleQuickTerminal, .setWindowTheme, .openConfig, .reloadConfig,
-             .checkForUpdates, .quit:
-            return application(action)
+             .checkForUpdates, .quit, .everyPane:
+            return Self.application(action)
         }
         return true
     }
@@ -295,17 +294,21 @@ extension YEN.DirectSurface: HostPaneDelegate {
     }
 
     private func focusWindow(next: Bool) -> Bool {
-        guard let app = app?.app else { return false }
-        return YEN.App.gotoWindow(app, target: yen_target_s(),
-                                  direction: next ? YEN_GOTO_WINDOW_NEXT : YEN_GOTO_WINDOW_PREVIOUS)
+        YEN.App.gotoWindow(direction: next ? YEN_GOTO_WINDOW_NEXT : YEN_GOTO_WINDOW_PREVIOUS)
     }
 
-    private func application(_ action: HostAction) -> Bool {
+    /// Work that needs no pane, for a key in one or for a key that no pane took.
+    @discardableResult
+    static func application(_ action: HostAction) -> Bool {
         guard let delegate = NSApp.delegate as? AppDelegate else { return false }
         switch action {
+        case .newWindow: NotificationCenter.default.post(name: YEN.Notification.yenNewWindow, object: nil)
+        case .undo: delegate.undoManager.undo()
+        case .redo: delegate.undoManager.redo()
+        case .everyPane(let work): performEverywhere(work)
         case .closeAllWindows: delegate.closeAllWindows(nil)
-        case .toggleVisibility: delegate.toggleVisibility(self)
-        case .toggleQuickTerminal: delegate.toggleQuickTerminal(self)
+        case .toggleVisibility: delegate.toggleVisibility(delegate)
+        case .toggleQuickTerminal: delegate.toggleQuickTerminal(delegate)
         case .openConfig: delegate.yen.openConfig()
         case .reloadConfig: delegate.yen.reloadConfig()
         case .checkForUpdates: delegate.checkForUpdates(nil)
@@ -371,24 +374,16 @@ private extension HostKeyTable {
     }
 }
 
-private extension HostTrigger {
-    var engine: yen_input_trigger_s {
-        var trigger = yen_input_trigger_s()
+extension HostTrigger {
+    /// The key as a menu shows it, or nil for one that no menu can show.
+    @MainActor var shortcut: KeyboardShortcut? {
         switch self {
         case .physical(let keyCode, let mods):
-            let key = YEN.Input.Key.allCases.first { $0.keyCode == keyCode }
-            trigger.tag = YEN_TRIGGER_PHYSICAL
-            trigger.key.physical = key?.cKey ?? YEN_KEY_UNIDENTIFIED
-            trigger.mods = yen_input_mods_e(UInt32(mods))
+            YEN.Input.Key(keyCode: keyCode).flatMap { YEN.keyboardShortcut(for: $0, mods: .init(rawValue: UInt32(mods))) }
         case .unicode(let scalar, let mods):
-            trigger.tag = YEN_TRIGGER_UNICODE
-            trigger.key.unicode = scalar
-            trigger.mods = yen_input_mods_e(UInt32(mods))
-        case .catchAll(let mods):
-            trigger.tag = YEN_TRIGGER_CATCH_ALL
-            trigger.mods = yen_input_mods_e(UInt32(mods))
+            UnicodeScalar(scalar).flatMap { YEN.keyboardShortcut(for: $0, mods: .init(rawValue: UInt32(mods))) }
+        case .catchAll: nil
         }
-        return trigger
     }
 }
 

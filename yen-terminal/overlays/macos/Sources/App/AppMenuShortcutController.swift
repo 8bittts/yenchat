@@ -83,7 +83,13 @@ final class AppMenuShortcutController {
     private func syncMenuShortcut(_ config: YEN.Config, action: String, menuItem: NSMenuItem?) {
         guard let menu = menuItem else { return }
 
-        guard let shortcut = config.keyboardShortcut(for: action) else {
+        let ownShortcut = config.keyboardShortcut(for: action)
+        #if YEN_VT_DEBUG
+        let shortcut = config.menuShortcut(for: action)
+        #else
+        let shortcut = ownShortcut
+        #endif
+        guard let shortcut else {
             menu.keyEquivalent = ""
             menu.keyEquivalentModifierMask = []
             return
@@ -102,6 +108,8 @@ final class AppMenuShortcutController {
 
         menu.keyEquivalent = keyEquivalent
         menu.keyEquivalentModifierMask = modifierMask
+        // A pane looks here for the item of its key, and it performs a `performable:` key itself.
+        guard ownShortcut != nil else { return }
         index(menu, keyEquivalent: keyEquivalent, modifiers: modifierMask)
     }
 
