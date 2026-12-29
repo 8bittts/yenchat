@@ -33,29 +33,50 @@ final class ShapedRun {
 /// Shaped runs of one list of faces, so text that shows again is not shaped again (font/shaper/Cache.zig).
 final class ShapedRuns {
     private typealias Entry = (digest: UInt, run: TextRun, shaped: ShapedRun)
-    /// As the engine's cache: 256 buckets of 8 runs, each with the run that showed last at its end.
-    private var buckets = [[Entry]](repeating: [], count: 256)
+
+    /// 8 runs, with the one that showed last at the end.
+    private struct Bucket {
+        var entries = [Entry]()
+
+        mutating func find(_ digest: UInt, _ run: TextRun) -> ShapedRun? {
+            var place = entries.count - 1
+            while place >= 0, entries[place].digest != digest || entries[place].run != run { place -= 1 }
+            guard place >= 0 else { return nil }
+            while place + 1 < entries.count {
+                entries.swapAt(place, place + 1)
+                place += 1
+            }
+            return entries[place].shaped
+        }
+
+        mutating func add(_ entry: Entry) {
+            if entries.count == 8 { entries.removeFirst() }
+            entries.append(entry)
+        }
+    }
+
+    /// As the engine's cache: 256 buckets.
+    private var buckets = [Bucket](repeating: Bucket(), count: 256)
     private(set) var shapings = 0
 
     init() {}
 
     /// The same runs for another page, without the tiles of this one.
     init(_ other: ShapedRuns) {
-        buckets = other.buckets.map { $0.map { ($0.digest, $0.run, ShapedRun($0.shaped.glyphs, plainCells: $0.shaped.plainCells)) } }
+        buckets = other.buckets.map { bucket in
+            Bucket(entries: bucket.entries.map {
+                ($0.digest, $0.run, ShapedRun($0.shaped.glyphs, plainCells: $0.shaped.plainCells))
+            })
+        }
         shapings = other.shapings
     }
 
     func shaped(_ run: TextRun, shape: (TextRun) -> [ShapedGlyph]) -> ShapedRun {
         let digest = run.digest, bucket = Int(digest & 255)
-        let entries = buckets[bucket]
-        if let place = entries.indices.last(where: { entries[$0].digest == digest && entries[$0].run == run }) {
-            if place + 1 < entries.count { buckets[bucket].append(buckets[bucket].remove(at: place)) }
-            return entries[place].shaped
-        }
+        if let known = buckets[bucket].find(digest, run) { return known }
         shapings += 1
         let fresh = ShapedRun(shape(run), plainCells: run.isPlain ? (run.units.last?.cell ?? -1) + 1 : 0)
-        if buckets[bucket].count == 8 { buckets[bucket].removeFirst() }
-        buckets[bucket].append((digest, run, fresh))
+        buckets[bucket].add((digest, run, fresh))
         return fresh
     }
 }

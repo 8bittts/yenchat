@@ -199,20 +199,29 @@ enum TextShaper {
 
     /// Places glyphs as shape in the engine's font/shaper/coretext.zig.
     static func shape(_ run: TextRun, attributes: CFDictionary, options: CFDictionary) -> [ShapedGlyph] {
-        var units = [UInt16](), owners = [Int32]()
-        units.reserveCapacity(run.units.count)
-        owners.reserveCapacity(run.units.count)
-        for unit in run.units {
-            let scalar = Unicode.Scalar(unit.scalar) ?? " ", owner = Int32(unit.cell)
-            if scalar.value < 0x10000 {
-                units.append(UInt16(scalar.value))
-                owners.append(owner)
-            } else {
-                units += [UTF16.leadSurrogate(scalar), UTF16.trailSurrogate(scalar)]
-                owners += [owner, Cells.trail]
+        // A character takes at most two units. CoreText reads them in place.
+        withUnsafeTemporaryAllocation(of: UInt16.self, capacity: 2 * run.units.count) { units in
+            withUnsafeTemporaryAllocation(of: Int32.self, capacity: 2 * run.units.count) { owners in
+                var count = 0
+                for unit in run.units {
+                    let scalar = Unicode.Scalar(unit.scalar) ?? " ", isPair = scalar.value > 0xFFFF
+                    units.initializeElement(at: count, to: isPair ? UTF16.leadSurrogate(scalar) : UInt16(scalar.value))
+                    owners.initializeElement(at: count, to: Int32(unit.cell))
+                    if isPair {
+                        units.initializeElement(at: count + 1, to: UTF16.trailSurrogate(scalar))
+                        owners.initializeElement(at: count + 1, to: Cells.trail)
+                    }
+                    count += isPair ? 2 : 1
+                }
+                return place(.init(rebasing: units[..<count]), .init(rebasing: owners[..<count]), attributes, options)
             }
         }
-        guard let text = CFAttributedStringCreate(nil, CFStringCreateWithCharacters(nil, units, units.count), attributes),
+    }
+
+    private static func place(_ units: UnsafeBufferPointer<UInt16>, _ owners: UnsafeBufferPointer<Int32>,
+                              _ attributes: CFDictionary, _ options: CFDictionary) -> [ShapedGlyph] {
+        guard let string = CFStringCreateWithCharactersNoCopy(nil, units.baseAddress, units.count, kCFAllocatorNull),
+              let text = CFAttributedStringCreate(nil, string, attributes),
               let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(text, options) else { return [] }
         let line = CTTypesetterCreateLine(typesetter, CFRange())
         var cells = Cells(owners: owners, count: CTLineGetGlyphCount(line)), reordered = false
@@ -232,12 +241,12 @@ enum TextShaper {
         static let trail: Int32 = -1
 
         /// The cell of each unit of the text.
-        let owners: [Int32]
+        let owners: UnsafeBufferPointer<Int32>
         var glyphs = [ShapedGlyph]()
         private var cell = 0, origin: CGFloat = 0
         private var furthest = 0, width: CGFloat = 0
 
-        init(owners: [Int32], count: Int) {
+        init(owners: UnsafeBufferPointer<Int32>, count: Int) {
             self.owners = owners
             glyphs.reserveCapacity(count)
         }
