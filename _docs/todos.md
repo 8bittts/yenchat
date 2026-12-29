@@ -245,7 +245,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     `08` needs a component notice without the engine's libraries first, or its `notice-pins` gate fails; `03` and `04` pass with the engine tree absent.
   - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
     Verify the zmx input ID, the replay and both pane runs on the same pin.
-  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal, and get the operator's answer to the listed changes.
+  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal.
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
