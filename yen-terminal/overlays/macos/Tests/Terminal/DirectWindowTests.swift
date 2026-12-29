@@ -215,6 +215,46 @@ struct DirectWindowTests: DirectAppTests {
         #expect(pane.searchState == nil)
     }
 
+    /// A file can name the same key by its place on the keyboard, and a pane takes that binding first.
+    @Test(arguments: [
+        ("super+key_g=new_tab", 0x05, .maskCommand, ["menuNewTab"]),
+        ("super+key_g=text:hello", 0x05, .maskCommand, []),
+        ("super+shift+key_g=text:hello", 0x05, [.maskCommand, .maskShift], []),
+        ("super+shift+key_f=text:hello", 0x03, [.maskCommand, .maskShift], []),
+        ("super+key_g=text:hel\nkeybind = chain=text:lo", 0x05, .maskCommand, []),
+    ] as [(String, CGKeyCode, CGEventFlags, [String])])
+    func aKeyOfAnotherActionIsNotTheKeyOfAFindItem(_ line: String, _ code: CGKeyCode, _ mods: CGEventFlags, _ expected: [String]) async throws {
+        final class Target: NSObject {
+            var ran: [String] = []
+            @objc func run(_ item: NSMenuItem) { ran.append(item.title) }
+        }
+        let delegate = try #require(NSApp.delegate as? AppDelegate), menu = NSMenu(), target = Target()
+        let outlets = ["menuNewTab", "menuFindNext", "menuFindPrevious", "menuHideFindBar"]
+        for outlet in outlets {
+            let item = menu.addItem(withTitle: outlet, action: #selector(Target.run), keyEquivalent: "")
+            item.target = target
+            delegate.setValue(item, forKey: outlet)
+        }
+        defer { outlets.forEach { delegate.setValue(nil, forKey: $0) } }
+        try configure("command = /bin/sh -c 'stty raw -echo; printf READY; exec cat -v'\nkeybind = \(line)")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
+        #expect(await until { menu.items.contains { !$0.keyEquivalent.isEmpty } })
+        pane.focusDidChange(true)
+        #expect(try press(code, mods, window, menu) == "pane")
+        #expect(target.ran == expected)
+        if expected.isEmpty { #expect(await until { surface.contents(visibleOnly: true).contains("READYhello") }) }
+
+        // The search field leaves the key to the menu.
+        pane.focusDidChange(false)
+        target.ran = []
+        #expect(try press(code, mods, window, menu) == (expected.isEmpty ? nil : "menu"))
+        #expect(target.ran == expected)
+    }
+
     // MARK: Tabs
 
     /// Selects the tab at `index` with the action of its key.
@@ -476,6 +516,10 @@ struct DirectWindowTests: DirectAppTests {
         let ask: @convention(block) (NSWindow, AnyObject?) -> Void = { window, _ in asked.append(window) }
         let restore = [try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey),
                        try replace(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), ask)]
+        #if YEN_DIRECT_PANES
+        // An engine pane of an earlier test would hide a call that needs the engine.
+        try #require(app.app == nil)
+        #endif
         for next in [true, false] { #expect(try act(.focusWindow(next: next), in: first.focusedSurface)) }
         restore.forEach { $0() }
         #expect(asked == [second.window, second.window])
@@ -987,6 +1031,36 @@ struct DirectWindowTests: DirectAppTests {
         }
         try configure()
         #expect(!delegate.configHasGlobalKeybinds)
+    }
+
+    /// The delegate reads this when it hears of a new configuration, to put its tap for these keys on or off.
+    @Test func aGlobalKeyCountsAsSoonAsTheAppHearsOfIt() throws {
+        try configure()
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        nonisolated(unsafe) var heard: [Bool] = []
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) { note in
+            guard note.object == nil else { return }
+            MainActor.assumeIsolated { heard.append(delegate.configHasGlobalKeybinds) }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        try configure("keybind = global:ctrl+shift+f5=new_window")
+        #expect(!heard.isEmpty && heard.allSatisfy { $0 })
+        heard = []
+        try configure()
+        #expect(!heard.isEmpty && !heard.contains(true))
+    }
+
+    /// A pane that runs a menu item for its key must not find an item whose key another binding can perform.
+    @Test func aPaneFindsNoMenuItemByAPerformableKey() throws {
+        try configure("keybind = super+j=new_window")
+        let menu = NSMenu(), shortcuts = AppMenuShortcutController()
+        let new = menu.addItem(withTitle: "New Window", action: #selector(NSText.selectAll(_:)), keyEquivalent: "")
+        let next = menu.addItem(withTitle: "Find Next", action: #selector(NSText.selectAll(_:)), keyEquivalent: "")
+        menu.autoenablesItems = false
+        shortcuts.sync(config: app.config, items: ["new_window": new, "navigate_search:next": next], settingsItem: nil)
+        #expect(new.keyEquivalent == "j" && next.keyEquivalent == "g")
+        #expect(shortcuts.matchedYENMenuItem(for: try press("j", 0x26, .command)) === new)
+        #expect(shortcuts.matchedYENMenuItem(for: try press("g", 0x05, .command)) == nil)
     }
 
     /// A key that the file took from an action must not run it from the menu.

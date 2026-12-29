@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,6 +99,19 @@ test("no source of the app limits a direct pane to a Debug build", () => {
 			),
 	);
 	expect(limited).toEqual([]);
+});
+test("only a build with the library gives Hide Find Bar a key", () => {
+	const delegate = "yen-terminal/overlays/macos/Sources/App/AppDelegate.swift";
+	const source = (option: string) =>
+		spawnSync("/usr/bin/unifdef", [option, delegate], { encoding: "utf8" })
+			.stdout;
+	const plain = source("-UYEN_VT_DEBUG");
+	const item = /"end_search": (\w+),/.exec(plain)?.[1];
+	const getter = `private var ${item}: NSMenuItem?`;
+	expect(plain).toContain(`${getter} {\n        nil\n    }`);
+	expect(source("-DYEN_VT_DEBUG")).toContain(
+		`${getter} {\n        menuHideFindBar\n    }`,
+	);
 });
 test("ordinary products cannot share a work folder with a VT build", () => {
 	const root = mkdtempSync(join(tmpdir(), "yen-vt-work-"));

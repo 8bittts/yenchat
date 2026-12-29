@@ -8,7 +8,11 @@ import YenVT
 /// Panes on YEN's own engine behind the app's own view, in windows that never reach the screen.
 @MainActor
 @Suite(.serialized)
-struct DirectSurfaceTests {
+struct DirectSurfaceTests: DirectAppTests {
+    let app: YEN.App
+
+    init() throws { app = try #require((NSApp.delegate as? AppDelegate)?.yen) }
+
     /// The app's view with a stand-in for the system's input method.
     private final class TypingView: YEN.SurfaceView {
         var inputMethod: (NSEvent) -> Void = { _ in }
@@ -357,6 +361,22 @@ struct DirectSurfaceTests {
         try withSetting("window-inherit-font-size = false") {
             #expect(first.surface?.splitConfiguration().fontSize == nil)
         }
+    }
+
+    /// `YENDirectPanes` can put a pane on the engine in every build with direct panes.
+    @Test func workForEveryPaneReachesAPaneOnTheEngine() async throws {
+        UserDefaults.yen.set(false, forKey: YEN.DirectSurface.settingKey)
+        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 60"
+        let controller = TerminalController.newWindow(app, withBaseConfig: config)
+        keep(controller)
+        defer { close(controller) }
+        try #require(await until { controller.focusedSurface?.window != nil })
+        let pane = try #require(controller.focusedSurface?.surfaceModel as? YEN.EngineSurface)
+        let before = try #require(pane.splitConfiguration().fontSize)
+        #expect(YEN.DirectSurface.application(.everyPane("increase_font_size:2")))
+        #expect(await until { pane.splitConfiguration().fontSize == before + 2 })
     }
 
     /// What VoiceOver reads from a pane: the text, its lines and ranges, and the selection.
