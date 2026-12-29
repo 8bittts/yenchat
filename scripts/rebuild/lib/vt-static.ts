@@ -140,7 +140,7 @@ export function staticSettings(link: StaticLink): string[] {
 		paths.map((path) => `${flag}"${path}"`).join(" ");
 	return [
 		"ENABLE_DEBUG_DYLIB=NO",
-		`OTHER_SWIFT_FLAGS=$(inherited) ${vtConditions(true)} ${quoted(link.includes, "-I ")}`,
+		`OTHER_SWIFT_FLAGS=$(inherited) ${vtConditions(true)} -D YEN_WITHOUT_ENGINE ${quoted(link.includes, "-I ")}`,
 		`OTHER_LDFLAGS=$(inherited) ${quoted(link.archives)} -lc++`,
 	];
 }
