@@ -33,6 +33,7 @@ extension HostPane {
         case .bell: return reports.bell()
         case .title(let title): return reports.title(title)
         case .workingDirectory(let report): return reports.folder(report)
+        case .startFolder(let path): return reports.start(in: path)
         case .notification(let title, let body):
             return settings.resolved(scheme).notifications ? HostReports.notification(title: title, body: body) : []
         default: return translated(event).map { [$0] } ?? []
@@ -53,8 +54,8 @@ extension HostPane {
         case .childExited(let exit):
             let runtime = pane?.childStarted.map { (ContinuousClock.now - $0) / .milliseconds(1) } ?? 0
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
-        case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
-             .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
+        case .bell, .title, .workingDirectory, .startFolder, .notification, .reset, .unknownSequence, .renderHold,
+             .renderHoldTimedOut, .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
         }
     }
 

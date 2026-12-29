@@ -205,6 +205,10 @@ public final class Pane: @unchecked Sendable {
                 try switches.beforeStart?()
                 let start = try prepare { child.isCancelled }
                 let session = record.flatMap { start.input.isEmpty ? nil : SessionInput(record: $0, bytes: start.input) }
+                if let folder = start.launch.workingDirectory {
+                    try core.setWorkingDirectory(folder)
+                    sink.send(.startFolder(folder))
+                }
                 try child.beginSpawn()
                 try switches.beforeSpawn?()
                 let geometry = core.perform { _ in core.geometry }

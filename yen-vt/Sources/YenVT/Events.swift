@@ -25,6 +25,8 @@ public enum PaneEvent: Sendable, Equatable {
     case bell
     case title(String)
     case workingDirectory(String)
+    /// The folder that the child starts in. It comes before every report of the child.
+    case startFolder(String)
     case notification(title: String, body: String)
     case progress(state: Int32, percent: Int32)
     case semanticPrompt(kind: Int32, exitCode: Int32?)

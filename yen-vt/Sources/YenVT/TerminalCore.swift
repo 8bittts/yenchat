@@ -257,6 +257,16 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// As if the program had reported it, but without the callback.
+    func setWorkingDirectory(_ path: String) throws {
+        try perform { t in
+            try Array(path.utf8).withUnsafeBufferPointer { bytes in
+                var path = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
+                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_PWD, &path), "terminal_set(PWD)")
+            }
+        }
+    }
+
     func onAlternateScreen() throws -> Bool {
         try perform { t in
             var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
