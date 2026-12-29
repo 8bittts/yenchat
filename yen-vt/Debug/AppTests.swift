@@ -68,6 +68,10 @@ if CommandLine.arguments.dropFirst().first == "--read-config" {
     print(String(decoding: answers, as: UTF8.self))
     exit(0)
 }
+if CommandLine.arguments.dropFirst().first == "--pane-choice" {
+    print(MainActor.assumeIsolated { YEN.DirectSurface.isEnabled } ? "direct" : "engine")
+    exit(0)
+}
 // The file limit of an app from the Finder; a shell can have the highest one already.
 var limit = rlimit()
 getrlimit(RLIMIT_NOFILE, &limit)

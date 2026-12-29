@@ -519,5 +519,24 @@ struct TypedConfigTests {
         #expect(!YEN.DirectSurface.isEnabled)
         #endif
     }
+
+    /// The other tests choose in memory. Here the preferences file is there before a new process asks for it.
+    @Test(arguments: [true, false]) func aStoredPreferenceSelectsTheEngine(_ direct: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stored-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try PropertyListSerialization.data(fromPropertyList: ["YENDirectPanes": direct], format: .xml, options: 0)
+            .write(to: folder.appendingPathComponent("choice.plist"))
+        let child = Process(), output = Pipe()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = ["--pane-choice"]
+        child.environment = ProcessInfo.processInfo.environment.merging(
+            ["YEN_USER_DEFAULTS_SUITE": folder.appendingPathComponent("choice").path]) { $1 }
+        child.standardOutput = output
+        try child.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        child.waitUntilExit()
+        #expect(String(decoding: data, as: UTF8.self) == (direct ? "direct\n" : "engine\n"))
+    }
 }
 #endif
