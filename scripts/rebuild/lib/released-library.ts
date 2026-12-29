@@ -4,9 +4,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { surfaces } from "../68-linked-engines";
 import { digestTree, fileDigest } from "./build-root";
 import type { Family } from "./linked-engines";
-import { releaseZip, SLICE, type VTPin } from "./vt-static";
+import { releaseZip, SLICE, staticApp, type VTPin } from "./vt-static";
 
 /** The released library of a built app, as a receipt without the engine names it. */
 export interface LibraryRecord {
@@ -64,6 +65,26 @@ function treeFindings(want: string, have: string): FileFinding[] {
 			.filter((path) => !pinned.has(path))
 			.map((path): FileFinding => ({ path, detail: "undeclared" })),
 	];
+}
+
+/** The facts of the library in the folder `release` that a build linked into `app`. */
+export function libraryRecord(
+	app: string,
+	release: string,
+	pin: VTPin,
+): LibraryRecord {
+	const archive = fileDigest(join(release, SLICE, "libghostty-vt.a"));
+	if (!archive) throw new Error("the build kept no released library");
+	const { engines, findings } = staticApp(app, surfaces());
+	return {
+		version: pin.version,
+		archive,
+		engines,
+		findings: [
+			...libraryFindings(release, pin).map((f) => `${f.detail} ${f.path}`),
+			...findings,
+		],
+	};
 }
 
 /** Why a receipt does not show that the app holds the library this tree pins, and no other engine. */
