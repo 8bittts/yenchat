@@ -219,7 +219,7 @@ describe("the host build", () => {
 			for (const tool of ["bun", "xcodebuild"])
 				put(
 					join(dir, "bin", tool),
-					`#!/bin/bash\necho "${tool} $(basename "$1")" >> "${calls}"\n${tool === "bun" ? `case "$1" in *143-app-share.ts) exit ${status};; esac` : ""}\n`,
+					`#!/bin/bash\necho "${tool} \${1##*/}" >> "${calls}"\n${tool === "bun" ? `case "$1" in *143-app-share.ts) exit ${status};; esac` : ""}\n`,
 					0o755,
 				);
 			const r = bash(

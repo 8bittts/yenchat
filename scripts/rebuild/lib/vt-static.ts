@@ -2,12 +2,7 @@
 // and the shader translator, linked into an app that holds no other engine.
 // Nothing here reads the engine tree.
 import assert from "node:assert/strict";
-import {
-	cpSync,
-	mkdirSync,
-	readdirSync,
-	writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { signedRelease } from "../../49-vendor-vt";
 import { factsOf } from "../68-linked-engines";

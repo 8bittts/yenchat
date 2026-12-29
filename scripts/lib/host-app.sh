@@ -17,6 +17,7 @@ YEN_HOST_APP="$YEN_HOST_PRODUCTS/YEN.app"
 
 yen_build_for_testing() (
     local work
+    bun "$REPO_ROOT/scripts/rebuild/143-app-share.ts" || exit 1
     work=$(mktemp -d "${TMPDIR:-/tmp}/yen-test-decoder.XXXXXX") || exit 1
     trap '/bin/rm -rf "$work"' EXIT
     work=$(cd "$work" && pwd -P) || exit 1
