@@ -5,9 +5,7 @@
 // missing path. The first finalize phase runs it before the upload (tests/546),
 // scripts/05-detect-failures.sh on the built app, and 08-candidate-gates.ts on
 // the candidate (tests/245).
-// The list must cover every path of the classes below. The fingerprint scan
-// (scripts/13-scan-artifact-fingerprints.sh) must fail on an app bundle with
-// no locale catalogs instead of scanning fewer payloads.
+// The list must cover every path of the classes below.
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -21,13 +19,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { addOwnExecutables } from "./fixtures/own-executables";
 
 const repoRoot = process.cwd();
 const LIB = join(repoRoot, "scripts/lib/bundle-required-resources.sh");
 const LIST_REL = "scripts/lib/bundle-required-resources.txt";
 const LIST_NAME = "bundle-required-resources.txt";
-const SCANNER = join(repoRoot, "scripts/13-scan-artifact-fingerprints.sh");
 
 // The bundle paths of each class. The fixture holds the paths that no folder
 // of this repository lists; the CLI paths come from the CLI sources, which
@@ -155,7 +151,7 @@ function runCheck(app: string, list?: string): string {
 describe("the required resource list", () => {
 	test("every path of each gated class has a list entry", () => {
 		const entries = readList();
-		expect(CLASSES.length).toBe(11);
+		expect(CLASSES.length).toBe(10);
 		const uncovered: string[] = [];
 		for (const [cls, rows] of classPaths()) {
 			expect(rows.length, `class ${cls} holds no path`).toBeGreaterThan(0);
@@ -234,8 +230,8 @@ describe("verify_bundle_required_resources", () => {
 		withTempDir((dir) => {
 			const app = fixtureApp(dir, "missing");
 			const removed: Record<string, string[]> = {
-				"engine-share": ["Contents/Resources/vim", "Contents/Resources/man"],
-				locales: ["Contents/Resources/locale"],
+				"cli-resources": ["Contents/Resources/lib"],
+				share: ["Contents/Resources/vim", "Contents/Resources/zsh"],
 			};
 			for (const path of Object.values(removed).flat())
 				rmSync(join(app, path), { recursive: true });
@@ -260,17 +256,17 @@ describe("verify_bundle_required_resources", () => {
 	test("fails when a folder holds fewer files than its minimum", () => {
 		withTempDir((dir) => {
 			const app = fixtureApp(dir, "short");
-			const entry = readList().find((e) => e.cls === "locales");
+			const entry = readList().find((e) => e.path === "Contents/Resources/lib");
 			expect(entry?.kind).toBe("dir");
-			const mo = (classPaths().get("locales") ?? []).filter(
-				(row) => row.type === "file",
+			const files = (classPaths().get("cli-resources") ?? []).filter(
+				(row) => row.type === "file" && row.path.startsWith(`${entry?.path}/`),
 			);
 			const keep = (entry?.min ?? 0) - 1;
-			for (const row of mo.slice(keep)) rmSync(join(app, row.path));
+			for (const row of files.slice(keep)) rmSync(join(app, row.path));
 			const out = runCheck(app);
 			expect(out).toContain("status=1");
 			expect(out).toContain(
-				`ERROR: [locales] folder Contents/Resources/locale holds ${keep} files, expected at least ${entry?.min}`,
+				`ERROR: [cli-resources] folder Contents/Resources/lib holds ${keep} files, expected at least ${entry?.min}`,
 			);
 		});
 	});
@@ -311,13 +307,13 @@ describe("verify_bundle_required_resources", () => {
 			for (const line of [
 				"terminfo file",
 				"terminfo link Contents/PkgInfo",
-				"locales dir Contents/Resources/locale",
-				"locales dir Contents/Resources/locale zero",
+				"cli-resources dir Contents/Resources/lib",
+				"cli-resources dir Contents/Resources/lib zero",
 				"icons file Contents/Resources/Assets.car 3",
 				"icons file /Contents/Resources/Assets.car",
 				"icons file Contents/Resources/../Assets.car",
 				"icons file Contents/Resources/Assets.car extra 1",
-				"locales dir Contents/Resources/locale 1 extra",
+				"cli-resources dir Contents/Resources/lib 1 extra",
 			]) {
 				writeFileSync(malformed, `${line}\n`);
 				const out = runCheck(app, malformed);
@@ -327,34 +323,3 @@ describe("verify_bundle_required_resources", () => {
 		});
 	});
 });
-
-test("the fingerprint scan fails on an app bundle with no locale catalog to read", () => {
-	checkMissingLocale("empty", "no .mo catalog to scan");
-});
-
-test("the fingerprint scan fails on an app bundle with no locale folder", () => {
-	checkMissingLocale("missing", "no locale folder to scan");
-});
-
-function checkMissingLocale(folder: "missing" | "empty", reason: string): void {
-	withTempDir((dir) => {
-		const app = join(dir, "YEN.app");
-		addOwnExecutables(app);
-		// The scan also fails an app bundle with no text file to read.
-		writeFileSync(join(app, "Contents/Info.plist"), "<plist/>");
-		if (folder === "empty") {
-			mkdirSync(join(app, "Contents/Resources/locale/de/LC_MESSAGES"), {
-				recursive: true,
-			});
-		}
-		const result = spawnSync(
-			"bash",
-			[SCANNER, "--app", app, "--gate-mode", "enforce", "--skip-codesig"],
-			{ cwd: repoRoot, encoding: "utf8" },
-		);
-		expect(result.status, result.stdout + result.stderr).toBe(2);
-		expect(result.stdout).toContain(
-			`locale:missing|app:Contents/Resources/locale|${reason}`,
-		);
-	});
-}

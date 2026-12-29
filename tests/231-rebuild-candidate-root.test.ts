@@ -225,7 +225,6 @@ describe("engine admission", () => {
 
 describe("54 engine gate", () => {
 	const declared = (name: string) => [`digest:${name}`];
-	const SHARE = "yen-app/engine-share.json";
 	const ENGINE = "yen-app/engine.json";
 
 	test("without the flag every file is held to its digest and the admission is never read", () => {
@@ -236,23 +235,17 @@ describe("54 engine gate", () => {
 		});
 		expect(read).toBe(0);
 		expect(gate).toEqual({
-			findings: [`digest:${ENGINE}`, `digest:${SHARE}`],
+			findings: [`digest:${ENGINE}`],
 			library: null,
 		});
 	});
 
-	test("with the flag the library is admitted by structure and the share files stay held to their digest", () => {
-		const seen: string[] = [];
-		const gate = engineGate(
-			true,
-			(name) => {
-				seen.push(name);
-				return name === SHARE ? ["share differs"] : ["never asked"];
-			},
-			() => ({ library: "structure", findings: [] }),
-		);
-		expect(seen).toEqual([SHARE]);
-		expect(gate).toEqual({ findings: ["share differs"], library: "structure" });
+	test("with the flag the library is admitted by structure and no digest is read", () => {
+		const gate = engineGate(true, declared, () => ({
+			library: "structure",
+			findings: [],
+		}));
+		expect(gate).toEqual({ findings: [], library: "structure" });
 	});
 
 	test("with the flag a refused admission refuses the build", () => {

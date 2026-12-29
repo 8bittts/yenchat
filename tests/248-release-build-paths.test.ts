@@ -172,7 +172,7 @@ function makeBuild(dir: string, text: string): Build {
 	// A vendored tool and a Sparkle file that also hold a debug map.
 	const other = link(join(dir, "objects/other"), "other", ["-g"], "other");
 	for (const rel of [VENDORED, SPARKLE]) place(other, rel);
-	put(join(app, "Contents/Resources/locale/de/LC_MESSAGES/a.mo"), "YEN");
+	put(join(app, "Contents/Resources/lib/init.sh"), "YEN");
 	put(
 		join(app, "Contents/Info.plist"),
 		'<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>9.001</string><key>CFBundleVersion</key><string>9001</string></dict></plist>',

@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
-	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -885,7 +884,6 @@ const bundlePhases = [
 	"03-binaries.sh",
 	"04-yazi.sh",
 	"05-shell-integration.sh",
-	"06-locales.sh",
 ];
 function installBundleOrchestrator(root: string) {
 	copy(root, "yen-terminal/customizations/bundle-yen-resources.sh");
@@ -1032,7 +1030,7 @@ describe("resource bundling phases", () => {
 		}));
 });
 
-test("shell resource phase allows absent optional upstream integrations", () =>
+test("the shell resource phase writes the version and the addenda", () =>
 	fixture((root) => {
 		const custom = "yen-terminal/customizations/";
 		for (const file of [
@@ -1041,12 +1039,6 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 		])
 			copy(root, custom + file);
 		copy(root, "scripts/lib/shell-integration-files.sh");
-		// The engine build's zsh and bash files, without fish, elvish or nushell.
-		cpSync(
-			join(repoRoot, "tests/fixtures/engine-shell-integration"),
-			join(root, "yen-terminal/ghostty/zig-out/share/yen/shell-integration"),
-			{ recursive: true },
-		);
 		copy(root, "yen-cli/lib/macos-version.sh");
 		copy(root, "scripts/lib/json-utils.py");
 		write(join(root, "version.json"), '{"minOS":"13.0"}\n');
@@ -1082,59 +1074,4 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 				),
 			),
 		).toBe(true);
-	}));
-
-test("locale verification rejects an empty catalog set", () =>
-	fixture((root) => {
-		for (const path of ["locale", "yen/themes", "yen/shell-integration"])
-			mkdirSync(join(root, "YEN.app/Contents/Resources", path), {
-				recursive: true,
-			});
-		const result = shell(root, 'set -e; APP_PATH="$1/YEN.app"; source "$2"', [
-			root,
-			join(repoRoot, "scripts/lib/bundle-resource-phases/06-locales.sh"),
-		]);
-		expect(result.status).toBe(1);
-		expect(result.stdout).toContain(
-			"ERROR: no locale catalogs found for resource verification",
-		);
-	}));
-
-test("locale phase rebrands and verifies a real compiled catalog", () =>
-	fixture((root) => {
-		for (const name of ["yen-locale-in.XXXXXX.po", "yen-locale-out.XXXXXX.po"])
-			write(join(root, name), "other run");
-		for (const path of [
-			"locale/en/LC_MESSAGES",
-			"yen/themes",
-			"yen/shell-integration",
-		])
-			mkdirSync(join(root, "YEN.app/Contents/Resources", path), {
-				recursive: true,
-			});
-		write(
-			join(root, "catalog.po"),
-			'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n"Language: en\\n"\n\nmsgid "Ghostty window"\nmsgstr "Ghostty window"\n',
-		);
-		const catalog = join(
-			root,
-			"YEN.app/Contents/Resources/locale/en/LC_MESSAGES/com.yenchat.yen.mo",
-		);
-		const compile = spawnSync(
-			"msgfmt",
-			["-o", catalog, join(root, "catalog.po")],
-			{ encoding: "utf8" },
-		);
-		expect(compile.status, compile.stderr).toBe(0);
-		const result = shell(root, 'set -e; APP_PATH="$1/YEN.app"; source "$2"', [
-			root,
-			join(repoRoot, "scripts/lib/bundle-resource-phases/06-locales.sh"),
-		]);
-		expect(result.status, result.stdout + result.stderr).toBe(0);
-		expect(result.stdout).toContain("Verified 1 locale catalogs");
-		const decoded = spawnSync("msgunfmt", [catalog], { encoding: "utf8" });
-		expect(decoded.status).toBe(0);
-		expect(decoded.stdout).toContain('msgstr "YEN window"');
-		for (const name of ["yen-locale-in.XXXXXX.po", "yen-locale-out.XXXXXX.po"])
-			expect(readFileSync(join(root, name), "utf8")).toBe("other run");
 	}));

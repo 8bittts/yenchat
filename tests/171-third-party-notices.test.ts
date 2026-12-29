@@ -20,6 +20,7 @@ import {
 	resourceNoticeIssues,
 	thirdPartyResourceFiles,
 } from "../scripts/lib/third-party-components";
+import { provideShare } from "../scripts/rebuild/lib/app-share";
 import { addOwnExecutables } from "./fixtures/own-executables";
 
 // Each case starts shells or tools, which are slow on a busy Mac.
@@ -178,11 +179,12 @@ describe("engine and framework components", () => {
 	});
 
 	// tests/211-third-party-resource-files.test.ts proves how the scan finds these files.
-	test("every third-party file in the engine's resource tree has a license, pinned to its digest", () => {
+	test("every third-party file in the app's resources has a license, pinned to its digest", async () => {
+		await provideShare();
 		const found = thirdPartyResourceFiles(repoRoot);
 		// Floor against a scan that reads nothing: bash-preexec.sh names its own project.
 		expect(found.map((file) => file.path)).toContain(
-			"src/shell-integration/bash/bash-preexec.sh",
+			"yen/shell-integration/bash/bash-preexec.sh",
 		);
 		expect(resourceNoticeIssues(repoRoot, manifest)).toEqual([]);
 
@@ -336,14 +338,6 @@ describe("third-party notices and the fingerprint gate", () => {
 	function appWithNotices(root: string): string {
 		const appPath = join(root, "YEN.app");
 		addOwnExecutables(appPath, "launcher fixture");
-		// The scan fails an app bundle with no locale catalog, as YEN.app has one.
-		write(
-			join(
-				appPath,
-				"Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo",
-			),
-			"Project-Id-Version: YEN\n",
-		);
 		cpSync(noticesDir, join(appPath, "Contents/Resources/Notices"), {
 			recursive: true,
 		});

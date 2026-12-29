@@ -39,7 +39,7 @@ beforeAll(() => {
 		"scripts/rebuild/lib/tracked-bundle.sh",
 		"yen-app/YEN.xcodeproj",
 		"yen-app/engine.json",
-		"yen-app/engine-share.json",
+		"yen-app/share.json",
 		"yen-app/inherited/macos/YEN-Info.plist",
 		"yen-app/inherited/macos/YEN.entitlements",
 		"yen-cli",
@@ -126,7 +126,7 @@ describe("terminal prerequisites", () => {
 		for (const [path, issue] of [
 			["yen-app/YEN.xcodeproj/project.pbxproj", "YEN.xcodeproj is missing"],
 			["yen-app/engine.json", "yen-app/engine.json is missing"],
-			["yen-app/engine-share.json", "yen-app/engine-share.json is missing"],
+			["yen-app/share.json", "yen-app/share.json is missing"],
 		] as const)
 			expect(without(path, terminal).fails.join("\n")).toContain(issue);
 	});

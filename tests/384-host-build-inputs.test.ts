@@ -60,7 +60,7 @@ function checkout(
 	dirs.push(dir);
 	put(join(dir, "yen-app/YEN.xcodeproj/project.pbxproj"));
 	put(join(dir, "yen-app/engine.json"), "{}\n");
-	put(join(dir, "yen-app/engine-share.json"), "{}\n");
+	put(join(dir, "yen-app/share.json"), "{}\n");
 	put(join(dir, "scripts/lib/host-app.sh"), readFileSync(LIBRARY, "utf8"));
 	if (log) put(join(dir, "app.log"), log.map((l) => `${l}\n`).join(""));
 	mkdirSync(join(dir, METADATA), { recursive: true });
@@ -159,7 +159,7 @@ describe("the host build", () => {
 	test("stops before xcodebuild without an input it checks the engine with", () => {
 		for (const gone of [
 			"yen-app/engine.json",
-			"yen-app/engine-share.json",
+			"yen-app/share.json",
 			"yen-app/YEN.xcodeproj/project.pbxproj",
 		]) {
 			const dir = checkout(RECEIPTS);

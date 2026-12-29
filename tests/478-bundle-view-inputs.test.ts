@@ -50,14 +50,6 @@ describe("the bundle view", () => {
 		expect(view.filter((v) => v.at !== v.from)).toEqual([]);
 	});
 
-	test("takes only the engine's share folder from the mirror", () => {
-		expect(
-			view
-				.map((v) => v.from)
-				.filter((p) => p.startsWith("yen-terminal/ghostty")),
-		).toEqual(["yen-terminal/ghostty/zig-out/share"]);
-	});
-
 	test("every script in the view reads no scripts/lib file outside it", () => {
 		const at = view.map((v) => v.at);
 		const scripts = at

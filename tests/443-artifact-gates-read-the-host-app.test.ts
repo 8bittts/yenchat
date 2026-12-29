@@ -122,6 +122,12 @@ describe("05-detect-failures.sh", () => {
 			{
 				"Contents/Resources/YEN.icns": "engine icon",
 				"Contents/Resources/loose": "x\n",
+				"Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo": "x\n",
+				"Contents/Resources/man/man1/yen.1": "x\n",
+				"Contents/Resources/themes/YEN": "x\n",
+				"Contents/Resources/yen/themes-full/YEN": "x\n",
+				"Contents/Resources/yen/shell-integration/nushell/vendor/autoload/yen.nu":
+					"# export\n",
 				"Contents/Info.plist":
 					'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>x</string></dict></plist>\n',
 			},
@@ -145,9 +151,15 @@ describe("05-detect-failures.sh", () => {
 				"X Required bundle resource check failed",
 				"X Bundle entry check failed",
 				"X unlisted entry: Contents/Resources/loose",
+				"X unlisted entry: Contents/Resources/locale",
+				"X unlisted entry: Contents/Resources/man",
+				"X unlisted entry: Contents/Resources/themes",
+				"X Themes at wrong path Resources/themes/",
+				"X Second theme folder bundled at Resources/yen/themes-full/",
+				"X nushell integration missing yen module export",
 				"X Bundle mode check failed",
 				"X mode or access list: Contents/Resources/loose",
-				`X engine shell integration output missing: ${at("yen-terminal/ghostty/zig-out/share/yen/shell-integration")}`,
+				`X shell integration folder missing: ${at("yen-app/share/yen/shell-integration")}`,
 			].filter((issue) => !issues.some((line) => line.startsWith(issue))),
 		).toEqual([]);
 		expect(r.status).toBe(1);
@@ -189,7 +201,7 @@ describe("05-detect-failures.sh", () => {
 				"shell-integration-files",
 				"shell_integration_issues",
 				"Shell integration check passed but printed no count",
-				"shell_engine_files",
+				"shell_files",
 			],
 		] as const;
 		for (const [library, check] of silent)

@@ -28,13 +28,13 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import { sha256 } from "../scripts/lib/rebuild-data";
+import { provideShare } from "../scripts/rebuild/lib/app-share";
+import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
 import {
-	provideShare,
+	engineFindings,
 	SHARE,
 	SHARE_FILE,
-} from "../scripts/rebuild/lib/app-share";
-import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
-import { engineFindings } from "../scripts/rebuild/lib/tracked-host";
+} from "../scripts/rebuild/lib/tracked-host";
 import share from "../yen-app/share.json";
 
 const patches = "scripts/lib/engine-prep/patches";
