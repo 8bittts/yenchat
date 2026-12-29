@@ -84,7 +84,7 @@ struct PhysicalViewSettingsTests {
     }
 }
 
-private final class PhysicalSurfacePixels: Sendable {
+final class PhysicalSurfacePixels: Sendable {
     let frames = Mutex<[[UInt8]]>([])
 
     // Only the completed command buffer reads this texture.

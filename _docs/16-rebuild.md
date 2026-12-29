@@ -369,6 +369,7 @@ bun scripts/rebuild/132-vt-replay.ts "${VT_RELEASE:?set VT_RELEASE}" .security-a
 
 The [runner](../scripts/rebuild/132-vt-replay.ts) extracts the original harness from Git and verifies both signatures and the signed archive digest before extraction.
 It applies [reference-only changes](../scripts/rebuild/lib/vt-reference.patch) to a private copy of the mirror and restores three overlays from the 1.313 commit.
+The reference patch removes the quoted field check only from the historical comparison copy.
 The original app inventory determines the required source hashes.
 Never apply this patch to the generated mirror or the shipping app.
 The runner checks the historical driver hash before applying the [cell reader patch](../scripts/rebuild/lib/vt-driver.patch) to both scratch builds.
@@ -652,6 +653,16 @@ Other subscribers still receive the full event stream.
 The host receives one exit event, including during teardown.
 A successful `waitForExit` means the event has entered the queue, though its handler may still be waiting.
 Wait for both exit and end of output before reading the final screen.
+The offscreen exit test samples a pixel in each of 48 image placements before and after the child writes 65,540 bytes.
+It repeats the write with a pause after 32,768 bytes.
+The renderer resumes the child and checks that the PTY reads more bytes before it finishes preparing the same frame.
+The test reads back that frame and checks each placement.
+It checks the byte count, the text left in the scroll region and the release of file descriptors after Metal initializes its pipeline cache.
+The [resize tests](../yen-vt/Tests/YenVTTests/ResizeConsistencyTests.swift) compare a live pane with the library on both screens.
+The [redraw tests](../yen-vt/Tests/YenVTTests/PaddedMetricTests.swift) check the bar cursor and compare the whole texture, including padding, after a partial redraw.
+The [key tests](../yen-vt/Tests/YenVTTests/HostKeyTests.swift) change the surface scale while Command is down.
+They verify the explicit release before focus loss and check that losing focus sends no duplicate.
+These checks leave the move between physical displays to the live walkthrough.
 Run `bun test tests/735-vt-pane.test.ts` to verify both sides of the limit and the child’s foreground terminal.
 
 Use a Mac that permits PTYs and POSIX shared memory.

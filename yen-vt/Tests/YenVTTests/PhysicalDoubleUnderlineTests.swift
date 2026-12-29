@@ -14,7 +14,7 @@ struct PhysicalDoubleUnderlineTests {
         let queue: any MTLCommandQueue
         let pass: GlyphPass
         let atlas: MetalGlyphAtlas
-        let target: any MTLTexture
+        private(set) var target: any MTLTexture
         let margins: Margins
         var previous: GlyphPresentation?
 
@@ -31,12 +31,31 @@ struct PhysicalDoubleUnderlineTests {
             queue = try #require(device.makeCommandQueue())
             pass = try GlyphPass(device: device)
             atlas = try MetalGlyphAtlas(device: device, raster: .physical(font))
+            target = try Self.target(device, grid, margins)
+        }
+
+        private static func target(_ device: any MTLDevice, _ grid: Geometry, _ margins: Margins) throws -> any MTLTexture {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
                 width: Int(grid.widthPixels) + margins.left + margins.right,
                 height: Int(grid.heightPixels) + margins.top + margins.bottom, mipmapped: false)
             descriptor.storageMode = .shared
             descriptor.usage = .renderTarget
-            target = try #require(device.makeTexture(descriptor: descriptor))
+            return try #require(device.makeTexture(descriptor: descriptor))
+        }
+
+        /// A new grid size gets a new texture. The pass still holds the presentation of the old one.
+        func resize(cols: UInt16) throws {
+            var grid = core.geometry
+            grid.cols = cols
+            try core.resize(grid)
+            target = try Self.target(target.device, grid, margins)
+        }
+
+        /// The present screen, drawn whole into a texture of its own.
+        func fullRedraw() throws -> Bitmap {
+            target = try Self.target(target.device, core.geometry, margins)
+            previous = nil
+            return try readback("")
         }
 
         func readback(_ output: String) throws -> Bitmap {

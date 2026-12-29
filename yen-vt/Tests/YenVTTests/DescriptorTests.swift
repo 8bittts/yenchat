@@ -124,7 +124,7 @@ struct DescriptorTests {
         try #require(try waitUntil { try descriptors() == baseline })
     }
 
-    private static func descriptors() throws -> Set<Int32> {
+    static func descriptors(all: Bool = false) throws -> Set<Int32> {
         let entries = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd")
         try #require(!entries.isEmpty)
         var result = Set<Int32>()
@@ -136,7 +136,7 @@ struct DescriptorTests {
                 continue
             }
             let kind = info.st_mode & mode_t(S_IFMT)
-            if kind == mode_t(S_IFCHR) || kind == mode_t(S_IFIFO) { result.insert(fd) }
+            if all || kind == mode_t(S_IFCHR) || kind == mode_t(S_IFIFO) { result.insert(fd) }
         }
         return result
     }

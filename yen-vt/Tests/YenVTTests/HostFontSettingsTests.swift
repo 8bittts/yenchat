@@ -262,7 +262,7 @@ struct HostFontSettingsTests {
     }
 
     @Test func theCursorHasTheSizeOfTheUser() async throws {
-        try await redraws("H x\u{1B}[H", shows: "H x", with: "cursor-style = bar", cursor: true,
+        try await redraws("H x\u{1B}[H", shows: "H x", with: "cursor-style = bar\ncursor-style-blink = false", cursor: true,
                           [("adjust-cursor-thickness = 3", [0]), ("adjust-cursor-height = -50%", [0])])
     }
 }

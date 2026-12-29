@@ -148,4 +148,39 @@ struct PaddedMetricTests {
             #expect(wrong.isEmpty, "First pixels \(wrong.prefix(5))")
         }
     }
+
+    /// A bar cursor in the first columns after the grid changed its width, over a faint underline and a wide character.
+    /// Each partial redraw must give the pixels of a whole one, also in the padding beside the grid.
+    @Test(arguments: [0, 7]) func physicalBarCursorAfterAResizeLeavesNoTrace(_ left: Int) throws {
+        for f in try InkFixture.cases() {
+            for wide in [false, true] {
+                let margins = Margins(left: left, top: 2, right: 5, bottom: 3)
+                let screen = try Screen(f.font, margins: margins), whole = try Screen(f.font, margins: margins)
+                let text = "\u{1b}[6 q\u{1b}[2;4;58:2::255:0:0m\(wide ? "日" : "gj")p\u{1b}[44m日\u{1b}[0m\r\nline two\u{1b}[H"
+                _ = try screen.readback(text)
+                _ = try whole.readback(text)
+                for (cols, moves) in [(UInt16(6), ["\u{1b}[1;1H", "\u{1b}[1;2H", "\u{1b}[1;1H", "\u{1b}[?25l"]),
+                                      (UInt16(9), ["\u{1b}[?25h", "\u{1b}[1;2H", "\u{1b}[1;1H", "\u{1b}[2;1H"])] {
+                    try screen.resize(cols: cols)
+                    try whole.resize(cols: cols)
+                    _ = try screen.readback("")
+                    for move in moves {
+                        let partial = try screen.readback(move)
+                        let row = move == "\u{1b}[2;1H" ? 1 : 0
+                        let col = move == "\u{1b}[1;2H" && !wide ? 1 : 0
+                        let x = left + max(0, col * f.w - 1), y = margins.top + row * f.h + f.h / 2
+                        let visible = move != "\u{1b}[?25l"
+                        #expect((partial.pixel(x: x, y: y) == RGB(0, 255, 0)) == visible, "\(x), \(y), \(cols) columns")
+                        #expect((screen.previous?.layout.rows.count ?? 3) < 3, "Every row was drawn again")
+                        whole.core.write(Array(move.utf8))
+                        let full = try whole.fullRedraw()
+                        let places = 0..<(full.width * full.height)
+                        let wrong = places.filter { partial.rgba[(4 * $0)..<(4 * $0 + 4)] != full.rgba[(4 * $0)..<(4 * $0 + 4)] }
+                        let first = wrong.prefix(4).map { [$0 % full.width, $0 / full.width] }
+                        #expect(first.isEmpty, "\(f.points) pt at \(f.scale)x, \(cols) columns, wide \(wide), \(move.dropFirst())")
+                    }
+                }
+            }
+        }
+    }
 }

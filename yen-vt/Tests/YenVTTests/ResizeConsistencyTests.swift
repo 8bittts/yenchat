@@ -179,4 +179,41 @@ struct ResizeConsistencyTests {
         #expect(errors.all.count == 1)
         #expect(pane.geometry == old)
     }
+
+    /// A pane made narrow and wide while its program runs has the text of a terminal that only the library resized.
+    @Test(arguments: [false, true]) func aLivePaneReflowsAsTheLibrary(_ alternate: Bool) throws {
+        let pane = try Fixture.pane(Fixture.command("printf READY; exec /bin/sleep 60"), cols: 40, rows: 8)
+        defer { pane.close(grace: 0) }
+        try #require(waitUntil { (try? pane.screenText().contains("READY")) == true })
+        let core = try TerminalCore(geometry: pane.geometry, scrollback: .reference, label: "reflow")
+        // The library reflows only the primary screen.
+        let text = "\u{1b}c\u{1b}[?2027h" + (alternate ? "primary one two three four five six seven\r\n\u{1b}[?1049h" : "")
+            + (1...12).map { "\($0) 日本語 e\u{301} 👩‍👩‍👧 \(String(repeating: "word ", count: $0)) end" }.joined(separator: "\r\n")
+            + "\r\n\u{1b}]8;;https://example.com\u{1b}\\\(String(repeating: "link", count: 15))\u{1b}]8;;\u{1b}\\ $ "
+        pane.writeOutput(text)
+        core.write(Array(text.utf8))
+        func check(_ size: String, onAlternate: Bool) throws {
+            #expect(try pane.core.onAlternateScreen() == onAlternate)
+            #expect(try core.onAlternateScreen() == onAlternate)
+            #expect(try pane.screenText() == core.text(), "\(size)")
+            let shown = try pane.capture()
+            let alone = try RenderPipeline(core: core, holdTimeout: 1, sink: EventRecorder().sink).capture()
+            #expect(shown.lines.map(\.cells) == alone.lines.map(\.cells), "\(size)")
+            #expect(shown.cursor.map { [$0.x, $0.y] } == alone.cursor.map { [$0.x, $0.y] }, "\(size)")
+        }
+        try check("start", onAlternate: alternate)
+        for (cols, rows) in [(13, 8), (7, 5), (61, 9), (40, 2), (120, 30), (40, 8)] as [(UInt16, UInt16)] {
+            try pane.resize(cols: cols, rows: rows)
+            var size = core.geometry
+            (size.cols, size.rows) = (cols, rows)
+            try core.resize(size)
+            try check("\(cols) by \(rows)", onAlternate: alternate)
+        }
+        if alternate {
+            pane.writeOutput("\u{1b}[?1049l")
+            core.write(Array("\u{1b}[?1049l".utf8))
+            try check("primary", onAlternate: false)
+        }
+        #expect(pane.exitStatus == nil)
+    }
 }

@@ -2,6 +2,7 @@
 // Surface.zig keyCallback, maybeHandleBinding, endKeySequence, keyEventIsBinding, and App.zig performAllAction.
 import CoreGraphics
 import GhosttyVt
+import Metal
 import Testing
 @testable import YenVT
 
@@ -429,5 +430,29 @@ struct HostKeyTests {
         #expect(pane.markedText == "か")
         host.pane.setMarkedText("")
         #expect(pane.markedText == nil)
+    }
+
+    /// The window moves to a display of another scale while Command is down.
+    @Test(arguments: [false, true])
+    func aChangeOfTheScaleKeepsAHeldCommandKey(_ lostFocus: Bool) async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let host = try await HostFixture.typing(modes: "\\033[>10u")
+        defer { host.pane.close() }
+        _ = host.pane.send(HostKey(keyCode: 0x37, action: .press, mods: command))
+        for (scale, width) in [(1, UInt32(8)), (2, 16)] {
+            try #require(host.pane.content).showSurface(device: device, scale: scale) { _ in { { _, _ in } } }
+            #expect(try #require(host.pane.pane).geometry.cellWidth == width)
+        }
+        if lostFocus {
+            // Focus loss knows the modifier mask but not the side.
+            host.pane.setFocused(false)
+            #expect(try await host.received() == "^[[57444;9u^[[57450;1:3u^[[57444;1:3u")
+        } else {
+            _ = host.pane.send(HostKey(keyCode: 0x37, action: .release))
+            let sent = "^[[57444;9u^[[57444;1:3u"
+            try #require(await host.until { host.pane.text(visibleOnly: false).contains(sent) })
+            host.pane.setFocused(false)
+            #expect(try await host.received() == sent)
+        }
     }
 }
