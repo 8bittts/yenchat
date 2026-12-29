@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadPlan } from "../scripts/rebuild/53-tracked-host";
 import {
+	PARTS,
 	trackedBuild,
 	withoutEngine,
 	writeStaticProject,
@@ -19,6 +20,7 @@ import {
 } from "../scripts/rebuild/54-tracked-build";
 import { surfaces } from "../scripts/rebuild/68-linked-engines";
 import { memoryRun } from "../scripts/rebuild/127-window-checks";
+import { provideShare } from "../scripts/rebuild/lib/app-share";
 import { builtInputs } from "../scripts/rebuild/lib/built-inputs";
 import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
 import { stampFile } from "../scripts/rebuild/lib/host-inputs";
@@ -239,6 +241,10 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 		expect(() => memoryRun(work, work)).toThrow(
 			"--debug-work holds a scratch build",
 		);
+	});
+
+	test("takes the real resource step when no caller replaces it", () => {
+		expect(PARTS.provideShare).toBe(provideShare);
 	});
 
 	test("builds no app without its resources", async () => {
