@@ -14,8 +14,10 @@ struct LiveSearchTests {
         }
     }
 
-    private func pane(_ output: String, rows: UInt16 = 5) throws -> Pane {
+    /// `limit` stops a scan after so many matches, because a real limit needs more output.
+    private func pane(_ output: String, rows: UInt16 = 5, limit: Int? = nil) throws -> Pane {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 20, rows: rows)
+        if let limit { (pane.find.limits.matches, pane.find.limits.growth) = (limit, limit) }
         pane.writeOutput(output)
         return pane
     }
@@ -186,7 +188,7 @@ struct LiveSearchTests {
     /// The library checks every match that it holds in each feed of a finished scan, against every page
     /// (src/terminal/search/screen.zig pruneHistory), so the scan stops while that check is still short.
     @Test func aScanOfTooManyMatchesStopsWithoutATotal() throws {
-        let pane = try pane("", rows: 24)
+        let pane = try pane("", rows: 24, limit: 10_000)
         defer { pane.close() }
         for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
         #expect(try pane.scrollbackRows() > 11_000)
@@ -206,7 +208,7 @@ struct LiveSearchTests {
 
     /// The library scans both screens but tells only the count of the one in use.
     @Test func theOtherScreenDoesNotHideAFullScan() throws {
-        let pane = try pane("", rows: 24)
+        let pane = try pane("", rows: 24, limit: 10_000)
         defer { pane.close() }
         for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
         let bar = Bar()
@@ -238,7 +240,7 @@ struct LiveSearchTests {
 
     @Test func aTotalUpToTheLimitIsExact() throws {
         for (rows, total) in [(10_000, 10_000), (10_001, nil)] {
-            let pane = try pane("", rows: 24)
+            let pane = try pane("", rows: 24, limit: 10_000)
             defer { pane.close() }
             // The plain rows are older, so the scan does not end on the page of the last match.
             pane.writeOutput(String(repeating: "x\r\n", count: 3000) + String(repeating: "cat\r\n", count: rows))
@@ -277,6 +279,33 @@ struct LiveSearchTests {
             #expect(bar.find("cat", in: pane))
             #expect(try rests(pane) && pane.find.progress.total == total, "\(older): \(pane.find.progress)")
         }
+    }
+
+    /// The library keeps every match in memory, and a page can have one in each cell.
+    @Test func fewPagesDoNotHoldMatchesWithoutEnd() throws {
+        let pane = try pane("", rows: 24)
+        defer { pane.close() }
+        for _ in 0..<20 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(try rests(pane) && pane.find.progress.total == nil)
+    }
+
+    /// Output without a match makes each check of the matches longer too.
+    @Test func newPagesEndAScanThatWouldCheckTooMuch() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 80, rows: 24)
+        defer { pane.close() }
+        try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 200_000_000, maxLines: nil))
+        pane.writeOutput(String(repeating: String(repeating: "e ", count: 30) + "\r\n", count: 2000))
+        let bar = Bar()
+        #expect(bar.find("e", in: pane) && pane.find.select(next: true))
+        #expect(waitUntil(10) { bar.last == SearchProgress(total: 60_000, selected: 0) })
+        for _ in 0..<200 { pane.writeOutput(String(repeating: "x\r\n", count: 1000)) }
+        #expect(waitUntil(20) { bar.last?.total == nil })
+        #expect(try rests(pane) && pane.find.progress.total == nil)
+        // The step from the newest `e` still finds its neighbor in the same row.
+        #expect(pane.find.select(next: true))
+        #expect(try waitUntil(20) { try marks(pane).values.joined().contains { $0.selected && $0.columns == 56...56 } })
     }
 
     /// Output that adds more than 10,000 matches, and a step from the middle of the scrollback after it.
@@ -319,7 +348,7 @@ struct LiveSearchTests {
 
     /// The scan passes its limit on the last page that it reads, so it has seen every match.
     @Test func aScanThatEndsOnThePageOfTheLimitHasATotal() throws {
-        let pane = try pane("", rows: 24)
+        let pane = try pane("", rows: 24, limit: 10_000)
         defer { pane.close() }
         pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 600))
         for _ in 0..<4 { pane.writeOutput(String(repeating: "b\r\n", count: 1000)) }
@@ -353,7 +382,7 @@ struct LiveSearchTests {
     /// (src/terminal/search/screen.zig reloadActive, selectNext and selectPrev).
     @Test func outputAboveTheLimitKeepsTheChosenMatch() throws {
         let rows = (0..<10).map { "cat \($0)" } + (0..<3000).map { _ in "x" } + (10..<40).map { "cat \($0)" }
-        let pane = try pane(rows.joined(separator: "\r\n") + "\r\n")
+        let pane = try pane(rows.joined(separator: "\r\n") + "\r\n", limit: 10_000)
         defer { pane.close() }
         let bar = Bar()
         #expect(bar.find("cat", in: pane))
@@ -376,7 +405,7 @@ struct LiveSearchTests {
     }
 
     @Test func aTotalDoesNotFallWhileTheScanStartsAgain() throws {
-        let pane = try pane("cat\r\n")
+        let pane = try pane("cat\r\n", limit: 10_000)
         defer { pane.close() }
         let bar = Bar()
         #expect(bar.find("cat", in: pane))
@@ -388,7 +417,7 @@ struct LiveSearchTests {
 
     /// The scan stops before it has every match, but the person's step to an older one must find it.
     @Test func aStepGoesOnPastTheOldestMatchOfTheScan() throws {
-        let pane = try pane("", rows: 24)
+        let pane = try pane("", rows: 24, limit: 10_000)
         defer { pane.close() }
         pane.writeOutput((0..<20_000).map { "cat \($0)" }.joined(separator: "\r\n"))
         let bar = Bar()
@@ -410,7 +439,7 @@ struct LiveSearchTests {
 
     /// The scrollback drops its oldest rows, and the chosen match can be on one of them.
     @Test(arguments: [true, false]) func aStepAfterTheChosenMatchIsGoneFindsAnotherOne(older: Bool) throws {
-        let pane = try pane((0..<40).map { "cat \($0)" }.joined(separator: "\r\n") + "\r\n")
+        let pane = try pane((0..<40).map { "cat \($0)" }.joined(separator: "\r\n") + "\r\n", limit: 10_000)
         defer { pane.close() }
         let bar = Bar()
         #expect(bar.find("cat", in: pane))
@@ -428,7 +457,7 @@ struct LiveSearchTests {
 
     /// src/terminal/search/screen.zig resetIfDimensionsChanged starts a new search, and that one has no choice.
     @Test func aResizeForgetsTheChosenMatchButAnotherCaseKeepsIt() throws {
-        let pane = try pane((0..<40).map { "cat \($0)" }.joined(separator: "\r\n") + "\r\n")
+        let pane = try pane((0..<40).map { "cat \($0)" }.joined(separator: "\r\n") + "\r\n", limit: 10_000)
         defer { pane.close() }
         let bar = Bar()
         #expect(bar.find("cat", in: pane))
@@ -516,7 +545,7 @@ struct LiveSearchTests {
 
     /// Output adds matches to a finished scan too, so the scan starts again when it holds too many.
     @Test func aFinishedScanDoesNotCollectMatchesWithoutEnd() throws {
-        let pane = try pane("cat\r\n", rows: 24)
+        let pane = try pane("cat\r\n", rows: 24, limit: 10_000)
         defer { pane.close() }
         let bar = Bar()
         #expect(bar.find("a", in: pane))
@@ -533,7 +562,7 @@ struct LiveSearchTests {
 
     /// The scan starts again when it sees this output, and the person's step comes at the same moment.
     @Test(arguments: [true, false]) func aStepIsNotLostWhenTheScanStartsAgain(next: Bool) throws {
-        let pane = try pane("cat\r\n", rows: 24)
+        let pane = try pane("cat\r\n", rows: 24, limit: 10_000)
         defer { pane.close() }
         let bar = Bar()
         #expect(bar.find("a", in: pane))

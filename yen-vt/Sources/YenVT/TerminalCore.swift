@@ -208,17 +208,25 @@ final class TerminalCore: @unchecked Sendable {
     }
 
     func memory() throws -> MemoryReport {
+        let usage = try memoryUsage()
+        return MemoryReport(
+            residentBytes: UInt64(usage.primary_resident_bytes) + UInt64(usage.alternate_resident_bytes),
+            virtualBytes: UInt64(usage.primary_virtual_bytes) + UInt64(usage.alternate_virtual_bytes),
+            imageBytes: UInt64(usage.primary_image_bytes) + UInt64(usage.alternate_image_bytes),
+            compressionSupported: usage.compression_supported,
+            compressedPages: usage.primary_compressed_pages + usage.alternate_compressed_pages)
+    }
+
+    /// The pages of the main screen with its scrollback.
+    func pages() throws -> Int { Int(try memoryUsage().primary_pages) }
+
+    private func memoryUsage() throws -> GhosttyTerminalMemoryUsage {
         try perform { t in
             var usage = GhosttyTerminalMemoryUsage()
             usage.size = MemoryLayout<GhosttyTerminalMemoryUsage>.size
             try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MEMORY_USAGE, &usage),
                    "terminal_get(MEMORY_USAGE)")
-            return MemoryReport(
-                residentBytes: UInt64(usage.primary_resident_bytes) + UInt64(usage.alternate_resident_bytes),
-                virtualBytes: UInt64(usage.primary_virtual_bytes) + UInt64(usage.alternate_virtual_bytes),
-                imageBytes: UInt64(usage.primary_image_bytes) + UInt64(usage.alternate_image_bytes),
-                compressionSupported: usage.compression_supported,
-                compressedPages: usage.primary_compressed_pages + usage.alternate_compressed_pages)
+            return usage
         }
     }
 

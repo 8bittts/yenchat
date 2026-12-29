@@ -43,21 +43,32 @@ final class LiveSearch: @unchecked Sendable {
         let size: [UInt16]
     }
 
-    /// Each feed of a finished scan checks every match against the page list while it holds
-    /// the terminal (src/terminal/search/screen.zig pruneHistory). _docs/16-rebuild.md has the measured cost.
-    private static let limit = 10_000
+    /// _docs/16-rebuild.md has the measured costs.
+    struct Limits {
+        /// Each feed of a finished scan looks for the page of every match in the page list while it holds
+        /// the terminal (src/terminal/search/screen.zig pruneHistory): 10,000 matches in 489 pages.
+        var checks = 4_890_000
+        /// The library keeps about 340 bytes for each match, and few pages can hold a million.
+        var matches = 200_000
+        /// How many more a scan at rest may gain.
+        var growth = 50_000
+    }
+
     private static let pause = Duration.milliseconds(100)
 
     private let core: TerminalCore
     private let redraw: @Sendable () -> Void
     private let mailbox = Mutex(Mailbox())
     private let queue = DispatchQueue(label: "yen-vt.find", qos: .userInitiated)
+    /// Set it before the first search.
+    var limits = Limits()
     // Owned by the scan queue.
     private var handle: GhosttySearch?
     private var needle = ""
-    /// How many matches the scan had when it first came to rest.
-    private var rest: Int?
+    /// The matches and the checks of the scan when it first came to rest.
+    private var rest: (matches: Int, checks: Int)?
     private var stopped = false
+    private var pages = 1
     private var restarted = false
     private var alternate = false
     /// The chosen match of the main and of the other screen. The scan queue changes them on the terminal queue,
@@ -269,7 +280,8 @@ final class LiveSearch: @unchecked Sendable {
             ghostty_search_free(handle)
             handle = nil
         }
-        try start(mailbox.withLock { $0.needle })
+        // The text that the person typed since then has its own command, and the steps before it are not for it.
+        try start(needle)
         restarted = true
     }
 
@@ -292,7 +304,7 @@ final class LiveSearch: @unchecked Sendable {
             try startAgain()
             return true
         }
-        let isFull = total > Self.limit
+        let isFull = total > limits.matches || total * pages > limits.checks
         stopped = stopped && isFull && status != GHOSTTY_SEARCH_STATUS_COMPLETE
         if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED {
             try feed()
@@ -304,7 +316,7 @@ final class LiveSearch: @unchecked Sendable {
         let done = stopped || status == GHOSTTY_SEARCH_STATUS_COMPLETE
         // A count that starts again would show a part of a total that the person already saw.
         try reportMatches(total: stopped || (restarted && !done) ? nil : total)
-        if done, rest == nil { rest = total }
+        if done, rest == nil { rest = (total, total * pages) }
         return !done
     }
 
@@ -312,14 +324,18 @@ final class LiveSearch: @unchecked Sendable {
         let time = try core.perform { _ in
             feeds += 1
             alternate = try core.onAlternateScreen()
+            pages = try core.pages()
             defer { seen = core.compressionActivity() }
             return try ContinuousClock().measure { try vt(ghostty_search_feed(handle), "search_feed") }
         }
         mailbox.withLock { $0.pause = max(Self.pause, time * 10) }
     }
 
-    /// Whether output has added too many matches since the scan came to rest.
-    private func hasGrown(_ total: Int) -> Bool { !alternate && rest.map { total > $0 + Self.limit } == true }
+    /// Whether output has added too many matches or pages since the scan came to rest.
+    private func hasGrown(_ total: Int) -> Bool {
+        guard !alternate, let rest else { return false }
+        return total > rest.matches + limits.growth || total * pages > rest.checks + limits.checks
+    }
 
     private func status() throws -> GhosttySearchStatus {
         var status = GHOSTTY_SEARCH_STATUS_RUNNING
