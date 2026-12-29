@@ -53,7 +53,7 @@ struct DirectSurfaceTests {
         }
 
         func shows(_ text: String) async -> Bool {
-            await until { self.surface?.contents(visibleOnly: false).contains(text) == true }
+            await until { self.view.surfaceModel?.contents(visibleOnly: false).contains(text) == true }
         }
 
         func until(_ condition: () -> Bool) async -> Bool {
@@ -773,6 +773,39 @@ struct DirectSurfaceTests {
             question.complete(remember: remembered)
         }
         #expect(answers == [[true, true], [true, false]])
+    }
+
+    // MARK: Both engines give the same answers
+
+    /// The input method's window sits at the cursor, also with marked text and at the right edge.
+    @Test func theCandidateWindowHasTheSamePlaceOnBothEngines() async throws {
+        var answers: [[NSRect]] = []
+        for direct in [false, true] {
+            let pane = try Pane(#"/bin/sh -c 'printf "ab日本"; read x; stty size | { read r c; printf "\033[2;${c}H"; }; printf "\033]2;edge\a"; sleep 60'"#,
+                                direct: direct), view = pane.view
+            #expect(await pane.shows("ab日本"))
+            var found: [NSRect] = []
+            func ask() {
+                for range in [NSRange(), NSRange(location: 0, length: 1), NSRange(location: 1, length: 0)] {
+                    found.append(view.firstRect(forCharacterRange: range, actualRange: nil))
+                }
+            }
+            let cell = view.cellSize.width
+            ask()
+            for text in ["´", "かな", "e\u{301}", ""] {
+                view.mark(text)
+                ask()
+            }
+            #expect(cell > 0 && found[0].minX - view.window!.convertToScreen(view.convert(view.bounds, to: nil)).minX > 5 * cell)
+            #expect(view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
+            #expect(await pane.until { view.title == "edge" })
+            view.mark("かな")
+            ask()
+            view.mark("")
+            ask()
+            answers.append(found)
+        }
+        #expect(answers[1] == answers[0])
     }
 }
 #endif
