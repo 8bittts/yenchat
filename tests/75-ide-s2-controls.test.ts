@@ -883,7 +883,13 @@ describe("IDE S2 controls", () => {
 		() => {
 			const stateDir = ideTemp("yen-ide-smoke-state-");
 			const project = createIdeSmokeProject("yen-ide-smoke-project-");
-			const env = { YEN_IDE_STATE_DIR: stateDir };
+			const binDir = ideTemp("yen-ide-smoke-bin-");
+			writeFileSync(join(binDir, "code"), "#!/bin/bash\nexit 0\n", "utf8");
+			chmodSync(join(binDir, "code"), 0o755);
+			const env = {
+				YEN_IDE_STATE_DIR: stateDir,
+				PATH: `${binDir}:${process.env.PATH ?? ""}`,
+			};
 			const smokeCases = [
 				{
 					args: ["ide", "--help"],

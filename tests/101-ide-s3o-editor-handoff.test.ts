@@ -48,18 +48,23 @@ function canonical(path: string) {
 describe("IDE editor handoff", () => {
 	test("dry-run resolves repo-relative semantic targets through the code-family goto contract", () => {
 		const project = createProject("yen-ide-open-code-");
-		const res = runYen([
-			"ide",
-			"open",
-			"src/app.ts:12:3",
-			"--project",
-			project,
-			"--editor",
-			"code --reuse-window",
-			"--dry-run",
-			"--format",
-			"json",
-		]);
+		const binRoot = ideTemp("yen-ide-open-code-bin-");
+		writeExecutable(join(binRoot, "code"));
+		const res = runYen(
+			[
+				"ide",
+				"open",
+				"src/app.ts:12:3",
+				"--project",
+				project,
+				"--editor",
+				"code --reuse-window",
+				"--dry-run",
+				"--format",
+				"json",
+			],
+			{ PATH: `${binRoot}:${process.env.PATH ?? ""}` },
+		);
 
 		expect(res.status).toBe(0);
 		const payload = JSON.parse(`${res.stdout ?? ""}`.trim());
