@@ -4,6 +4,7 @@
 import CoreGraphics
 import Foundation
 import GhosttyVt
+import Metal
 import Testing
 @testable import YenVT
 
@@ -72,6 +73,36 @@ struct HostLinkTests {
         #expect(hovers(host) == [.mouseShape("pointer"), .linkHover("https://example.com/a")])
         _ = host.pane.send(HostKey(keyCode: commandKey, action: .release))
         #expect(hovers(host).prefix(2) == left[...])
+    }
+
+    /// The window moves to a display of another scale while Command is down. The engine keeps the pointer in pixels of
+    /// the old scale until its next event (apprt/embedded.zig cursorPosCallback), and then the link counts again.
+    @Test func aNewScaleKeepsLinksUnderTheHeldCommandKey() throws {
+        let (host, pane) = try quiet(), device = try #require(MTLCreateSystemDefaultDevice()), size = CGSize(width: 804, height: 204)
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: size, scale: 2)
+        try move(host, 6, 0, mods: 0)
+        _ = host.pane.send(HostKey(keyCode: commandKey, action: .press, mods: command))
+        #expect(hovers(host) == [.mouseShape("pointer"), .linkHover("https://example.com/a")])
+        func underlined() throws -> Int { try pane.capture().lines[0].cells.filter { StyleBit.underline($0.flags) != 0 }.count }
+        for scale in [1, 2] {
+            let before = pane.geometry.cellHeight
+            _ = host.pane.resize(to: size, scale: scale)
+            try #require(host.pane.content).showSurface(device: device, scale: scale) { _ in { { _, _ in } } }
+            #expect(pane.geometry.cellHeight != before)
+            for column in [6.0, 7] {
+                host.pane.movePointer(to: CGPoint(x: 2 + (column + 0.5) * Double(pane.geometry.cellWidth) / Double(scale),
+                                                  y: 2 + 0.5 * Double(pane.geometry.cellHeight) / Double(scale)), mods: command)
+            }
+            let shown = hovers(host).last { if case .linkHover = $0 { true } else { false } }
+            #expect(shown == nil || shown == .linkHover("https://example.com/a"))
+            #expect(try underlined() == 21)
+            #expect(click(host))
+            #expect(hovers(host) == [.openURL("https://example.com/a", .unknown)])
+        }
+        _ = host.pane.send(HostKey(keyCode: commandKey, action: .release))
+        #expect(hovers(host).prefix(2) == left[...])
+        #expect(try underlined() == 0)
     }
 
     @Test func aClickOpensTheLinkUnlessThePointerMoved() throws {
