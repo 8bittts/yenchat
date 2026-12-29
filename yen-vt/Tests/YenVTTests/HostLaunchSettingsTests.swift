@@ -124,6 +124,9 @@ struct HostLaunchSettingsTests {
         let text = host.pane.text(visibleOnly: false).filter { !$0.isNewline }
         #expect(text.contains(folder.lastPathComponent) == appears, "\(text)")
         if fromApp, !appears { #expect(text.contains("[\(Fixture.home)]")) }
+        // The app hears of the folder that the child got, and of none when the child got none.
+        let used = appears ? folder.path : fromApp ? Fixture.home : nil
+        #expect(host.recorder.events.compactMap { if case .workingDirectory(let path) = $0 { path } else { nil } } == (used.map { [$0] } ?? []))
     }
 
     @Test func equivalentVariableNamesReportALaunchError() throws {

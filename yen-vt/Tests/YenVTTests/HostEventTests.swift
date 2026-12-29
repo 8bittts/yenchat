@@ -100,10 +100,13 @@ struct HostEventTests {
         return host.recorder.events
     }
 
+    /// What a report changes, after the folder of the start.
     private func folders(_ report: String) async throws -> [HostEvent] {
-        try await events("printf '%b' '\\033]7;\(report)\\007'").filter {
+        let all = try await events("printf '%b' '\\033]7;\(report)\\007'").filter {
             if case .workingDirectory = $0 { true } else if case .title = $0 { true } else { false }
         }
+        #expect(all.first == .workingDirectory(Fixture.home))
+        return Array(all.dropFirst())
     }
 
     /// src/termio/stream_handler.zig reportPwd: the path of this Mac, decoded, which is also the first title.
