@@ -280,9 +280,15 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
-  Retire tests `152`, `200`, `475` and `692` with the engine preparation, and rewrite `45`, `163`, `267`, `457` and `713`, which read its patches.
-  Of the 48 Bun files to adapt, 39 still read the engine tree or its records.
-  `CommandEntityIdentityTests`, `IntentPermissionTests`, `SurfaceView_SearchStateTests` and `TerminalChromeAppearanceTests` still name engine types.
+  This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
+  - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
+  - Rewrite tests `45`, `163`, `267`, `457` and `713`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
+  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `749`, `755`, `761`, `790` and `792`.
+    `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
+  - Remove its paths from these tests, which pass without it: `153`, `211`, `231`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641`, `702`, `740` and `794`.
+  - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts`, `manual/26` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
+  - Give `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests` and `DirectWindowTests` recorded answers of the engine in place of a live engine pane or reader, because each compares with one.
+  - Remove the engine's types from `CommandEntityIdentityTests`, `IntentPermissionTests`, `SurfaceView_SearchStateTests`, `TerminalChromeAppearanceTests` and the helper `TemporaryConfig`, on which `AppMenuShortcutControllerTests`, `ConfigTests`, `SettingsPaneTests` and `TerminalCommandPalettePresentationTests` also depend.
 
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.
