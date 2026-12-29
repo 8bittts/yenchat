@@ -99,6 +99,15 @@ struct InspectorOutputTests {
         #expect(!rows.contains { $0.contains("hunter2") || $0.contains("aHVudGVyMg") })
     }
 
+    /// The second terminal would keep a picture or a title for as long as the panel is open.
+    @Test func theSecondTerminalGetsNoContentOfAControlString() throws {
+        let reader = try InspectorEventReader()
+        _ = Array("\u{1b}]2;hunter2\u{7}".utf8).withUnsafeBytes { reader.read($0, hidden: false, text: true) }
+        var title = GhosttyString()
+        #expect(ghostty_terminal_get(reader.terminal, GHOSTTY_TERMINAL_DATA_TITLE, &title) == GHOSTTY_SUCCESS)
+        #expect(title.len == 0)
+    }
+
     @Test func aHiddenByteHidesItsWholeSequenceAndLeavesNoGap() throws {
         let reader = try InspectorEventReader()
         func read(_ output: String, hidden: Bool) -> [InspectorEvent] {

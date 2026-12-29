@@ -30,7 +30,7 @@ final class InspectorEventReader: @unchecked Sendable {
     private static let limit = 4096
     private static let escape: UInt8 = 0x1b, bell: UInt8 = 0x07, cancel: UInt8 = 0x18, substitute: UInt8 = 0x1a
 
-    private let terminal: GhosttyTerminal
+    let terminal: GhosttyTerminal
     private let commands: GhosttyOscParser
     /// The open sequence or character, up to the limit.
     private var piece: [UInt8] = []

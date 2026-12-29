@@ -92,7 +92,7 @@ struct InspectorPrivacyTests {
     }
 
     /// Text can also come from an input method, an automation or a key binding.
-    @Test(arguments: ["send", "action", "event"]) func everyWayToTheProgramStopsTheOutput(way: String) async throws {
+    @Test(arguments: ["send", "action", "sequence", "event"]) func everyWayToTheProgramStopsTheOutput(way: String) async throws {
         let secure = Secure(), host = try await recording(Self.echo, secure: secure)
         defer { host.pane.close() }
         if way == "event" { host.pane.pane?.writeOutput("\u{1b}[?5522h") }
@@ -100,6 +100,7 @@ struct InspectorPrivacyTests {
         switch way {
         case "send": host.pane.send(text: "hunter2")
         case "action": #expect(host.pane.perform(action: "text:hunter2"))
+        case "sequence": #expect(host.pane.perform(action: "csi:mhunter2"))
         default: #expect(host.pane.perform(action: "paste_from_clipboard"))
         }
         secure.isOn = false
