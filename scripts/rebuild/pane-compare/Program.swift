@@ -119,9 +119,9 @@ private let words = "the quick brown fox jumps over a lazy dog while seven wizar
 
 private let plainWords = words.filter { $0.allSatisfy { $0.isASCII && $0.isLetter } }
 
-/// A row of words, the same for the same `change`.
-private func line(_ words: [Substring], styled: Bool, _ change: Int, _ row: Int, _ columns: Int) -> String {
-    var out = "", width = 0, n = change * 7 + row * 13
+/// A row of words, the same for the same `seed`.
+private func line(_ words: [Substring], styled: Bool, _ seed: Int, _ columns: Int) -> String {
+    var out = "", width = 0, n = seed
     while width < columns - 12 {
         n = (n &* 1_103_515_245 &+ 12345) & 0x7FFF_FFFF
         let word = words[(n >> 8) % words.count]
@@ -143,8 +143,9 @@ private func paint(_ rest: [String], _ report: inout Report, _ path: String) thr
         let same = String(repeating: String(change % 10), count: columns)
         let text = switch rest[0] {
         case "all": Array(repeating: same, count: rows)
-        case "words": (0..<rows).map { line(plainWords, styled: false, change, $0, columns) }
-        case "mixed": (0..<rows).map { line(words, styled: true, change, $0, columns) }
+        // Each row is new, as in the output of a program.
+        case "words": (0..<rows).map { line(plainWords, styled: false, change * rows + $0, columns) }
+        case "mixed": (0..<rows).map { line(words, styled: true, change * 7 + $0 * 13, columns) }
         default: [same]
         }
         // Synchronized output, so no frame holds half a change.
