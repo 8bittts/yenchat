@@ -308,8 +308,10 @@ public final class ImagePixels: Sendable {
             descriptor.storageMode = .shared
             descriptor.usage = .shaderRead
             guard let texture = device.makeTexture(descriptor: descriptor), let pixels = pages(of: store) else { return nil }
-            texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
-                            withBytes: pixels.bytes.baseAddress!, bytesPerRow: 4 * width)
+            withExtendedLifetime(pixels) {
+                texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                                withBytes: pixels.bytes.baseAddress!, bytesPerRow: 4 * width)
+            }
             store = .texture(texture)
             return texture
         }
