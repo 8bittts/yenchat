@@ -267,8 +267,13 @@ The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 2
 - The scan stops after the page on which it passes 50,000 matches, unless that page is the oldest one.
   From 98 pages of scrollback, about 40 MB, it stops sooner: after the page on which matches times pages pass 4.89 million.
   The find bar then shows no total, and `?` in its place once a match is chosen.
-- 50,000 matches take 21 MB, 421 bytes for each, and closing the search gives all of it back to the heap of the app.
-  A page can hold 46,000 matches of one letter, so the last page of a scan can add up to 20 MB.
+- The scan keeps 421 bytes for each match, so 50,000 matches take 21 MB.
+  It stops after a page and not inside it, and a page can hold 46,000 matches of one letter, so it can keep up to 40 MB.
+- The search of the rows in view keeps its own matches for as long as the find bar is open: those of the newest page and those of each page in view.
+  That is 4 MB for a letter that stands 8 times in each row, and 36 MB when every cell matches.
+  A view across the border of 2 such pages adds another 19 MB.
+- Measured on 10,000 rows of 79 matching cells, the scan held 88,000 matches in 38 MB, and 74 MB with the first frame.
+  Closing the find bar gives all of it back to the heap of the app.
 - A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
   A scan that already holds more starts again after 10,000 more matches, and every scan does once new matches and pages add another 4.89 million looks.
 - The chosen match does not depend on the scan: the pane tracks its cells, and next and previous look for the nearest match page by page from there.
