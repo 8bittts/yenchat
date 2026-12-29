@@ -159,7 +159,7 @@ enum ManagedConfigCodec {
         return (
             configValue: normalizedParts.joined(),
             displaySeconds: clampedNotifyOnCommandFinishAfterSeconds(
-                Int(totalSeconds.rounded(.up))
+                Int(exactly: totalSeconds.rounded(.up)) ?? .max
             )
         )
     }

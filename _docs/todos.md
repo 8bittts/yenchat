@@ -186,7 +186,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
   - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
     Keep both position settings at `arrival` until a configured window proves the actual location.
-  - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
