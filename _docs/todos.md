@@ -144,7 +144,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Keep the nonblocking rejection of named pipes and cancel a pending regular file read on close.
   - [ ] Slice 1: a search with millions of matches must not hold the main thread, and marks must show on matches found after a scroll.
     One feed of a finished scan can hold the terminal for seconds with 200 MB of scrollback: measure it, compare it with the engine and write the limit down.
-  - [ ] Slice 2: draw mixed text that changes in every frame with no more instructions than the engine (63.6 million for an update against 56.5), and one changed row (2.0 against 1.4). A full frame of plain rows costs 4.9 against 5.7.
+  - [ ] Decide if a pane asks for a display refresh only when it wants another frame within one refresh.
+    One changed row 120 times a second costs 1.64 million instructions for each update against 1.34 in the engine; at 25 updates a second both cost 2.8.
+    The rest is the display link, which the engine does not start here, and the pane's Metal layer.
+    A trial of the change took about 0.1 million off, and it changes the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it.
   - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
     Check both pane modes and Debug startup after integration.
     Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
@@ -165,6 +168,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Keep the original untagged records separate from the new comparison.
   - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
     In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
+    Measure the time of a frame, a picture and a shader, which slice 2 compared only by instructions:
+    `caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <folder> --engine .security-audit/takeover-1227/render-kept/engine-1.313`
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
@@ -216,8 +221,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
-  - [ ] Slice 2: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
+  - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
     It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
+    `caffeinate -di .security-audit/fleet-1229/reports/slice-2-allocator/run.sh <checkout> 5`
   - [ ] Slice 8: scroll the cursor out of view and send `CSI ? 25 l` and a cursor style change.
     Compare shader visibility and style with the engine before scrolling back.
   - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.
