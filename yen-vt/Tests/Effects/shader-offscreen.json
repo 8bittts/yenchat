@@ -1,0 +1,12 @@
+[
+  {"write":"a\r\nb\r\nc\r\nd\u001b[6 q","scroll":"none","changed":true,"onScreen":true,"visible":1,"style":2,"previousStyle":0},
+  {"write":"","scroll":"top","changed":true,"onScreen":false,"visible":1,"style":2,"previousStyle":2},
+  {"write":"\u001b[?25l","scroll":"none","changed":false,"onScreen":false,"visible":1,"style":2,"previousStyle":2},
+  {"write":"\u001b[4 q","scroll":"none","changed":false,"onScreen":false,"visible":1,"style":2,"previousStyle":2},
+  {"write":"\u001b[?25h\u001b[2 q","scroll":"none","changed":false,"onScreen":false,"visible":1,"style":2,"previousStyle":2},
+  {"write":"","scroll":"none","changed":false,"onScreen":false,"visible":1,"style":2,"previousStyle":2},
+  {"write":"e","scroll":"none","changed":false,"onScreen":false,"visible":1,"style":2,"previousStyle":2},
+  {"write":"","scroll":"bottom","changed":true,"onScreen":true,"visible":1,"style":0,"previousStyle":2},
+  {"write":"\u001b[?25l\u001b[4 q","scroll":"none","changed":false,"onScreen":true,"visible":1,"style":0,"previousStyle":2},
+  {"write":"f","scroll":"none","changed":true,"onScreen":true,"visible":0,"style":3,"previousStyle":0}
+]

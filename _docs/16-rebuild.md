@@ -876,6 +876,7 @@ The behavior differs from Ghostty in these cases:
 - A compiler message counts lines from the start of the user's file, without Ghostty's prefix.
 - An animation pauses while a program holds synchronized output.
 - `iCurrentCursor` of a bar cursor in the first column starts at x 0, not left of the grid.
+- While the cursor is above or below the screen, a shader still sees each change of its visibility and style at once. Ghostty shows it only after a row on the screen changes, so `iPreviousCursorStyle` can differ in the first frame after the return.
 - Without `window-colorspace = display-p3`, the values of a shader and of a background image are sRGB; Ghostty shows them as Display P3, which is more saturated on such a screen.
 
 A reload reads a shader or a picture again only when its name changed, as in Ghostty.

@@ -223,8 +223,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
     Keep a new allocator only if a quiet Mac shows a gain over the library's own.
   - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
-  - [ ] Slice 8: scroll the cursor out of view and send `CSI ? 25 l` and a cursor style change.
-    Compare shader visibility and style with the engine before scrolling back.
   - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.
     Keys stay in memory only, at most 50, never during a password prompt or secure input, and closing the panel clears them.
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.

@@ -177,6 +177,40 @@ struct CustomShaderPassTests {
         #expect(try draw(shader, hidden).first == [0, 3, 0, 255])
     }
 
+    private struct OffscreenStep: Decodable {
+        let write, scroll: String
+        let changed, onScreen: Bool
+        let visible, style, previousStyle: UInt8
+    }
+
+    /// Effects/engine-shaders.sh recorded the steps with Ghostty's own terminal and uniform code. Ghostty reads the cursor
+    /// only when a row on the screen changed; YEN also reads it while it is above or below the screen.
+    @Test func aCursorOutsideTheViewportEndsInTheEnginesState() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Effects/shader-offscreen.json")
+        let steps = try JSONDecoder().decode([OffscreenStep].self, from: Data(contentsOf: file))
+        try #require(steps.count { $0.changed } == 4 && steps.contains { !$0.onScreen })
+        try VTLibrary.bootstrap()
+        let grid = Geometry(cols: 8, rows: 2, cellWidth: 8, cellHeight: 16)
+        let core = try TerminalCore(geometry: grid, scrollback: .reference, label: "shader-offscreen")
+        let pipeline = try RenderPipeline(core: core, holdTimeout: 1, sink: EventRecorder().sink)
+        let shader = try await effects("c = vec4(float(iCursorVisible), float(iCurrentCursorStyle), float(iPreviousCursorStyle), 255.0) / 255.0;")
+        for (index, step) in steps.enumerated() {
+            core.write(Array(step.write.utf8))
+            if step.scroll != "none" {
+                let tag = step.scroll == "top" ? GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP : GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM
+                try core.scrollViewport(GhosttyTerminalScrollViewport(tag: tag, value: .init()))
+            }
+            let frame = try pipeline.capture()
+            #expect((frame.cursor != nil) == step.onScreen && (frame.dirty != "clean") == step.changed, "step \(index)")
+            let pixel = try #require(try draw(shader, frame, seconds: Double(index)).first)
+            guard step.changed else { continue }
+            #expect(Array(pixel.prefix(2)) == [step.visible, step.style], "step \(index)")
+            // On the way back YEN has already seen the styles of the time outside, so its previous one is newer.
+            if step.scroll != "bottom" { #expect(pixel[2] == step.previousStyle, "step \(index)") }
+        }
+    }
+
     @Test func uniformsFollowTheTerminalAndTheClock() async throws {
         let chain = Self.values.enumerated().map { "if (i == \($0)) return \($1);" }.joined(separator: "\n")
         let effects = try await effects("c = vec4(value(int(p.x)) / 255.0, 0.0, 0.0, 1.0);",
