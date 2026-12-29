@@ -211,21 +211,27 @@ The library never compresses history on its own: 250 ms after the last change th
 A step holds the terminal until it returns, because the pane can close while the step runs.
 The inspector reads a direct pane through [`HostPane+Inspector.swift`](../yen-vt/Sources/YenVT/HostPane+Inspector.swift), and the app shows it in [`DirectInspectorView.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectInspectorView.swift).
 A covered window gets one reading, and the readings go on when the window can be seen.
+Terminal IO keeps no output of that time.
 The `inspector` key action shows it beside the pane, with the panels Terminal, Screen, Cell, Pages, Surface, Keyboard and Terminal IO.
 Keyboard lists the last 50 keys and the bytes each one sent, and Terminal IO lists the last 100 things that the terminal read from the program.
 
 - Both lists stay in memory, and the inspector writes no file.
   Another panel, a closed inspector and a closed pane clear them.
+  A pane that is opened, closed or moved in the same tab builds the views again, so the inspector goes back to Terminal and both lists are lost.
 - Neither list takes anything while a program reads a password with the echo off, while secure input is on, or while the terminal cannot say.
 - After typing, pasting or a clipboard read in such a moment, Terminal IO stays off until the person presses Resume, because the program can print that text later.
 - Terminal IO leaves printed text out until the person turns on Text, and it names a control string, such as a title or a clipboard write, without its content.
-- YEN cannot recognize a password when the program reads each key itself, when it runs on another computer, or when the text was typed before the panel opened.
-  The notes in both panels name the first two cases or their effect.
+- Text that is typed before a program turns the echo off is kept, also when the program then takes it as the start of a password.
+- YEN also cannot recognize a password when the program reads each key itself, as every pane of `tmux` does, when it runs on another computer, when another window types into the same session, or when the text was typed before the panel opened.
+  The notes in the panels name typing before the prompt, a program that reads each key or prints the text, and another computer.
 
 The library reports no plain sequence, so [`InspectorOutput.swift`](../yen-vt/Sources/YenVT/InspectorOutput.swift) gives each one its name, and a second terminal of the library finds where it ends.
 That terminal gets no payload of an OSC, APC, SOS or PM string, because it would keep an image or a clipboard text again.
 Only the main thread can ask whether secure input is on, so an event stays out of the list until that thread has answered.
 Differences from the engine's inspector: no export to a file, no filter except text, no cursor position beside an event, no marks of the renderer, and no separate row for the end of a control string.
+The numbers of its rows also differ: YEN does not count an event that it does not keep, because the gap would tell the length of a password shown as stars, and Clear does not start them at 1 again.
+While a recording is paused or its window is covered, the output is not read a second time.
+Reading starts again between two sequences, so the rest of an unseen one never shows as text.
 
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.

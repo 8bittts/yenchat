@@ -24,8 +24,9 @@ extension YEN {
         @State private var request: Request
         @State private var sections: [InspectorSection] = []
         @State private var palette: [YenVT.RGB] = []
-        @State private var keysArePaused = false
+        @State private var keys = InspectorRecording.on
         @State private var output = InspectorRecording.on
+        @State private var canResume = false
 
         init(pane: HostPane, panel: Panel = .terminal) {
             self.pane = pane
@@ -72,8 +73,7 @@ extension YEN {
 
         private var keyRecording: some View {
             HStack {
-                Text(keysArePaused ? "Recording is paused while a program reads a password or secure input is on."
-                    : "A password can show here when the program reads each key itself or runs on another computer.")
+                Text(keyNote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Clear") {
@@ -85,6 +85,14 @@ extension YEN {
             .padding(.horizontal, YENDesignTokens.contentInset)
         }
 
+        private var keyNote: String {
+            switch keys {
+            case .ended: "The program has ended. No more keys are recorded."
+            case .secret: "Recording is paused while a program reads a password or secure input is on."
+            default: "A password can show here when you type it before the prompt, or when the program reads each key itself or runs on another computer."
+            }
+        }
+
         private var outputRecording: some View {
             VStack(alignment: .leading) {
                 Text(outputNote).foregroundStyle(.secondary)
@@ -93,8 +101,8 @@ extension YEN {
                         .help("Also record each character that the program prints from now on")
                     Spacer()
                     if output == .stopped || output == .paused {
-                        Button("Resume") { pane.resumeOutput() }
-                    } else {
+                        Button("Resume") { pane.resumeOutput() }.disabled(!canResume)
+                    } else if output != .ended {
                         Button("Pause") { pane.pauseOutput() }
                     }
                     Button("Clear") {
@@ -108,11 +116,13 @@ extension YEN {
         }
 
         private var outputNote: String {
-            switch output {
-            case .on: "A password can show here when the program prints it or runs on another computer."
+            let wait = canResume ? "" : " You can resume when the password prompt or secure input ends."
+            return switch output {
+            case .on: "A password can show here when you type it before the prompt, or when the program prints it or runs on another computer."
             case .secret: "Recording is paused while a program reads a password or secure input is on."
-            case .stopped: "Recording stopped, because you typed during a password prompt or secure input. The program can still print that text."
-            case .paused: "Recording is paused."
+            case .stopped: "Recording stopped, because you typed during a password prompt or secure input. The program can still print that text.\(wait)"
+            case .paused: "Recording is paused.\(wait)"
+            case .ended: "The program has ended. No more output is recorded."
             }
         }
 
@@ -162,12 +172,14 @@ extension YEN {
             if request.panel != .output { pane.recordOutput(false) }
             var isFirst = true
             while !Task.isCancelled {
-                if isFirst || pane.view.window?.occlusionState.contains(.visible) == true {
-                    let paused = request.panel == .keyboard && pane.keyRecordingIsPaused
+                let isSeen = pane.view.window?.occlusionState.contains(.visible) == true
+                pane.coverOutput(!isSeen)
+                if isFirst || isSeen {
                     let (read, colors) = await read()
                     guard !Task.isCancelled else { return }
-                    if paused != keysArePaused { keysArePaused = paused }
+                    if keys != pane.keyRecording { keys = pane.keyRecording }
                     if output != pane.outputRecording { output = pane.outputRecording }
+                    if canResume != pane.canResumeOutput { canResume = pane.canResumeOutput }
                     if read != sections { sections = read }
                     if colors != palette { palette = colors }
                     isFirst = false
