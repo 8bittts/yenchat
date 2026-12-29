@@ -82,7 +82,8 @@ public struct HostSettings: Sendable {
                     host: .current(environment: environment, channel: channel))
     }
 
-    /// The file that Open Config opens. It exists afterwards, unless the environment names it.
+    /// The file that Open Config opens, or an empty string for one that cannot be read.
+    /// The file exists afterwards, unless the environment names it.
     public static func fileToOpen(bundleIdentifier: String?, environment: [String: String]) -> String {
         roots(bundleIdentifier, resources: nil, environment).fileToOpen()
     }

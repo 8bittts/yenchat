@@ -78,13 +78,22 @@ struct ConfigurationRoots: Sendable {
     }
 
     /// The file that Open Config opens (src/config/edit.zig openPath). The first one is made when there is none.
+    /// Empty when a file cannot be read and none before it has text, because the user's own file can be that one.
     func fileToOpen() -> String {
         switch selection {
         case .file(let path): return String(decoding: path, as: UTF8.self)
         case .defaults(let xdg, let support):
             let files = [support, xdg].flatMap { [$0 + "/config.yen", $0 + "/config"] }
-            if let found = files.first(where: { ConfigurationInput.isNonemptyRegularFile(Array($0.utf8)) })
-                ?? files.first(where: { !ConfigurationInput.isMissing(Array($0.utf8)) }) { return found }
+            var empty: String?
+            for file in files {
+                switch ConfigurationInput.size(Array(file.utf8)) {
+                case .success(0): empty = empty ?? file
+                case .success: return file
+                case .failure(.missing): continue
+                case .failure: return ""
+                }
+            }
+            if let empty { return empty }
             Self.write("", to: files[0])
             return files[0]
         }

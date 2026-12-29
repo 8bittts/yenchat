@@ -214,7 +214,7 @@ extension YEN.TypedConfig {
     }
     var macosIconFrame: YEN.MacOSIconFrame { word(typed.macosIconFrame, .aluminum) }
     var macosIconGhostColor: NSColor? { typed.macosIconGhostColor.map(NSColor.init) }
-    var macosIconScreenColor: [NSColor]? { typed.macosIconScreenColor?.colors.map(NSColor.init) }
+    var macosIconScreenColor: [NSColor]? { typed.macosIconScreenColor.flatMap { $0.colors.isEmpty ? nil : $0.colors.map(NSColor.init) } }
     var commandPaletteEntries: [YEN.Command] { typed.commandPaletteEntry.items.map(YEN.Command.init) }
 }
 
