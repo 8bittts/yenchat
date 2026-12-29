@@ -225,7 +225,7 @@ The cost is therefore the number of matches times the number of pages.
 The engine runs the same check under its terminal lock every 24 ms for as long as a search is open (`REFRESH_INTERVAL` in `src/terminal/search/Thread.zig`), so it has the same hold and no limit.
 
 The limits below are a difference from the engine, which counts every match and wraps to the oldest one.
-The operator approved the missing total and the wrap of previous.
+The operator approved them for a search with far more matches than usual, and not a missing total in a usual search.
 A finished scan holds the terminal for the number of matches times the number of pages, so the first limit is that product and not a number of matches.
 Its value is the work of 10,000 matches in the 489 pages of 200 MB: 4.89 million looks at a page.
 The check alone, measured on the library's release build with grids of 80 columns, as medians of 5 runs and without the search of the newest page that each feed also makes:
