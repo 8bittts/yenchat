@@ -110,7 +110,7 @@ export function withGuestMark(
 	return { ...record, capture: { ...capture, provisional: !clean } };
 }
 
-function captureHygiene(r: RuntimeCapture): string[] {
+export function captureHygiene(r: RuntimeCapture): string[] {
 	const out: string[] = [];
 	if (r.copy.bundle_identifier !== VERIFY_DOMAIN)
 		out.push(

@@ -27,7 +27,7 @@ import {
 } from "../lib/rebuild-data";
 import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { pullScratch } from "./28-guest-run";
-import { factsDigest, withFactsDigest } from "./lib/capture-digest";
+import { withFactsDigest } from "./lib/capture-digest";
 import { GUEST_CAPTURE_DIR, guestCapturePath } from "./lib/guest-capture";
 import { copyInput, guestBlock, runCopy } from "./lib/guest-copy-run";
 import { writeGuestRecord } from "./lib/guest-record";
@@ -37,14 +37,16 @@ import {
 	RUN_DIR,
 	VERIFY_COPY,
 } from "./lib/guest-run";
-import { signedCommit } from "./lib/guest-run-family";
 import { argValue, freshDir, mustRun, REPO_ROOT } from "./lib/host";
 import { replyFindings, replyPairFindings } from "./lib/query-replies";
 import {
+	CAPTURE_FILES,
 	loadRuntimeCapture,
 	type RuntimeCapture,
 	withGuestMark,
 } from "./lib/runtime-capture-judges";
+import { guestCaptures } from "./lib/runtime-capture-records";
+import { readReceipt } from "./lib/signed-candidate";
 
 const RC = `${RUN_DIR}/rc`;
 const APP = `${RC}/apps/${VERIFY_COPY}`;
@@ -191,7 +193,7 @@ function modeOf(): GuestMode {
 function runOne(): void {
 	const mode = modeOf();
 	const runId = runIdOf(mode);
-	const input = copyInput(runId, signedCommit());
+	const input = copyInput(runId, readReceipt(REPO_ROOT).source.commit);
 	const { target, clone, scratch } = input;
 	const tools = toolsArchive(scratch);
 	const path = join(scratch, "capture.json");
@@ -263,22 +265,18 @@ export function candidateReplyFindings(root: string): string[] {
  * give and no private token; then the candidate's query replies.
  */
 function check(forbid: string[]): void {
-	const dir = join(REPO_ROOT, GUEST_CAPTURE_DIR);
 	const files = guestRecordFiles();
-	const problems = candidateReplyFindings(REPO_ROOT);
+	const problems = files
+		.filter((file) => !CAPTURE_FILES.includes(join(GUEST_CAPTURE_DIR, file)))
+		.map((file) => `${file}: unexpected guest capture`);
+	const records = guestCaptures(REPO_ROOT);
+	if (records.every((r) => r.record))
+		problems.push(...candidateReplyFindings(REPO_ROOT));
+	for (const { path: file, problems: issues } of records) {
+		for (const issue of issues) problems.push(`${file}: ${issue}`);
+	}
 	for (const file of files) {
-		const text = readFileSync(join(dir, file), "utf8");
-		const record = JSON.parse(text) as Record<string, unknown>;
-		const capture = record.capture as Record<string, unknown> | undefined;
-		if (record.facts_sha256 !== factsDigest(record))
-			problems.push(`${file}: facts_sha256 differs from the record`);
-		if (capture?.host !== "guest")
-			problems.push(`${file}: capture.host is not guest`);
-		const derived = withGuestMark(record).capture;
-		if (canonicalJson(derived) !== canonicalJson(capture))
-			problems.push(
-				`${file}: capture's mark differs from the one its facts give`,
-			);
+		const text = readFileSync(join(REPO_ROOT, GUEST_CAPTURE_DIR, file), "utf8");
 		for (const f of privateTokenFindings(text, {
 			privacy: machinePrivacyContext(),
 			forbid,

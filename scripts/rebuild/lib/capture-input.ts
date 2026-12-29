@@ -66,3 +66,15 @@ export function appSource(app: string): CaptureSource {
 		yen_commit: plistValue(app, "YENCommit"),
 	};
 }
+
+export function matchesCaptureCommit(
+	stamp: string | null | undefined,
+	commit: string,
+): stamp is string {
+	return (
+		typeof stamp === "string" &&
+		/^[0-9a-f]{7,40}$/.test(stamp) &&
+		/^[0-9a-f]{40}$/.test(commit) &&
+		commit.startsWith(stamp)
+	);
+}

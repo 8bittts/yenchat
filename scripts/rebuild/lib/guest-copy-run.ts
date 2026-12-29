@@ -22,7 +22,7 @@ import {
 	step,
 	waitIdle,
 } from "../28-guest-run";
-import { assertVerifyCopy } from "./capture-input";
+import { assertVerifyCopy, matchesCaptureCommit } from "./capture-input";
 import { guestNames, requiredForbid } from "./guest-record";
 import { requireSafe } from "./guest-remote";
 import { type GuestStep, identifyScript, VERIFY_COPY } from "./guest-run";
@@ -56,7 +56,7 @@ export function copyInput(run: string, commit: string): CopyInput {
 	if (basename(bundle) !== VERIFY_COPY)
 		throw new Error(`the verify copy must be named ${VERIFY_COPY}`);
 	const carries = plistValue(verify, "YENCommit");
-	if (carries !== commit)
+	if (carries !== commit && !matchesCaptureCommit(carries, commit))
 		throw new Error(`the verify copy is of commit ${carries}, not ${commit}`);
 	const scratch = join(checkWorkDir(argValue("--work")), run);
 	mkdirSync(scratch, { recursive: true });
@@ -69,7 +69,7 @@ export function copyInput(run: string, commit: string): CopyInput {
 		clone,
 		scratch,
 		forbid,
-		commit,
+		commit: carries,
 		app,
 		sha256: sha256(app),
 	};

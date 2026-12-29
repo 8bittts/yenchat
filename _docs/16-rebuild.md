@@ -1280,6 +1280,11 @@ Inside the clone it runs `04-capture-runtime.ts --guest`, which has no mode for 
 - Every run passes the [run guards](#run-guards), starts from an empty environment, and fails when the guest's YEN state changed or a process stays.
 - A record holds facts and digests, never a screenshot, a log or an address.
 - A record is provisional unless its run had no problem and its clone was deleted.
+- `102 --check` requires exactly the default zsh run, zsh with sessions on and Bash with sessions off.
+  Both `102` and the row judges check the record digest, clone, shell, session setting, capture exit and cleanup.
+  The app and guest must report the same `YENCommit`, a prefix of 7 to 40 hex digits of the signed candidate's commit.
+  All three runs must use the same verification executable and bundle manifest.
+  The verification copy has its own signature and identifier, so these digests cannot replace the signed archive check.
 
 ```bash
 bun scripts/rebuild/102-guest-runtime-capture.ts --run --app candidate [--sessions on] [--entry-shell bash] <guest arguments> --verify <YENVerify.app>

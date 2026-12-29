@@ -341,6 +341,7 @@ This work makes YEN worse if the signed build comes from another path than the t
 - [ ] `signed` Build and notarize the final candidate after the native lanes and both design walks pass.
   Run the release gate and verify that every negative control fails as expected.
   Replace the earlier candidate records and renew the guest evidence for this image.
+  Require [all three runtime captures](16-rebuild.md#captures) and their rows to pass `102 --check` and `13-runtime-capture-rows.ts --check` on the final candidate.
 
 From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.
 Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.

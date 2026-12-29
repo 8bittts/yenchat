@@ -10,7 +10,7 @@
 // --apply marks pending rows pass when the capture satisfies them, and pass
 // rows pending when it no longer does.
 
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJsonl,
@@ -18,16 +18,14 @@ import {
 	readRegistry,
 	validateRebuildData,
 } from "../lib/rebuild-data";
-import { signedCommit } from "./104-guest-pane-contracts";
 import { REPO_ROOT } from "./lib/host";
 import {
-	CAPTURE_FILES,
-	loadRuntimeCapture,
 	PROVISIONAL_NOTE_GUEST,
 	RUNTIME_CAPTURE_APPLY_SLICE_NOTES,
 	runtimeCaptureFindings,
 	runtimeCaptureJudgeIdsForFile,
 } from "./lib/runtime-capture-judges";
+import { guestCaptures } from "./lib/runtime-capture-records";
 
 export interface JudgedRow {
 	id: string;
@@ -39,27 +37,20 @@ export interface JudgedRow {
 
 /** Every judge's findings. A missing record and a record of another build than the signed candidate fail each row they back. */
 export function judgedRows(root: string): JudgedRow[] {
-	const commit = signedCommit(root);
-	return CAPTURE_FILES.flatMap((evidencePath) => {
-		const ids = runtimeCaptureJudgeIdsForFile(evidencePath);
-		if (!existsSync(join(root, evidencePath)))
-			return ids.map((id) => ({
+	return guestCaptures(root).flatMap(
+		({ path: evidencePath, record: capture, problems: other }) => {
+			const ids = runtimeCaptureJudgeIdsForFile(evidencePath);
+			if (!capture)
+				return ids.map((id) => ({ id, findings: other, evidencePath }));
+			const provisional = capture.capture?.provisional !== false;
+			return runtimeCaptureFindings(capture, ids).map(({ id, findings }) => ({
 				id,
-				findings: [`${evidencePath} does not exist`],
+				findings: [...findings, ...other],
 				evidencePath,
+				provisional,
 			}));
-		const capture = loadRuntimeCapture(root, evidencePath);
-		const made = capture.guest?.copy?.commit;
-		const other =
-			made === commit ? [] : [`the copy carries commit ${made}, not ${commit}`];
-		const provisional = capture.capture?.provisional !== false;
-		return runtimeCaptureFindings(capture, ids).map(({ id, findings }) => ({
-			id,
-			findings: [...findings, ...other],
-			evidencePath,
-			provisional,
-		}));
-	});
+		},
+	);
 }
 
 const SET_OF: Record<string, string> = {
