@@ -47,9 +47,11 @@ final class InspectorEventReader: @unchecked Sendable {
         var terminal: GhosttyTerminal?, commands: GhosttyOscParser?
         try vt(ghostty_terminal_new(nil, &terminal, 1, 1), "terminal_new")
         guard let terminal else { throw VTError.host("Terminal creation returned no handle") }
-        guard ghostty_osc_new(nil, &commands) == GHOSTTY_SUCCESS, let commands else {
+        var noHistory = 0
+        guard ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &noHistory) == GHOSTTY_SUCCESS,
+              ghostty_osc_new(nil, &commands) == GHOSTTY_SUCCESS, let commands else {
             ghostty_terminal_free(terminal)
-            throw VTError.host("The OSC parser could not be created")
+            throw VTError.host("The parsers of the inspector could not be created")
         }
         (self.terminal, self.commands) = (terminal, commands)
     }
@@ -164,7 +166,8 @@ final class InspectorEventReader: @unchecked Sendable {
     }
 
     private static func isHeader(_ bytes: ArraySlice<UInt8>) -> Bool {
-        let rest = bytes.filter { $0 >= 0x20 && $0 != 0x7f }[...]
+        // Lazy, because a payload asks this for each of its high bytes.
+        let rest = bytes.lazy.filter { $0 >= 0x20 && $0 != 0x7f }
         let numbers = rest.dropFirst((0x3c..<0x40).contains(rest.first ?? 0) ? 1 : 0).drop { (0x30..<0x3a).contains($0) || $0 == 0x3b }
         return numbers.allSatisfy { (0x20..<0x30).contains($0) }
     }
@@ -203,10 +206,10 @@ final class InspectorEventReader: @unchecked Sendable {
         }
     }
 
-    private func add(_ kind: InspectorEvent.Kind, _ text: String) {
+    private func add(_ kind: InspectorEvent.Kind, _ text: @autoclosure () -> String) {
         guard !isHidden else { return }
         count += 1
-        if kind != .print || keepsText { events.append(InspectorEvent(number: count, kind: kind, text: text)) }
+        if kind != .print || keepsText { events.append(InspectorEvent(number: count, kind: kind, text: text())) }
     }
 
     private static func control(_ byte: UInt32) -> String {
