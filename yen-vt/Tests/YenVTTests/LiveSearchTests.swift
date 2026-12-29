@@ -27,6 +27,15 @@ struct LiveSearchTests {
         })
     }
 
+    /// A scan that stops on its first page has no total to report, so only its feeds show that it ran.
+    private func rests(_ pane: Pane) throws -> Bool {
+        try waitUntil(60) {
+            let before = pane.core.perform { _ in pane.find.feeds }
+            usleep(300_000)
+            return before > 0 && pane.core.perform { _ in pane.find.feeds } == before
+        }
+    }
+
     @Test func aNeedleCountsAndMarksWithoutChoosingAMatch() throws {
         let pane = try pane("cat one\r\ndog\r\nCat two cat")
         defer { pane.close() }
@@ -168,7 +177,7 @@ struct LiveSearchTests {
         #expect(waitUntil(20) { bar.last?.total == 0 })
         let without = try frames()
         #expect(bar.find("a", in: pane))
-        #expect(waitUntil(60) { bar.shown.withLock { $0.count > 2 } && bar.last?.total == nil })
+        #expect(try rests(pane) && pane.find.progress.total == nil)
         let with = try frames()
         print("FRAMES without \(without) with \(with)")
         #expect(with < without * 3)
@@ -183,7 +192,7 @@ struct LiveSearchTests {
         #expect(try pane.scrollbackRows() > 11_000)
         let bar = Bar()
         #expect(bar.find("a", in: pane))
-        #expect(waitUntil(10) { bar.shown.withLock { $0.count > 1 } && bar.last?.total == nil })
+        #expect(try rests(pane) && pane.find.progress.total == nil)
         #expect(try marks(pane).count == 23)
         // Both directions still work on the newest matches.
         #expect(pane.find.select(next: true))
@@ -192,7 +201,7 @@ struct LiveSearchTests {
         #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
         let oldest = try #require(bar.last?.selected)
         // The last page can add as many matches as it has cells.
-        #expect(oldest >= 50_000 && oldest < 150_000)
+        #expect(oldest >= 10_000 && oldest < 60_000)
     }
 
     /// The library scans both screens but tells only the count of the one in use.
@@ -202,7 +211,7 @@ struct LiveSearchTests {
         for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
         let bar = Bar()
         #expect(bar.find("a", in: pane))
-        #expect(waitUntil(10) { bar.shown.withLock { $0.count > 1 } && bar.last?.total == nil })
+        #expect(try rests(pane) && pane.find.progress.total == nil)
         usleep(400_000)
         let before = pane.core.perform { _ in pane.find.feeds }
         pane.writeOutput("\u{1b}[?1049h\u{1b}[Hcat")
@@ -214,7 +223,7 @@ struct LiveSearchTests {
         #expect(waitUntil(5) { bar.last?.total == nil })
         #expect(pane.find.select(next: false))
         #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
-        #expect(try #require(bar.last?.selected) < 150_000)
+        #expect(try #require(bar.last?.selected) < 70_000)
     }
 
     @Test func aSearchThatStartsOnTheOtherScreenFindsBoth() throws {
@@ -225,6 +234,18 @@ struct LiveSearchTests {
         #expect(waitUntil(5) { bar.last?.total == 2 })
         pane.writeOutput("\u{1b}[?1049l")
         #expect(waitUntil(5) { bar.last?.total == 3000 })
+    }
+
+    @Test func aTotalUpToTheLimitIsExact() throws {
+        for (rows, total) in [(10_000, 10_000), (10_001, nil)] {
+            let pane = try pane("", rows: 24)
+            defer { pane.close() }
+            // The plain rows are older, so the scan does not end on the page of the last match.
+            pane.writeOutput(String(repeating: "x\r\n", count: 3000) + String(repeating: "cat\r\n", count: rows))
+            let bar = Bar()
+            #expect(bar.find("cat", in: pane) && pane.find.select(next: true))
+            #expect(waitUntil(10) { bar.last == SearchProgress(total: total, selected: 0) }, "\(rows): \(String(describing: bar.last))")
+        }
     }
 
     /// Output adds matches to a finished scan too, so the scan starts again when it holds too many.
@@ -241,7 +262,7 @@ struct LiveSearchTests {
         #expect(waitUntil(10) { bar.last?.total == nil })
         #expect(pane.find.select(next: false))
         #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
-        #expect(try #require(bar.last?.selected) < 150_000)
+        #expect(try #require(bar.last?.selected) < 70_000)
     }
 
     /// src/terminal/search/Thread.zig startTimer: the engine reads the terminal again whether or not it draws.
@@ -417,16 +438,16 @@ struct HostSearchTests {
     @Test func aBusyAppHearsOnlyTheNewestCount() async throws {
         let (host, pane) = try HostFixture.quiet("")
         defer { host.pane.close() }
-        for _ in 0..<20 { pane.writeOutput(String(repeating: "cat\r\n", count: 1000)) }
+        for _ in 0..<10 { pane.writeOutput(String(repeating: "cat\r\n", count: 1000)) }
         let kept = try pane.scrollbackRows() + 1
         #expect(host.pane.perform(action: "search:cat"))
         let end = ContinuousClock.now + .seconds(20)
-        while pane.find.progress.total.map({ $0 < 20_000 }) ?? true {
+        while pane.find.progress.total.map({ $0 < 10_000 }) ?? true {
             try #require(ContinuousClock.now < end, "\(pane.find.progress) of \(kept) rows")
             usleep(2000)
         }
         #expect(totals(host).isEmpty)
-        #expect(await host.until { totals(host).last == 20_000 })
+        #expect(await host.until { totals(host).last == 10_000 })
         #expect(totals(host).count == 1)
     }
 }

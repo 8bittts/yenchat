@@ -41,7 +41,7 @@ final class LiveSearch: @unchecked Sendable {
 
     /// Each feed of a finished scan, and each selection, checks every match against the page list while it holds
     /// the terminal (src/terminal/search/screen.zig pruneHistory). _docs/16-rebuild.md has the measured cost.
-    private static let limit = 50_000
+    private static let limit = 10_000
     private static let pause = Duration.milliseconds(100)
 
     private let core: TerminalCore

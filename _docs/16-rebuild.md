@@ -222,15 +222,27 @@ Each release candidate links one.
 The [scan](../yen-vt/Sources/YenVT/LiveSearch.swift) of the find bar runs on a queue of its own and reads the terminal page by page, newest first.
 The library keeps every match, and each feed of a finished scan looks up each match in the page list while it holds the terminal (`pruneHistory` in `src/terminal/search/screen.zig`).
 The cost is therefore the number of matches times the number of pages.
-With 200 MB of scrollback (489 pages of 80 columns), 1 feed took 22 million instructions for 10,000 matches, 98 million for 50,000 and 17 billion for 11 million.
-The last one held the terminal, and with it each key, for many seconds.
 The engine runs the same check under its terminal lock every 24 ms for as long as a search is open (`REFRESH_INTERVAL` in `src/terminal/search/Thread.zig`), so it has the same hold and no limit.
-The limit below is a difference from the engine, which counts every match and wraps to the oldest one.
 
-- The scan stops after the page on which it passes 50,000 matches.
+The limits below are a difference from the engine, which counts every match and wraps to the oldest one.
+The operator approved this difference.
+Measured with a release build at 200 MB of scrollback (489 pages of 80 columns), as medians of 5 runs:
+
+| Matches held by a finished scan | Instructions of 1 feed | Instructions of 1 selection |
+| ------------------------------- | ---------------------- | --------------------------- |
+| 10,000                          | 22 million             | 42 million                  |
+| 25,000                          | 52 million             | 101 million                 |
+| 50,000                          | 97 million             | 189 million                 |
+
+A scan of 11 million matches took 17 billion instructions for 1 feed.
+Most of the time is the wait for memory on the walk through the pages, so the hold is longer than the instructions suggest.
+The goal is a hold under 4 ms, half a frame at 120 Hz.
+No limit reached it at 200 MB on a busy Mac, and 10,000 came closest; a smaller scrollback has fewer pages and a shorter hold.
+
+- The scan stops after the page on which it passes 10,000 matches.
   The find bar then shows no total, and `?` in its place once a match is chosen.
 - Next and previous move through the matches found up to there, so previous wraps to the oldest of those and not to the oldest in the scrollback.
-- A scan that gains 50,000 more matches from output starts again from the newest row and forgets the chosen match.
+- A scan that gains 10,000 more matches from output starts again from the newest row and forgets the chosen match.
 - Output and changed pages feed the scan after 100 ms at the earliest, and after 10 times the length of the last feed if that is longer.
 - Each frame looks for the matches in view by itself, so the marks are complete whatever the scan has found.
   It pays for the matches on the 1 or 2 pages in view, so only a short text that fills them, such as 1 letter, makes it slow.
