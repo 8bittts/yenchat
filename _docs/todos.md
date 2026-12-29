@@ -148,9 +148,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
   - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
-  - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
-    Check both pane modes and Debug startup after integration.
-    Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
+  - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
     Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
     Check quit and restart while Undo still holds a running direct pane.
@@ -244,11 +242,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Verify that the app starts in English on a Mac set to another language.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
-  - [ ] Slice 7: integrate the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6) on `rebuild` and rehearse a full vendor update.
-    Check release tags, missing `minisign`, changed definitions and matching addition counts.
-    Verify the zmx input ID, replay and both pane runs on the same pin.
-    Keep issue 15464 open until a signed release includes its fix.
-  - [ ] Slice 7: integrate the [theme review](02-design-system.md#upstream-theme-review) on `rebuild` and verify both vendor routes in a full rehearsal.
+  - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
+    Verify the zmx input ID, the replay and both pane runs on the same pin.
+  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal, and get the operator's answer to the listed changes.
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
@@ -282,6 +278,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
+  Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
