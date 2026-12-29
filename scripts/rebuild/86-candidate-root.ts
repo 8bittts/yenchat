@@ -30,6 +30,10 @@
 //     The same build with logging wrappers where Homebrew stood;
 //     writes the candidate pin rebuild/build/candidate/host-tools-trace.json,
 //     not the receipt. The commit must hold this 54, which takes the wrappers.
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --without-engine [--commit <sha>] [--trace-tools]
+//     Build in <work>/root-c with no engine archive, mirror or engine library
+//     (54 --without-engine). It writes root.json in the root and no receipt,
+//     because 87 and 88 judge a receipt by its engine.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
 //     Pack the built app with its digest, commit and host inputs, and its dSYMs
 //     in a second archive, which finalize-build.sh --app needs. The app archive
@@ -144,7 +148,8 @@ interface CommitPins {
 interface Ctx extends CommitPins {
 	layout: RootLayout;
 	env: NodeJS.ProcessEnv;
-	inputs: string;
+	/** The folder of the engine archive, or null in a build without the engine. */
+	inputs: string | null;
 	commit: string;
 	steps: StepRecord[];
 	/** The host tools the build runs, at the paths it runs them from; empty in a trace build. */
@@ -342,15 +347,15 @@ export function commitPins(repo: string, commit: string): CommitPins {
 /** Why the engine archive in `inputs` and the tools in `vendor` are not exactly what a commit pins. */
 export function inputFindings(
 	want: CommitPins,
-	inputs: string,
+	inputs: string | null,
 	vendor: string,
 ): { provided: number; findings: string[] } {
-	const archives = digestTree(inputs);
+	const archives = inputs === null ? [] : digestTree(inputs);
 	const vendored = digestTree(vendor);
 	return {
 		provided: archives.length + vendored.length,
 		findings: [
-			...archiveFindings(want.engine, archives),
+			...(inputs === null ? [] : archiveFindings(want.engine, archives)),
 			...vendoredPinFindings(want.pins, vendored),
 		],
 	};
@@ -376,19 +381,14 @@ function placeInputs(ctx: Ctx): void {
 	});
 }
 
-function generateMirror(ctx: Ctx): void {
+function generateMirror(ctx: Ctx, inputs: string): void {
 	const script = join(ctx.layout.root, "mirror-steps.sh");
 	writeFileSync(script, NEUTRALIZE);
 	step(
 		ctx,
 		"mirror",
 		"/bin/bash",
-		[
-			script,
-			ctx.layout.src,
-			join(ctx.inputs, ENGINE_ARCHIVE),
-			ctx.engine.commit,
-		],
+		[script, ctx.layout.src, join(inputs, ENGINE_ARCHIVE), ctx.engine.commit],
 		{ cwd: ctx.layout.src, marker: /^MIRROR_READY$/m },
 	);
 	const dirty = mustRun("git", [
@@ -419,6 +419,20 @@ yen_build_engine "$VERSION_SEMVER"
 teardown_zig_sdk_workaround
 echo ENGINE_READY
 `;
+}
+
+/** The host step's options in a root, with the tools folder of a trace build. */
+export function hostOptions(
+	withoutEngine: boolean,
+	tracedTools: string | null,
+): string[] {
+	return [
+		...(withoutEngine ? ["--without-engine"] : []),
+		"--clean",
+		"--disk-margin-gib",
+		"3",
+		...(tracedTools === null ? [] : ["--trace-tools", tracedTools]),
+	];
 }
 
 /** The host build script: the release's own host step (`yen_build_host`) on the root's tree and work folder. */
@@ -517,12 +531,11 @@ function buildHost(ctx: Ctx): void {
 	const script = join(ctx.layout.root, "host-steps.sh");
 	writeFileSync(
 		script,
-		hostScript(ctx.layout.src, join(ctx.layout.root, HOST_WORK), [
-			"--clean",
-			"--disk-margin-gib",
-			"3",
-			...(ctx.trace ? ["--trace-tools", ctx.layout.tools] : []),
-		]),
+		hostScript(
+			ctx.layout.src,
+			join(ctx.layout.root, HOST_WORK),
+			hostOptions(ctx.inputs === null, ctx.trace ? ctx.layout.tools : null),
+		),
 	);
 	step(ctx, "host-build", "/bin/bash", [script], {
 		cwd: ctx.layout.src,
@@ -560,9 +573,12 @@ function rootSteps(ctx: Ctx): Record<string, unknown> {
 	fetchSource(ctx);
 	requireSameInputs(ctx);
 	placeInputs(ctx);
-	generateMirror(ctx);
-	buildEngine(ctx);
-	const engine = engineFacts(ctx);
+	let engine: Record<string, unknown> | null = null;
+	if (ctx.inputs !== null) {
+		generateMirror(ctx, ctx.inputs);
+		buildEngine(ctx);
+		engine = engineFacts(ctx);
+	}
 	buildHost(ctx);
 	const stamp = hostInputFacts(ctx);
 	const bundle = join(ctx.layout.root, HOST_BUNDLE);
@@ -648,8 +664,10 @@ function prepare(): { layout: RootLayout; canonical: string } {
 }
 
 function buildMode(): void {
-	const inputs = argValue("--inputs");
-	if (!inputs) throw new Error("--inputs is required");
+	const inputs = argValue("--inputs") ?? null;
+	const withoutEngine = process.argv.includes("--without-engine");
+	if ((inputs === null) !== withoutEngine)
+		throw new Error("give either --inputs or --without-engine");
 	const commit = mustRun("git", [
 		"rev-parse",
 		"--verify",
@@ -661,12 +679,14 @@ function buildMode(): void {
 		mustRun("git", ["-C", REPO_ROOT, "show", `${commit}:${VERSION_FILE}`]),
 	);
 	if (packaged.length > 0) throw new Error(packaged.join("; "));
-	const missing = declaredLibraryFindings(
-		REPO_ROOT,
-		JSON.parse(
-			readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
-		) as EngineDecl,
-	);
+	const missing = withoutEngine
+		? []
+		: declaredLibraryFindings(
+				REPO_ROOT,
+				JSON.parse(
+					readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
+				) as EngineDecl,
+			);
 	if (missing.length > 0) throw new Error(missing.join("; "));
 	const trace = process.argv.includes("--trace-tools");
 	const { layout, canonical } = prepare();
@@ -677,7 +697,7 @@ function buildMode(): void {
 		...wanted,
 		layout,
 		env,
-		inputs: realpathSync(inputs),
+		inputs: inputs === null ? null : realpathSync(inputs),
 		commit,
 		steps: [],
 		tools: [],
@@ -738,6 +758,12 @@ function buildMode(): void {
 		);
 		console.log(
 			`RAN|candidate-root|trace commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 out=${CANDIDATE_HOST_TOOLS}`,
+		);
+		return;
+	}
+	if (withoutEngine) {
+		console.log(
+			`RAN|candidate-root|without engine commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 receipt=none`,
 		);
 		return;
 	}
