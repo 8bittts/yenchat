@@ -76,10 +76,9 @@ source "$REPO_ROOT/scripts/lib/zig-sdk-workaround.sh"
 init_shared_workflow_lock "$REPO_ROOT"
 
 # Zig's global cache is this checkout's own, unless the caller names a folder.
-if [ -z "$ZIG_GLOBAL_CACHE_DIR" ]; then
-    ZIG_GLOBAL_CACHE_DIR="$PWD/ghostty/.yen-zig-global-cache"
+if [ -z "$ZIG_GLOBAL_CACHE_DIR" ] && [ "$WITHOUT_ENGINE" != true ]; then
+    export ZIG_GLOBAL_CACHE_DIR="$PWD/ghostty/.yen-zig-global-cache"
 fi
-export ZIG_GLOBAL_CACHE_DIR
 
 LOCK_KEY=$(printf '%s\n' "$REPO_ROOT" | cksum | awk '{print $1}')
 BUILD_LOCK_DIR="${TMPDIR:-/tmp}/yen-build-release-${LOCK_KEY}.lock"
