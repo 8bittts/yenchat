@@ -68,18 +68,25 @@ if CommandLine.arguments.dropFirst().first == "--read-config" {
     print(String(decoding: answers, as: UTF8.self))
     exit(0)
 }
+// The file limit of an app from the Finder; a shell can have the highest one already.
+var limit = rlimit()
+getrlimit(RLIMIT_NOFILE, &limit)
+limit.rlim_cur = 256
+setrlimit(RLIMIT_NOFILE, &limit)
 if CommandLine.arguments.dropFirst().first == "--start-process" {
     if CommandLine.arguments[2] == "engine" {
         precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
     } else {
         ProcessStart.run()
     }
-    var limit = rlimit()
     getrlimit(RLIMIT_NOFILE, &limit)
+    // The system gives a process no more than this, whatever its own limit says.
+    var most: Int32 = 0, size = MemoryLayout<Int32>.size
+    sysctlbyname("kern.maxfilesperproc", &most, &size, nil, 0)
     let pipe = signal(SIGPIPE, SIG_DFL)
     let ignored = unsafeBitCast(pipe, to: Int.self) == unsafeBitCast(SIG_IGN, to: Int.self)
     print("LANG=\(getenv("LANG").map { String(cString: $0) } ?? "none") locale=\(String(cString: setlocale(LC_ALL, nil)))",
-          "files=\(limit.rlim_cur) SIGPIPE=\(ignored ? "ignored" : "default")")
+          "files=\(min(limit.rlim_cur, rlim_t(most))) SIGPIPE=\(ignored ? "ignored" : "default")")
     exit(0)
 }
 precondition(YEN.initialize(count: 1, arguments: CommandLine.unsafeArgv), "yen_init failed")
