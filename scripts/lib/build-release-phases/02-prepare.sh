@@ -53,14 +53,17 @@ fi
 
 if [ "$WITHOUT_ENGINE" = true ]; then
     echo "  Building without the engine: no mirror needed"
-elif [ ! -d "ghostty" ]; then
-    echo "  ERROR: ghostty/ directory not found"
-    echo "  Run: $REPO_ROOT/scripts/10-update-ghostty.sh main"
-    echo "  (or fetch a specific commit: $(upstream_tarball_url '<commit>'))"
-    exit 1
-elif [ ! -f "ghostty/build.zig" ]; then
-    echo "  ERROR: ghostty/build.zig not found - directory may be incomplete"
-    exit 1
+else
+    if [ ! -d "ghostty" ]; then
+        echo "  ERROR: ghostty/ directory not found"
+        echo "  Run: $REPO_ROOT/scripts/10-update-ghostty.sh main"
+        echo "  (or fetch a specific commit: $(upstream_tarball_url '<commit>'))"
+        exit 1
+    fi
+    if [ ! -f "ghostty/build.zig" ]; then
+        echo "  ERROR: ghostty/build.zig not found - directory may be incomplete"
+        exit 1
+    fi
 fi
 
 yen_require_host_inputs || exit 1
