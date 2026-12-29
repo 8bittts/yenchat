@@ -64,9 +64,9 @@ extension DirectAppTests {
         return true
     }
 
-    func open() async throws -> TerminalController {
+    func open(kept: Bool = true) async throws -> TerminalController {
         let controller = directly { TerminalController.newWindow(app) }
-        keep(controller)
+        if kept { keep(controller) }
         let window = try #require(controller.window)
         try #require(await until { window.isVisible && controller.focusedSurface?.window != nil })
         return controller
@@ -119,12 +119,12 @@ extension DirectAppTests {
         return try #require(color?.usingColorSpace(.sRGB))
     }
 
-    func tab(_ controller: TerminalController) async throws -> TerminalController {
+    func tab(_ controller: TerminalController, kept: Bool = true) async throws -> TerminalController {
         let window = try #require(controller.window), before = window.tabGroup?.windows ?? [window]
         try act(.newTab, in: controller.focusedSurface)
         try #require(await until { (window.tabGroup?.windows.count ?? 1) == before.count + 1 })
         let new = try #require(window.tabGroup?.windows.first { !before.contains($0) }?.windowController as? TerminalController)
-        keep(new)
+        if kept { keep(new) }
         try #require(await until { new.focusedSurface?.window === new.window })
         return new
     }
