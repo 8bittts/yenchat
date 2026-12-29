@@ -151,8 +151,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
     Check both pane modes and Debug startup after integration.
     Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
-    Move a pending split between windows and confirm it starts once.
-    Remount after changing the sessions setting and confirm the original child stays alive.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
