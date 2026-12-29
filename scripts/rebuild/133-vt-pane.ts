@@ -191,7 +191,7 @@ export function verifySuite(
 /**
  * The flags of each group of suites. A group takes no suite of an earlier one, and the
  * last takes the rest. The long suites stand in different groups, because the groups
- * run at the same time. The sanitizer can stall in Objective-C fork preparation when
+ * run at the same time. The sanitizer can stall in the preparation of a fork when
  * another thread needs the same sanitizer locks, so PTY stress has its own process.
  */
 export function paneGroups() {
@@ -273,11 +273,15 @@ function descendants(pid: number): number[] {
 	return children.flatMap((child) => [child, ...descendants(child)]);
 }
 
-/** The fork waits for an Objective-C lock while another thread waits for the sanitizer. */
+/**
+ * The fork waits for the lock of Objective-C or of the random numbers while another
+ * thread waits for the sanitizer.
+ */
 export function forkDeadlock(stacks: string) {
 	return (
-		/ _objc_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stacks) &&
-		stacks.includes(" __tsan::SlotLock(")
+		/ (?:_objc|ccrng_process)_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(
+			stacks,
+		) && stacks.includes(" __tsan::SlotLock(")
 	);
 }
 
