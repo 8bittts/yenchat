@@ -233,10 +233,14 @@ struct TypedConfigTests {
             .init(.return, modifiers: .shift): ["shift+enter"], .init(.home, modifiers: .command): ["super+home"],
         ]
         let names = spellings[key] ?? []
-        func used(_ name: String, _ flag: String = "") -> Bool {
-            lines.contains { $0.contains(" \(flag)\(name)=") || $0.contains(" \(flag)\(name)>") || $0.contains(":\(name)=") && flag.isEmpty }
+        /// A line names the key alone or as the first of a sequence.
+        func used(_ name: String, by flag: Substring? = nil) -> Bool {
+            lines.contains { line in
+                let trigger = line.dropFirst("keybind = ".count).prefix { $0 != "=" }.split(separator: ":")
+                return trigger.last?.split(separator: ">").first == name[...] && flag.map(trigger.dropLast().contains) != false
+            }
         }
-        if names.contains(where: { used($0, "performable:") }) { return "performable" }
+        if names.contains(where: { used($0, by: "performable") }) { return "performable" }
         return names.first == "super+a" && names.allSatisfy({ used($0) }) ? "two cases" : nil
     }
 
@@ -343,12 +347,16 @@ struct TypedConfigTests {
             app.reloadConfig()
         }
         NSApp.appearance = NSAppearance(named: .darkAqua)
-        yen_app_set_color_scheme(try #require(app.app), YEN_COLOR_SCHEME_DARK)
+        yen_app_set_color_scheme(try #require(app.startEngine()), YEN_COLOR_SCHEME_DARK)
         try Data(text.replacing("PATH", with: theme).utf8).write(to: URL(fileURLWithPath: path))
         app.reloadConfig()
         try #require(app.config.scheme == .dark && app.config.errors.count == count)
         try #require(app.config.settings.errors(.dark) != app.config.errors)
+        #if YEN_DIRECT_PANES
+        #expect(app.config.allErrors == app.config.settings.errors(.dark) && app.config.allErrors.count == count)
+        #else
         #expect(app.config.allErrors == app.config.errors)
+        #endif
     }
 
     /// A build with `--direct-panes` changes only what a missing preference means.

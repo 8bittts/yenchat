@@ -175,14 +175,18 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(controller) }
         let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
         let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
-        let isKey: @convention(block) (NSApplication) -> NSWindow? = { _ in window }
-        let restore = try replace(NSApplication.self, #selector(getter: NSApplication.keyWindow), isKey)
-        defer { restore() }
+        let keyWindow: @convention(block) (NSApplication) -> NSWindow? = { _ in window }
+        let isKey: @convention(block) (NSWindow) -> Bool = { $0 === window }
+        let restore = [try replace(NSApplication.self, #selector(getter: NSApplication.keyWindow), keyWindow),
+                       try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey)]
+        defer { restore.forEach { $0() } }
         #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
         #expect(await until { menu.items.allSatisfy { !$0.keyEquivalent.isEmpty } }, "\(menu.items.map(\.keyEquivalent))")
 
         let g = CGKeyCode(0x05), f = CGKeyCode(0x03), shifted: CGEventFlags = [.maskCommand, .maskShift]
         #expect(window.makeFirstResponder(pane))
+        controller.syncFocusToSurfaceTree()
+        #expect(pane.focused)
         #expect(try press(g, .maskCommand, window, menu) == "pane")
         #expect(try press(g, shifted, window, menu) == "pane")
         #expect(try press(f, shifted, window, menu) == "pane")

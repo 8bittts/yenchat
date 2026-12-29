@@ -2,7 +2,7 @@
 	"ignore": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift performPaneAction"
 		],
 		"shows": "effect",
 		"tests": [
@@ -643,7 +643,7 @@
 	"set_window_theme": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift appAction"
+			"HostPane+Actions.swift appWork"
 		],
 		"shows": "effect",
 		"tests": [
@@ -812,7 +812,7 @@
 	"undo": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift windowActions"
 		],
 		"shows": "effect",
 		"tests": [
@@ -823,7 +823,7 @@
 	"redo": {
 		"answer": "works",
 		"by": [
-			"HostPane+Actions.swift performEverywhere"
+			"HostPane+Actions.swift windowActions"
 		],
 		"shows": "effect",
 		"tests": [
