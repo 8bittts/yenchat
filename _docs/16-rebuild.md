@@ -1609,7 +1609,7 @@ It opens 5 windows in turn, sends no key, and needs an unlocked screen and the s
 The patch plan of that engine changes no font code and no shader, and in the renderer only what happens to a background image that does not decode.
 With `window-colorspace = display-p3` every cell is equal within 2 steps of 255, but for these two:
 
-- The edge of an emoji differs by up to 14 steps.
+- The strongest colors of an emoji differ by up to 14 steps: YEN keeps its picture in sRGB, which cuts the colors that only Display P3 has.
 - U+0378 is a larger replacement sign than in Ghostty, where it gets the size of the private characters before it: Ghostty's glyph cache does not keep the two sizes apart.
 
 With the default color space, a full color is equal on the screen, and `129` must expect these differences on direct panes:

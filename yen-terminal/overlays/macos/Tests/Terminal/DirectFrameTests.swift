@@ -152,7 +152,7 @@ struct DirectFrameTests: DirectAppTests {
         }
         let emoji = try row("😀"), missing = try row("\u{378}")
         print("FRAME cells \(Page.columns * Page.rows) different \(found.count) emoji \(found.filter { $0.key.first == emoji }.values.max() ?? 0)")
-        // The edge of an emoji is translucent, and the engines round it at other steps.
+        // YEN keeps an emoji's picture in sRGB (GlyphAtlas.emoji), which cuts the colors that only Display P3 has.
         #expect(found.filter { $0.key.first == emoji }.values.allSatisfy { $0 <= 16 })
         // The engine's cache (font/SharedGrid.zig GlyphKey) has no key for the fit of a symbol, so U+0378 gets the smaller
         // replacement sign that the private characters before it left there. YEN draws it as without them.
