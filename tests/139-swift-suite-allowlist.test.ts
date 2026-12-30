@@ -284,6 +284,8 @@ describe("the direct pane runner", () => {
 	test("the total cannot hide a skip, missing test, duplicate or missing suite", () => {
 		const results = session.slice(0, -1);
 		const summary = session.slice(-1);
+		const only = String.raw`^AppTests\.DirectSessionTests/`;
+		expect(run(withSession(session), only)).toContain("Test run with");
 		for (const lines of [
 			["✘ Test releasingTheViewEndsItsChild() skipped."],
 			[...results, "✘ Test releasingTheViewEndsItsChild() skipped."],
@@ -293,7 +295,7 @@ describe("the direct pane runner", () => {
 			results.slice(0, -1),
 			[...results, ...summary],
 		]) {
-			expect(() => run(withSession([...lines, ...summary]))).toThrow();
+			expect(() => run(withSession([...lines, ...summary]), only)).toThrow();
 		}
 	});
 
