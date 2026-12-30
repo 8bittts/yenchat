@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 11 slices, and this table is the only count of it.
+The work left is these 10 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 2 through 8 before starting another fix.
@@ -58,7 +58,6 @@ Close a line only after review, verification and integration on `rebuild`.
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
 | 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
 | 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 7](#phases) | after 1 to 5 |
@@ -211,18 +210,14 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
   - [ ] Slice 7: start the app that `54 --without-engine` builds, with the engine tree absent ([Build without the engine](16-rebuild.md#build-without-the-engine)).
   - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
     The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
     The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
-  - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
-    Verify the zmx input ID, the replay and both pane runs on the same pin.
-  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal.
-    The operator's answer for `2.000` is under [The build that ships](#the-build-that-ships).
-    Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
     Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
+  - [ ] Slice 11: the [theme review](02-design-system.md#upstream-theme-review) takes the package hash of the current themes from the engine tree; give it another verified source.
+    Keep the question about every changed collection and the check of the direct pin.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
@@ -354,7 +349,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `operator` Run `ur-click` and `ur-next` in steps 12 and 13 of the [guest session](16-rebuild.md#one-sitting-at-the-guests-screen).
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
-- [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
+- [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, opening Hosts once, and the menus, Settings, an open panel and an alert in English while the app language is Arabic.
 - [ ] `signed` Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
   Recheck every human judgment and command receipt against the final image using [the recording procedure](16-rebuild.md#what-a-person-saw).
 

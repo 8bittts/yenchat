@@ -76,7 +76,7 @@ describe("bundle phase script", () => {
 			},
 		);
 	}
-	test("the host declares the external decoder to the sandboxed bundle phase", () => {
+	test("the host declares the external decoder and the embedded Sparkle to the bundle phase", () => {
 		const result = spawnSync(
 			"/usr/bin/plutil",
 			[
@@ -89,12 +89,20 @@ describe("bundle phase script", () => {
 			{ encoding: "utf8" },
 		);
 		expect(result.status, result.stderr).toBe(0);
-		const objects: Record<string, { name?: string; inputPaths?: string[] }> =
-			JSON.parse(result.stdout).objects;
+		const objects: Record<
+			string,
+			{ name?: string; inputPaths?: string[]; alwaysOutOfDate?: string }
+		> = JSON.parse(result.stdout).objects;
 		const bundle = Object.values(objects).find(
 			(o) => o.name === "Bundle YEN resources",
 		);
 		expect(bundle?.inputPaths).toContain("$(YEN_HISTORY_DECODER)");
+		// Xcode copies the framework and signs the copy. The driver changes and
+		// signs it again, so the phase runs in every build and waits for both.
+		expect(bundle?.alwaysOutOfDate).toBe("1");
+		expect(bundle?.inputPaths).toContain(
+			"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/Sparkle.framework/Versions/B/_CodeSignature",
+		);
 	});
 	const declared = [
 		"yen-zstd",
