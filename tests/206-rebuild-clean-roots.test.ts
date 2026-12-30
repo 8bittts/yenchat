@@ -723,6 +723,15 @@ describe("the build audit on synthetic roots", () => {
 		]);
 	});
 
+	test("a file after a linked library is an input of its own, not the library's value", () => {
+		const line = ["clang", "-lstdc++", "/a.a", "-lto_library", "/b.dylib"];
+		expect(pathArgs([...line, "-lx", "-other", "/c"])).toEqual([
+			{ flag: "positional", value: "/a.a" },
+			{ flag: "-lto_library", value: "/b.dylib" },
+			{ flag: "-other", value: "/c" },
+		]);
+	});
+
 	test("the scanned categories follow the path", () => {
 		expect(categoryOf(`${BUNDLE}/Contents/MacOS/yen`, [BUNDLE])).toBe(
 			"product",
