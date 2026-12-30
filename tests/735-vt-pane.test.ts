@@ -552,6 +552,45 @@ describe.skipIf(process.platform !== "darwin").each([
 	});
 });
 
+// The kernel lets revoke(2) wait until no call uses the terminal, and a program that writes to a full
+// one never leaves. Until then no new terminal opens on the whole Mac.
+const takesTerminal =
+	/\bf?revoke\s*\(|\bDarwin\.f?revoke\b|"f?revoke"|\bSYS_f?revoke\b/;
+
+test("no source of the pane or the app takes a terminal away with revoke", () => {
+	const root = join(import.meta.dir, "..");
+	const files = ["yen-vt/Sources", "yen-vt/Tests", "yen-terminal/overlays"].map(
+		(folder) =>
+			[
+				...new Bun.Glob("**/*.{swift,c,h,m,mm,zig}").scanSync(
+					join(root, folder),
+				),
+			].map((file) => join(folder, file)),
+	);
+	for (const each of files) expect(each.length).toBeGreaterThan(10);
+	expect(files.flat()).toContain("yen-vt/Sources/YenVTPTY/yen_vt_pty.c");
+	expect(
+		files
+			.flat()
+			.filter((file) =>
+				takesTerminal.test(readFileSync(join(root, file), "utf8")),
+			),
+	).toEqual([]);
+});
+
+test.each([
+	["revoke(path)", true],
+	["_ = Darwin.frevoke (master)", true],
+	["let end = Darwin.revoke", true],
+	['dlsym(handle, "revoke")', true],
+	["syscall(SYS_revoke, path)", true],
+	["eventMask: [.rename, .revoke],", false],
+	["showPermissionRevokedNotice(missing: missing)", false],
+	["// vfs_subr.c vn_revoke), so the next pane", false],
+])("a call of revoke is known in %s: %p", (line, known) => {
+	expect(takesTerminal.test(line)).toBe(known);
+});
+
 test.skipIf(process.platform !== "darwin")(
 	"PTY setup failure closes the master and reaps the waiting child",
 	() => {
