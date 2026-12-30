@@ -547,6 +547,19 @@ function checkStaticApp(app: string): void {
 	console.log("RAN|tracked-build|engine=release-static findings=0");
 }
 
+/** Refuse a built app that does not name the pinned library as the one it runs. */
+function checkLibraryVersion(app: string, work: string, pin: string): void {
+	const r = run(join(app, "Contents/MacOS/yen"), ["+version"], {
+		env: { NODE_ENV: "test", HOME: work, PATH: "/usr/bin:/bin" },
+	});
+	const version = /^\s*- VT library\s*: (\S+)$/m.exec(r.stdout)?.[1];
+	if (r.status !== 0 || version !== pin)
+		throw new Error(
+			`the built app's library is not ${pin}: ${version ?? "it names none"}`,
+		);
+	console.log(`RAN|tracked-build|app library version=${version}`);
+}
+
 /**
  * Refuse a built app that holds a file its signatures do not seal. Xcode signs
  * the app without a look at the bundles inside it, so two steps that sign one
@@ -606,7 +619,10 @@ export async function trackedBuild(parts = PARTS): Promise<boolean> {
 	const app = join(work, `dd/Build/Products/${config}/YEN.app`);
 	checkSignature(app);
 	if (link) verifyDebugHost(join(app, "Contents/MacOS/yen"), link);
-	if (library) checkStaticApp(app);
+	if (library) {
+		checkStaticApp(app);
+		checkLibraryVersion(app, work, library.version);
+	}
 	stampWork(stamp, inputs, action, scratchOption(process.argv));
 	return true;
 }

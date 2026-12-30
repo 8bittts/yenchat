@@ -929,7 +929,7 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | 21 Key bindings | `HostKeyTests.theDefaultBindingsWork`, `HostKeyTests.aBrokenSequenceSendsItsLeadersThenTheKey`, `HostKeyTests.aKeyTableAppliesUntilItIsLeft`, `AppKeysTests.theAppDoesTheWorkOfEachKeyAsTheEngineDoes`, `755` | `AppKeysTests.theComparisonFindsOneKeyThatDiffers` |
 | 23 Shell start | `HostShellTests.zshLoadsTheBundledIntegration`, `HostShellTests.theConfiguredFeaturesReachTheShell`, `DirectSessionTests.theShellGetsTheSameArgumentsAndEnvironment` | Without YEN's zsh start folder, `HostShellTests.zshLoadsTheBundledIntegration` fails |
 | 24 Password prompts | `HostEventTests.aPasswordPromptReportsItsStartAndEnd`, `HostSessionPasswordTests.theSessionsTerminalAnswersForThePane`, `DirectSurfaceTests.aPasswordPromptHoldsSecureInputWhileItsPaneHasTheFocus` | `HostSessionPasswordTests.withoutTheRecordNoPromptIsSeen` |
-| 26 Library pin | Open: one terminal library in a Release build, with its version. `LibraryTests.linkedLibraryIsThePinnedRelease`, `734`, `780` | `734` changes the library and a header |
+| 26 Library pin | `LibraryTests.linkedLibraryIsThePinnedRelease`, `734`, `780`, `795` (a build without the engine holds one terminal library, and `+version` of the built app names the pin) | `734` changes the library and a header; `795` refuses an app with a second engine, with another version or with none |
 | 27 Speed and memory | Open: every number against stock Ghostty. `CacheTests.unchangedRowsAreNotShapedAgain`, `737`, `748` | `CacheTests.negativeControlUncachedDrawerShapesEveryRow`, `748` |
 
 #### Check the pane's text

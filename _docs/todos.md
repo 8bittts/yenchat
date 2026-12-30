@@ -206,7 +206,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
     Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
-    Open a window of an app built with the [engine tree absent](16-rebuild.md#build-without-the-engine) in that guest run: it started with its menus and no window, so no pane of it has been seen.
+    Open a window of an app built with the [engine tree absent](16-rebuild.md#build-without-the-engine) in that guest run, with the default configuration: its first start had the window turned off and showed only the menus, so no pane of it has been seen.
   - [ ] Slice 11: the [theme review](02-design-system.md#upstream-theme-review) takes the package hash of the current themes from the engine tree; give it another verified source.
     Keep the question about every changed collection and the check of the direct pin.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
