@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+	copyFileSync,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
@@ -10,14 +13,15 @@ import {
 } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { reaperApp } from "./fixtures/reaper-app";
 
 // The reaper sweeps every 10 minutes for as long as the app runs. While a
 // window holds every session there is nothing to reap, so the sweep must not
 // start the listing helper, bash and one zmx per build. The app's own listing
 // code runs here, against sockets of this test and a stand-in for the helper.
-// So does the code that ends orphans, with a stand-in for zmx.
+// The checks of which orphans it ends run the vendored daemon.
 
 const root = join(import.meta.dir, "..");
 const sessions = join(
@@ -59,7 +63,7 @@ enum PaneSessionRecords {
 @main struct Driver {
     static func main() async {
         let arguments = CommandLine.arguments
-        if arguments[2].hasSuffix("/attach.sh") {
+        if !arguments[2].hasSuffix("/helper.sh") {
             return await PersistentSessionReaper.end(
                 Array(arguments.dropFirst(4)), in: arguments[1], helper: arguments[2], zmx: arguments[3])
         }
@@ -132,29 +136,103 @@ test("a sweep lists the sessions only when one of them is in no window", async (
 	expect(readFileSync(started, "utf8")).toBe(`${directory} 0700  `);
 });
 
-test("a session that someone attaches to before its turn is not ended", async () => {
+const bundled = join(root, "yen-terminal/customizations/vendor/zmx/zmx");
+const listing = join(root, "yen-cli/lib/list-pane-sessions.sh");
+
+function detached(
+	names: string[],
+	check: (
+		folder: string,
+		saved: string,
+		end: (build: string, helper?: string) => void,
+	) => void,
+) {
+	if (
+		!requireGeneratedPath(
+			bundled,
+			"the session upgrade check",
+			"run scripts/48-vendor-zmx.sh",
+		)
+	)
+		return;
+	const digest = createHash("sha256")
+		.update(readFileSync(bundled))
+		.digest("hex")
+		.slice(0, 16);
 	const folder = realpathSync(mkdtempSync("/tmp/yzr-"));
-	const attach = join(work, "attach.sh");
-	const zmx = join(work, "zmx");
-	const ended = join(work, "ended");
-	await listen(inWindow, folder);
-	await listen(orphan, folder);
-	// Someone attaches to the second session while the first one ends.
-	writeFileSync(
-		attach,
-		`printf 'name=${inWindow}\\tclients=0\\n'\n[ -e '${ended}' ] && clients=1\nprintf 'name=${orphan}\\tclients=%s\\n' "\${clients:-0}"\n`,
-	);
-	writeFileSync(zmx, `#!/bin/sh\necho "$1 $2" >> '${ended}'\n`, {
-		mode: 0o755,
-	});
-	try {
-		const ran = spawnSync(binary, [folder, attach, zmx, inWindow, orphan], {
-			encoding: "utf8",
-			timeout: 20_000,
-		});
+	const saved = join(folder, "bin", `zmx-${digest}`);
+	const options = {
+		cwd: folder,
+		env: {
+			HOME: folder,
+			NODE_ENV: "test",
+			CFFIXED_USER_HOME: folder,
+			SHELL: "/bin/sh",
+			PATH: "/bin:/usr/bin",
+			ZMX_DIR: folder,
+			ZMX_DIR_MODE: "0700",
+		},
+		timeout: 2000,
+		encoding: "utf8",
+	} as const;
+	const end = (build: string, script = listing) => {
+		const ran = spawnSync(binary, [folder, script, build, ...names], options);
 		expect(ran.status, ran.stderr).toBe(0);
-		expect(readFileSync(ended, "utf8")).toBe(`kill ${inWindow}\n`);
+	};
+	try {
+		mkdirSync(join(folder, "bin"));
+		copyFileSync(bundled, saved);
+		for (const name of names) {
+			const start = spawnSync(
+				saved,
+				["run", name, "-d", "exec", "/bin/sleep", "15"],
+				{ ...options, stdio: "ignore" },
+			);
+			expect(start.status).toBe(0);
+			expect(existsSync(join(folder, name))).toBe(true);
+		}
+		check(folder, saved, end);
 	} finally {
+		for (const name of names) {
+			if (existsSync(join(folder, name)))
+				spawnSync(saved, ["kill", name], options);
+		}
 		rmSync(folder, { recursive: true, force: true });
 	}
-});
+}
+
+test("a session that someone attaches to before its turn is not ended", () => {
+	detached([inWindow, orphan], (folder, saved, end) => {
+		const attach = join(folder, "attach.sh");
+		// Someone attaches to the second session while the first one ends.
+		writeFileSync(
+			attach,
+			`printf 'name=${inWindow}\\tclients=0\\n'\n[ -S "$1/${inWindow}" ] || clients=1\nprintf 'name=${orphan}\\tclients=%s\\n' "\${clients:-0}"\n`,
+		);
+		end(saved, attach);
+		expect(existsSync(join(folder, inWindow))).toBe(false);
+		expect(existsSync(join(folder, orphan))).toBe(true);
+	});
+}, 10_000);
+
+for (const record of ["saved", "absent", "stale"]) {
+	test(`a detached daemon survives a different build (${record} record)`, () => {
+		detached([orphan], (folder, saved, end) => {
+			const socket = join(folder, orphan);
+			const next = join(folder, "bin", "next");
+			// A different binary can still list and kill the old session.
+			writeFileSync(
+				next,
+				`#!/bin/sh\nexec "\${0%/*}/${basename(saved)}" "$@"\n`,
+				{ mode: 0o755 },
+			);
+			if (record !== "absent")
+				writeFileSync(`${socket}.zmx`, record === "stale" ? next : saved);
+			end(next);
+			expect(existsSync(socket)).toBe(true);
+			if (record === "stale") writeFileSync(`${socket}.zmx`, saved);
+			end(bundled);
+			expect(existsSync(socket)).toBe(false);
+		});
+	}, 10_000);
+}
