@@ -203,9 +203,12 @@ private extension TerminalCore {
                 try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_COLOR_PALETTE, $0.baseAddress), "terminal_get(COLOR_PALETTE)")
             }
             if html {
-                text.replace(/: var\(--vt-palette-(\d+)\);/) { match in
-                    let color = palette[Int(match.1) ?? 0]
-                    return ": rgb(\(color.r), \(color.g), \(color.b));"
+                // Text can hold the same characters, but never a `<` or a `"` of its own.
+                text.replace(/<div style="display: inline;[^"]*">/) { style in
+                    style.output.replacing(/: var\(--vt-palette-(\d+)\);/) { match in
+                        let color = palette[Int(match.1) ?? 0]
+                        return ": rgb(\(color.r), \(color.g), \(color.b));"
+                    }
                 }
             } else {
                 text.replace(/\u{1b}\[(38|48|58);5;(\d+)m/) { match in
