@@ -56,7 +56,7 @@ export function disturbance(first: Glance, now: Glance, left?: number): string {
 export type Watch = (
 	left: () => number | undefined,
 	stop: (why: string) => void,
-) => () => void;
+) => (() => void) & { confirm?: () => Promise<void> };
 
 export function compileWatch(work: string): string {
 	const out = join(work, "quiet-watch");
@@ -74,14 +74,20 @@ export function watchWith(command: string[], silence = SILENCE_MS): Watch {
 		const child = spawn(program, args, { stdio: ["ignore", "pipe", "ignore"] });
 		let first: Glance | undefined;
 		let timer: ReturnType<typeof setTimeout>;
+		let pending: { after: number; resolve: () => void } | undefined;
+		const confirm = () =>
+			new Promise<void>((resolve) => {
+				pending = { after: Date.now(), resolve };
+			});
 		const end = () => {
 			clearTimeout(timer);
+			lines.removeAllListeners("line");
+			pending?.resolve();
 			child.removeAllListeners("close");
 			child.kill("SIGTERM");
 		};
 		const say = (why: string) => {
 			end();
-			lines.removeAllListeners("line");
 			stop(why);
 		};
 		const wait = () => {
@@ -93,12 +99,17 @@ export function watchWith(command: string[], silence = SILENCE_MS): Watch {
 		};
 		const lines = createInterface({ input: child.stdout });
 		lines.on("line", (line) => {
-			wait();
 			try {
 				const now = glanceOf(line);
 				first ??= now;
 				const why = disturbance(first, now, left());
-				if (why) say(why);
+				if (why) return say(why);
+				// The pipe may hold glances from before the host check finished.
+				// Old ones still report a lock, but cannot clear the check or extend its timeout.
+				if (pending && now.at <= pending.after) return;
+				pending?.resolve();
+				pending = undefined;
+				wait();
 			} catch (error) {
 				say((error as Error).message);
 			}
@@ -106,6 +117,6 @@ export function watchWith(command: string[], silence = SILENCE_MS): Watch {
 		child.on("error", (error) => say(error.message));
 		child.on("close", () => say("the watch of the screen ended"));
 		wait();
-		return end;
+		return Object.assign(end, { confirm });
 	};
 }

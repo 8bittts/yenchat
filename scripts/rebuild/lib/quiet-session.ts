@@ -273,14 +273,20 @@ function guarded(watch: Watch, left: () => number | undefined) {
 		why = reason;
 		running?.kill("SIGTERM");
 	});
+	const throwIfDisturbed = () => {
+		throwIfInterrupted();
+		if (why) throw new Error(why);
+	};
 	return {
 		end,
 		started: (child: ChildProcess) => {
 			running = child;
 		},
-		throwIfDisturbed: () => {
-			throwIfInterrupted();
-			if (why) throw new Error(why);
+		throwIfDisturbed,
+		confirm: async () => {
+			throwIfDisturbed();
+			await end.confirm?.();
+			throwIfDisturbed();
 		},
 	};
 }
@@ -312,7 +318,7 @@ async function runSteps(
 			continue;
 		}
 		const before = await check(state.display);
-		guard.throwIfDisturbed();
+		await guard.confirm();
 		state.display ??= before.display;
 		writeState(work, state);
 		say(`${place}: ${step.title}, about ${step.minutes} minutes.`);
@@ -334,7 +340,7 @@ async function runSteps(
 			continue;
 		}
 		const after = await check(state.display);
-		guard.throwIfDisturbed();
+		await guard.confirm();
 		state.steps[step.name] = {
 			started,
 			ended: new Date().toISOString(),
