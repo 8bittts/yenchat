@@ -189,6 +189,30 @@ describe("05-detect-failures.sh", () => {
 			expect(verdict(keys), keys).toBe(true);
 	});
 
+	test("wants the release's version from the app, in the form of either terminal library", () => {
+		const { version } = JSON.parse(
+			readFileSync(at("public/stable/version.json"), "utf8"),
+		) as { version: string };
+		const [major, track] = version.split(".").map(Number) as [number, number];
+		const refused = (line: string) =>
+			withHostApp(
+				{
+					"Contents/Info.plist": "x\n",
+					"Contents/MacOS/yen": `#!/bin/bash\necho '${line}'\n`,
+				},
+				() => {
+					chmodSync(at(`${PRODUCTS}/YEN.app/Contents/MacOS/yen`), 0o755);
+					const { out } = detect();
+					expect(out).toContain("Bundle ID incorrect");
+					return out.includes("Main binary version mismatch");
+				},
+			);
+		expect(refused(`YEN ${version}`)).toBe(false);
+		expect(refused(`YEN ${major}.0.${track}`)).toBe(false);
+		expect(refused(`YEN ${major}.0.${track + 1}`)).toBe(true);
+		expect(refused(`YEN ${version}1`)).toBe(true);
+	});
+
 	test("accepts YEN's icon, and fails on a bundle check that passes without a count", () => {
 		const silent = [
 			[
