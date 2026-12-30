@@ -55,6 +55,7 @@ import {
 	type MeasuredRun,
 	notAMeasurement,
 	parseOptions,
+	reportLines,
 	rotation,
 	runFile,
 	type Subject,
@@ -746,6 +747,33 @@ describe("a comparison", () => {
 			range: [7, 9],
 			runs: 5,
 		});
+	});
+
+	test("key comparisons require the one-frame delay to measure slower", () => {
+		const keys = {
+			...session([
+				subject("direct", [1, 2, 3, 2, 2]),
+				subject("stock", [7, 8, 9, 8, 8]),
+			]),
+			kind: "keys" as const,
+			script: "scripts/rebuild/146-key-screen.ts",
+			delayControlHeld: false,
+		};
+		const verdicts = (m: typeof keys) => [
+			runFile(m).comparisons[0]?.verdict,
+			reportLines(m)
+				.find((line) => line.startsWith("VERDICT|"))
+				?.split("|")[3],
+		];
+		expect(verdicts(keys)).toEqual(["inconclusive", "inconclusive"]);
+		expect(verdicts({ ...keys, delayControlHeld: true })).toEqual([
+			"better",
+			"better",
+		]);
+		expect(verdicts({ ...keys, smoke: true })).toEqual([
+			"not a measurement",
+			"not a measurement",
+		]);
 	});
 
 	test("a metric with no limiter decides nothing", () => {
