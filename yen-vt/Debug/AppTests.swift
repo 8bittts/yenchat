@@ -106,7 +106,7 @@ Task { @MainActor in
     let status = await Testing.__swiftPMEntryPoint() as CInt
     // Undo holds the panes that were closed last, and a terminal closes on its pane's own queue.
     delegate.undoManager.removeAllActions()
-    dropKeptPanes()
+    KeptWindows.dropPanes()
     for _ in 0..<100 where openTerminals() > 0 { try? await Task.sleep(for: .milliseconds(100)) }
     // The tests' own report goes to the same stream.
     fputs("Open terminals: \(openTerminals())\n", stderr)

@@ -7,16 +7,13 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct ClosedPaneReleaseTests {
-    // Closing a live window in a test can restart the test host.
-    private static var retainedControllers: [TerminalController] = []
-
     /// One window with 3 panes side by side, focused on the first. Their programs run, else a close would cancel them.
     private func threePanes() async throws -> (controller: TerminalController, panes: [YEN.SurfaceView]) {
         let app = try #require(NSApp.delegate as? AppDelegate)
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 600"
         let controller = TerminalController(app.yen, withBaseConfig: config)
-        Self.retainedControllers.append(controller)
+        KeptWindows.keep(controller)
 
         let first = try #require(controller.surfaceTree.first)
         let second = YEN.SurfaceView(app.yen, baseConfig: config)

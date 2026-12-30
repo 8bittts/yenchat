@@ -8,9 +8,6 @@ import Testing
 /// another Mac.
 @MainActor
 enum RemoteContractFixtures {
-    // Closing a live window in a test can restart the test host.
-    static var retainedControllers: [TerminalController] = []
-
     /// A stand-in CLI that ends at once, for a test that never looks at the client.
     nonisolated static let endedCLI = "/usr/bin/true"
 
@@ -51,7 +48,7 @@ enum RemoteContractFixtures {
     static func controller(_ config: YEN.SurfaceConfiguration?, cli: String = liveCLI) throws -> TerminalController {
         let app = try #require(NSApp.delegate as? AppDelegate, "Expected AppDelegate-backed test host.")
         let controller = withCLI(cli) { TerminalController(app.yen, withBaseConfig: config) }
-        retainedControllers.append(controller)
+        KeptWindows.keep(controller)
         return controller
     }
 

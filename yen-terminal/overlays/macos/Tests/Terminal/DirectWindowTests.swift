@@ -813,7 +813,7 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(controller) }
         let manager = try #require(controller.undoManager), delegate = try #require(NSApp.delegate as? AppDelegate)
         #expect(await until { controller.focusedSurface?.processExited == true && manager.groupingLevel == 0 })
-        dropKeptPanes(except: controller)
+        KeptWindows.dropPanes(except: controller)
         try #require(await until { !app.needsConfirmQuit })
         weak var closed: YEN.SurfaceView?
         try await {
@@ -1217,7 +1217,7 @@ struct DirectWindowTests: DirectAppTests {
 
     @Test func aProgramThatEndsInTheQuickTerminalGivesItsTerminalBack() async throws {
         let file = newFile()
-        try configure("quick-terminal-position = center\nquick-terminal-animation-duration = 0\ncommand = /bin/sh -c 'until [ -e \(file.path) ]; do sleep 0.1; done'")
+        try configure("quick-terminal-position = center\nquick-terminal-animation-duration = 0\nabnormal-command-exit-runtime = 0\ncommand = /bin/sh -c 'until [ -e \(file.path) ]; do sleep 0.1; done'")
         try #require(await until { openTerminals() == 0 }, "Earlier tests hold \(openTerminals()) terminals")
         let quickly = try #require(NSApp.delegate as? AppDelegate).quickController
         keep(quickly)

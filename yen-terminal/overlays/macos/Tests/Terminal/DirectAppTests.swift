@@ -5,20 +5,6 @@ import YENKit
 import YenVT
 @testable import YEN
 
-// A closed window that is gone can end the tool, as in the app's own test host.
-@MainActor private var retained: [NSWindowController] = []
-
-/// All processes of a Mac share 511 terminals, and `retained` holds the closed windows with their panes.
-@MainActor func dropKeptPanes(except controller: NSWindowController? = nil) {
-    for case let old as BaseTerminalController in retained where old !== controller && !old.surfaceTree.isEmpty {
-        old.surfaceTree = .init()
-        // This window outlives its panes, and SwiftUI holds the last one until the window shows another.
-        if old is QuickTerminalController {
-            old.window?.contentView = TerminalViewContainer { TerminalView(yen: old.yen, viewModel: old, delegate: old) }
-        }
-    }
-}
-
 /// The delegate takes these only when the app launches.
 @MainActor private let requests: Void = {
     for (name, selector) in [(YEN.Notification.yenNewTab, "yenNewTab:"), (YEN.Notification.yenNewWindow, "yenNewWindow:"),
@@ -79,11 +65,11 @@ extension YEN.DirectSurface {
 extension DirectAppTests {
     static func testedApp() throws -> YEN.App {
         requests
-        dropKeptPanes()
+        KeptWindows.dropPanes()
         return try #require((NSApp.delegate as? AppDelegate)?.yen)
     }
 
-    func keep(_ controller: NSWindowController) { retained.append(controller) }
+    func keep(_ controller: NSWindowController) { KeptWindows.keep(controller) }
 
     /// The panes that `body` makes run on YEN's own engine.
     func directly<Result>(_ body: () throws -> Result) rethrows -> Result {
