@@ -1,5 +1,6 @@
-// Run the app's direct pane tests (`Direct*Tests`) and its typed
-// settings beside the engine's (`TypedConfigTests`) without launching the app.
+// Run the app's direct pane tests (`Direct*Tests`), its settings and keys beside the
+// engine's (`TypedConfigTests`, `AppKeysTests`) and the native suites that open panes,
+// without launching the app.
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
@@ -30,6 +31,7 @@ const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 export const SUITES = [
 	"Tests/App/AppMenuShortcutControllerTests.swift",
+	"Tests/App/IntentPermissionTests.swift",
 	"Tests/Ghostty/ConfigTests.swift",
 	"Tests/Ghostty/KeyboardShortcutTranslationTests.swift",
 	"Tests/Sessions/RemoteCloseConfirmationTests.swift",
@@ -76,6 +78,8 @@ export function appTestPlist() {
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>2.0.0</string>
 <key>LSUIElement</key><true/>
+<key>NSAppleScriptEnabled</key><true/>
+<key>OSAScriptingDefinition</key><string>YEN.sdef</string>
 </dict></plist>
 `;
 }
@@ -139,6 +143,7 @@ async function installResources(contents: string) {
 		[join(cli, "lib"), "lib"],
 		[join(custom, "vendor/zmx/zmx"), "bin/zmx"],
 		[join(custom, "fonts"), "fonts"],
+		[join(OVERLAYS, "YEN.sdef"), "YEN.sdef"],
 	] as const)
 		cpSync(from, join(resources, to), { recursive: true });
 	execFileSync("/bin/bash", ["-c", 'set -e; source "$PHASE"'], {

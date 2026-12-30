@@ -260,7 +260,6 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   - the library pin: one terminal library in a Release build, with its version;
   - frame comparison and images: the app's page beside stock Ghostty (`129`);
   - speed and memory: every number against stock Ghostty.
-- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only 4 suites on them.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
 - [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
