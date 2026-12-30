@@ -30,7 +30,7 @@ public final class PaneView: NSView {
                                balance: PhysicalViewGeometry.Balance)
     private(set) var physical: PhysicalFace?
     private(set) var projection: PhysicalViewGeometry?
-    private var deferredScale: Int?
+    private(set) var deferredScale: Int?
     /// The surface on screen still draws the face before the last change.
     private var newFace = false
     private var releaseWorker: (id: UUID, worker: RenderWorker)?

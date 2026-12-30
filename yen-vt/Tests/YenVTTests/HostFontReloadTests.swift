@@ -12,7 +12,12 @@ struct HostFontReloadTests {
     /// Keeps the last picture that the pane's own surface drew.
     private final class Shots: Sendable {
         struct Shot: Equatable { var width = 0, pixels: [UInt8] = [] }
-        private let state = Mutex((surfaces: 0, drawn: 0, scheduled: 0, count: 0, shown: 0, last: Shot()))
+        private struct State {
+            var surfaces = 0, drawn = 0, encoded = 0, scheduled = 0, count = 0, shown = 0
+            var last: PaneSurfaceTests.Rendered?
+            var errors: [String] = []
+        }
+        private let state = Mutex(State())
         private struct Hold {
             var next: Stage?
             var event: (any MTLSharedEvent)?
@@ -21,9 +26,27 @@ struct HostFontReloadTests {
         private let hold = Mutex(Hold())
         private let released = DispatchSemaphore(value: 0)
         var count: Int { state.withLock { $0.count } }
-        var last: Shot { state.withLock { $0.last } }
+        var errors: [String] { state.withLock { $0.errors } }
+        /// Reads the pixels here. A read of each frame in the completion handler keeps all later frames of the queue
+        /// waiting, and the thread sanitizer makes one read take up to half a second.
+        var last: Shot {
+            guard let last = state.withLock({ $0.last }) else { return Shot() }
+            return Shot(width: last.texture.width, pixels: last.rgba())
+        }
         /// The newest surface has drawn a frame.
         var hasDrawn: Bool { state.withLock { $0.drawn == $0.surfaces } }
+
+        /// Grows when a frame moves on. A new surface alone is no progress.
+        var moved: Int { state.withLock { $0.encoded + $0.scheduled + $0.count } }
+        /// What the surfaces did, for the text of a failure.
+        var progress: String {
+            state.withLock {
+                "surfaces \($0.surfaces), newest drawn \($0.drawn), frames encoded \($0.encoded), "
+                    + "scheduled \($0.scheduled), completed \($0.count), errors \($0.errors)"
+            }
+        }
+
+        func failed(_ error: Error) { state.withLock { $0.errors.append("\(error)") } }
 
         /// A new surface asks for its place on the layer. Its number tells its frames from those of the one before it.
         func newSurface() -> Int {
@@ -63,6 +86,7 @@ struct HostFontReloadTests {
         }
 
         func encode(_ surface: Int, _ output: MetalDrawable, _ source: any MTLTexture, _ commands: any MTLCommandBuffer) throws {
+            state.withLock { $0.encoded += 1 }
             wait(commands)
             // `present` gives the drawable to the screen at this moment, which can differ from the order of encoding.
             let place = Mutex(0)
@@ -81,14 +105,29 @@ struct HostFontReloadTests {
             try output.encode(source: source, destination: result.texture, commands: commands)
             commands.addCompletedHandler { [self] buffer in
                 guard buffer.status == .completed else { return }
-                let shot = Shot(width: result.texture.width, pixels: result.rgba())
                 let place = place.withLock { $0 }
                 state.withLock { state in
-                    if place > state.shown { (state.shown, state.last) = (place, shot) }
+                    if place > state.shown { (state.shown, state.last) = (place, result) }
                     state.drawn = max(state.drawn, surface)
                     state.count += 1
                 }
             }
+        }
+    }
+
+    /// Fails after 30 s in which no frame moved on. A total time would fail a slow Mac that still draws.
+    private struct Patience {
+        private var seen = -1
+        private var limit = ContinuousClock.now
+
+        @MainActor
+        mutating func check(_ view: PaneView, _ shots: Shots, _ note: String = "") throws {
+            let moved = shots.moved
+            if moved != seen { (seen, limit) = (moved, .now + .seconds(30)) }
+            try #require(ContinuousClock.now < limit, """
+                \(note)\(shots.progress), worker \(view.surface?.status ?? "none"), \
+                held \(view.pane.renderHoldActive), layout waits \(view.deferredScale != nil)
+                """)
         }
     }
 
@@ -97,13 +136,13 @@ struct HostFontReloadTests {
     private func settle(_ view: PaneView, _ shots: Shots, after change: () -> Void) async throws {
         let old = view.surface
         change()
-        try await tick(view) { view.surface != nil && view.surface !== old && shots.hasDrawn }
+        try await tick(view, shots) { view.surface != nil && view.surface !== old && shots.hasDrawn }
     }
 
-    private func tick(_ view: PaneView, until done: () -> Bool) async throws {
-        let limit = ContinuousClock.now + .seconds(30)
+    private func tick(_ view: PaneView, _ shots: Shots, until done: () -> Bool) async throws {
+        var patience = Patience()
         while !done() {
-            try #require(ContinuousClock.now < limit)
+            try patience.check(view, shots)
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
@@ -111,6 +150,7 @@ struct HostFontReloadTests {
 
     private func show(_ view: PaneView, _ shots: Shots) throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
+        view.onError = { shots.failed($0) }
         try view.showSurface(device: device, scale: 2) { layer in
             let drawable = try MetalDrawable(device: device, layer: layer), surface = shots.newSurface()
             return { { source, commands in try shots.encode(surface, drawable, source, commands) } }
@@ -133,8 +173,6 @@ struct HostFontReloadTests {
         _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
         host.pane.start()
         let view = try #require(host.pane.content)
-        var errors: [String] = []
-        view.onError = { errors.append("\($0)") }
         let shots = Shots()
         try show(view, shots)
         #expect(await host.until { host.pane.text(visibleOnly: true).contains("ital") })
@@ -143,10 +181,9 @@ struct HostFontReloadTests {
         let settings = try ["", "font-family = Monaco\nfont-size = 17", "font-family = Skia",
                             "font-family = Courier New\nadjust-cell-height = 6", "font-family = Menlo",
                             "font-family = Menlo\nfont-style-bold = false"].map { try files.load("cursor-style-blink = false\n" + $0) }
-        let limit = ContinuousClock.now + .seconds(30)
-        var round = 0
+        var round = 0, patience = Patience()
         while round < 60 || shots.count <= 5 {
-            try #require(ContinuousClock.now < limit)
+            try patience.check(view, shots, "round \(round): ")
             host.pane.apply(settings[round % settings.count])
             for _ in 0..<(round % 4) {
                 view.displayTick()
@@ -172,7 +209,7 @@ struct HostFontReloadTests {
             #expect(isNew, "font \(index)")
             pictures.append(kept)
         }
-        #expect(errors.isEmpty)
+        #expect(shots.errors.isEmpty)
     }
 
     /// A new font has a surface of its own, so a frame of the old one can still be on its way.
@@ -191,7 +228,7 @@ struct HostFontReloadTests {
         try shots.hold(at: stage)
         pane.display.request()
         // The frame before it can still be on its way, and then the first tick only ends that one.
-        try await tick(view) { shots.holdsFrame }
+        try await tick(view, shots) { shots.holdsFrame }
         host.pane.apply(try files.load("cursor-style-blink = false\nfont-family = Monaco\nfont-size = 17"))
         // The new surface draws more than one frame when it shows, and the last of them would hide the fault.
         for _ in 0..<100 {
@@ -200,7 +237,7 @@ struct HostFontReloadTests {
         }
         let count = shots.count
         shots.release()
-        try await tick(view) { shots.count > count && view.surface != nil && shots.hasDrawn }
+        try await tick(view, shots) { shots.count > count && view.surface != nil && shots.hasDrawn }
         let kept = shots.last, size = view.frame.size
         try await settle(view, shots) {
             view.setFrameSize(.zero)

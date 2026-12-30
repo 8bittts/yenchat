@@ -129,6 +129,8 @@ final class PaneSurface {
         }
     }
 
+    var status: String { worker?.status ?? "no worker" }
+
     func tick() {
         _ = worker?.offer()
     }
