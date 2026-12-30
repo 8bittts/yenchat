@@ -289,9 +289,11 @@ The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 2
   That is 4 MB for a letter that stands 8 times in each row, and 36 MB when every cell matches.
   A view across the border of 2 such pages adds another 19 MB.
   The library has no search of the view alone, and to free this one after each frame would read the newest page again in each frame.
-  In the pane comparison, finding a letter that fills 10,000 rows adds 59 MB to the pane's process and 567 MB to the engine's.
 - Measured on 10,000 rows of 79 matching cells, the scan held 88,000 matches in 38 MB, and 74 MB with the first frame.
   Closing the find bar gives all of it back to the heap of the app.
+- With 10,000 rows on the screen and in the scrollback, an open search for one letter adds 7 MB to the app in a log, as in the engine.
+  In a hex dump of zeros it adds 29 MB, and 162 MB in the engine; where every cell matches, 59 MB and 561 MB.
+  So the second read of the newest page and its second list of matches stay.
 - A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
   A scan that already holds more starts again after 10,000 more matches, and every scan does once new matches and pages add another 4.89 million looks.
 - The chosen match does not depend on the scan: the pane tracks its cells, and next and previous look for the nearest match page by page from there.
@@ -1031,6 +1033,8 @@ A shader file can come from a stranger, so no file may end the app:
 
 A refused file gives an error with its name.
 A file below these limits can still take minutes to translate or to compile.
+Malloc then keeps part of the memory of the compilers in the process, as in the engine: a hidden pane with a shader of 36,000 lines holds 87 MB above the process without a pane, and 76 MB in the engine.
+After a shader of 40 lines it is 22 MB and 25 MB, and more shaders add nothing (`manyShadersInARowDoNotKeepMemory`).
 The pane shows the plain terminal until the shaders are ready and switches between two frames; a newer setting or a closed pane drops the late result.
 
 The behavior differs from Ghostty in these cases:

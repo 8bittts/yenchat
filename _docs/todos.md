@@ -59,8 +59,8 @@ Close a line only after review, verification and integration on `rebuild`.
 |---|-------|-------|-----------|
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
 | 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
-| 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 7](#phases) | after 1 to 5 |
-| 10 | Direct panes become the default | [Phase 9](#phases) | after 1 to 9 |
+| 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 8](#phases) | now |
+| 10 | Direct panes become the default | [Phase 9](#phases) | after 7 to 9 |
 | 11 | The engine and everything that only it needed go | [Phase 9](#phases) | after 10 |
 | 12 | Line-by-line read and the second, independent audit | [Final audits](#final-audits) | after 11 |
 | 13 | Design round, finished pages and new screenshots | [Final audits](#final-audits), [Public surfaces](#public-surfaces-and-documentation) | after 11 |
@@ -72,7 +72,7 @@ Slices 7 and 14 repeat the comparison and both pane runs on that release.
 
 #### Order
 
-Slices 2 to 8 run at the same time.
+Slices 7 and 8 run at the same time.
 Land reviewed commits in batches, and run the full gates once for each batch.
 Keep the engine as the default until slice 10.
 Run the automated checks on the signed build before the hands-on session.
@@ -137,7 +137,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
     3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
     4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
-    5. A collapsed split returns with its last frame during synchronized output.
+    5. A collapsed split returns with its last frame during synchronized output, and a hidden tab returns without a black or blank frame, also after Mission Control or a window preview shows it.
     6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
@@ -147,14 +147,15 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Until then the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it stay.
     One changed row 120 times a second costs 1.49 million instructions for each update against 1.33 in the engine; at 25 updates a second both cost 2.8.
     The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
-  - [ ] Slice 9: on a quiet Mac, show in time that a full frame of changed rows takes no more CPU than the engine, or make it so; change no expected value.
-    In instructions, a screen of ordinary words with each row new costs 30.6 million for an update against 30.0 in the engine (`update-words` in `142-pane-compare.ts`).
-    25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and the pane's Metal layer are part of it.
-    Mixed text costs 57.7 against 56.0, and rows of one repeated character 4.0 against 5.6.
   - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory, also with hidden tabs, for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
     In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
-    Measure the time of a frame, a picture and a shader, which slice 2 compared only by instructions:
+    Measure the time of a frame, a picture and a shader, which were compared only by instructions:
     `caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <folder> --engine .security-audit/takeover-1227/render-kept/engine-1.313`
+  - [ ] Slice 9: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
+    The time on a quiet Mac decides it (`update-words` and `update-mixed` in the comparison above), because instructions do not settle it any more.
+    A screen of ordinary words, each row new, costs 30.6 million instructions for an update against 30.0 in the engine, and mixed text 57.7 against 56.0.
+    25.4 of the 30.6 are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps.
+    Rows of one repeated character cost 4.0 against 5.6.
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
@@ -199,8 +200,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
     It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
     `caffeinate -di .security-audit/fleet-1229/reports/slice-2-allocator/run.sh <checkout> 5`
-  - [ ] Find what keeps 155 to 200 MB in the process after a shader of 40,000 terms, or accept it as a limit.
-    A normal shader leaves about 24 MB, and more shaders add nothing (`manyShadersInARowDoNotKeepMemory`).
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
