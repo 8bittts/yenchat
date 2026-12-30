@@ -88,8 +88,8 @@ extension TerminalCore {
         }
     }
 
-    func applyImageStorageLimit(_ bytes: UInt64?) throws {
-        guard var bytes else { return }
+    func applyImageStorageLimit(_ bytes: UInt64) throws {
+        var bytes = bytes
         try perform { t in
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &bytes),
                    "terminal_set(KITTY_IMAGE_STORAGE_LIMIT)")

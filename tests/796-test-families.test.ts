@@ -50,11 +50,9 @@ function missing(cell: string): string[] {
 	});
 }
 
-test("each family of the switch to direct panes is in the table once", () => {
+test("each of the 27 families is in the table once", () => {
 	const numbers = rows().map(({ family }) => Number.parseInt(family, 10));
-	const later = [22, 25];
-	const all = Array.from({ length: 27 }, (_, index) => index + 1);
-	expect(numbers).toEqual(all.filter((number) => !later.includes(number)));
+	expect(numbers).toEqual(Array.from({ length: 27 }, (_, index) => index + 1));
 });
 
 test("each named test exists, and a covered family names a test and a control", () => {

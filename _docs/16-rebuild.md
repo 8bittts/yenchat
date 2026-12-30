@@ -804,6 +804,8 @@ A direct pane starts when it has a window and space for one whole cell.
 A restored background tab may get no layout, so a pending launch falls back to the last size or the engine's starting size after 1 second.
 Closing a split or window before its program runs cancels the command even if Undo retains the view.
 Undo and Redo omit canceled panes.
+The engine can restore a split closed before launch.
+Direct panes deliberately leave it closed so that Undo cannot start a canceled command.
 Moving a split or hiding it behind a zoomed neighbor keeps the launch and any running child.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
 It uses the pinned 16-point face at both scales.
@@ -902,10 +904,9 @@ Use `refs/heads/rebuild` in a range, because `rebuild` also names a folder.
 
 #### Test families of a direct pane
 
-These 25 families must be covered before direct panes become the default.
+These families must be covered before direct panes become the default, and 22 (actions of the executable) and 25 (crash records) before the signed build.
 Each control is a test that fails when its comparison is wrong, or a break of the code that made the named test fail.
 A family is open while one part of its tests is missing.
-The numbers are those of the 27 families; 22 (actions of the executable) and 25 (crash records) are due before the signed build.
 [`796`](../tests/796-test-families.test.ts) keeps the names true.
 
 | Family | Tests | Control |
@@ -924,17 +925,28 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | 12 Life of a program | `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 and 100 panes), `SessionPreparationTests.injectedBashEntersLoginAfterEitherWrapperAndPreservesArguments`, `ExitTailTests.realPaneKeepsTheLastWriteWhileTheParserIsBlocked` | When terminals with a descriptor above 90 stay open, the case of 100 panes of `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` fails |
 | 13 Resize and reflow | `733`, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary`, `ResizeConsistencyTests.overlappingResizesAgreeWithChildAndSizeReport`, `HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding` | Library 1.0.2 crashes in `733`; when a pane stops at 8 columns, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary` fails |
 | 14 Scrollback | `DirectSurfaceTests.aLimitKeepsTheSameHistoryOnBothEngines`, `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 panes of 5,000 rows), `HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed` | `ScrollbackTests.negativeControlDefaultLimitKeepsLittle` |
-| 15 Images | `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines`, `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | An image one pixel further changes its row in `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines` |
+| 15 Images | `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines`, `ImageStorageTests.aNewPaneStoresImagesUpToItsLimit`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | An image one pixel further changes its row in `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines` |
 | 16 Clipboard | `HostClipboardTests.anAllowedReadServesTypesAndTheirList`, `HostClipboardTests.aWriteWaitsForThePerson`, `HostClipboardTests.aDeniedWriteChangesNothing`, `HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard` | `ClipboardTests.negativeControlClipboardWaitingForTheHostIsCaught` |
 | 17 Query replies | `HostProgramSettingsTests.aFreshPaneAnswersEachQueryAsTheReferenceRelease`, `HostSessionReplyTests.aProgramGetsEachReplyOnce` (with and without a session) | `IdentityTests.negativeControlLibraryDefaultsDiffer`; when only a pane in a session names another version, the session case of `HostSessionReplyTests.aProgramGetsEachReplyOnce` fails |
 | 18 Synchronized output | `RenderHoldTests.holdKeepsThePreviousFrame`, `RenderHoldTests.holdTimesOut`, `RenderWorkerTests.heldFrameWakesAtDeadline` | `RenderHoldTests.negativeControlNoCallbackShowsHalfFrame` |
 | 19 Threads and teardown | `ThreadingTests.concurrentUseFromManyThreads`, `TeardownTests.forceClosingAFloodingPaneThenDroppingIt`, `DirectSurfaceTests.releasingTheViewEndsItsChild` | `ThreadingTests.negativeControlBypassingTheQueueRaces`, `TeardownTests.negativeControlClosingAMonitoredDescriptorTraps` |
 | 20 Configuration | `ConfigurationValuesTests.vtConfigurationValuesAgreeWithTheEngine`, `TypedConfigTests.changedSettingsAreTheEngineValues`, `755` | `ConfigurationValuesTests.vtConfigurationComparisonFindsOneChangedDefault` |
 | 21 Key bindings | `HostKeyTests.theDefaultBindingsWork`, `HostKeyTests.aBrokenSequenceSendsItsLeadersThenTheKey`, `HostKeyTests.aKeyTableAppliesUntilItIsLeft`, `AppKeysTests.theAppDoesTheWorkOfEachKeyAsTheEngineDoes`, `755` | `AppKeysTests.theComparisonFindsOneKeyThatDiffers` |
+| 22 Actions of the executable | `CLIAnswersTests.vtCLIActionAnswersAsTheEngine`, `CLIAnswersTests.vtCLIActionDrawsAsTheEngine`, `805`, `169`, and [script 146](#build-without-the-engine) on the built app | `805` refuses a changed answer, a missing theme and an app that knows no action; script 146 refused an app without its font, one without a theme and one that opens the hidden actions |
 | 23 Shell start | `HostShellTests.zshLoadsTheBundledIntegration`, `HostShellTests.theConfiguredFeaturesReachTheShell`, `DirectSessionTests.theShellGetsTheSameArgumentsAndEnvironment` | Without YEN's zsh start folder, `HostShellTests.zshLoadsTheBundledIntegration` fails |
 | 24 Password prompts | `HostEventTests.aPasswordPromptReportsItsStartAndEnd`, `HostSessionPasswordTests.theSessionsTerminalAnswersForThePane`, `DirectSurfaceTests.aPasswordPromptHoldsSecureInputWhileItsPaneHasTheFocus` | `HostSessionPasswordTests.withoutTheRecordNoPromptIsSeen` |
+| 25 Crash records | `CrashActionTests.theNamedThreadEndsTheApp`, `CLIAnswersTests.vtCLICrashReportListsTheReportsOfTheSystem`, `CLIAnswersTests.crashReportsShowNoControlBytesAndNameAFolderThatDoesNotOpen`, `151`, `805`; a real crash waits for a guest | `805` refuses a list that names the report of another app |
 | 26 Library pin | `LibraryTests.linkedLibraryIsThePinnedRelease`, `734`, `780`, `795` (a build without the engine holds one terminal library, and the built app names the pin as its library) | `734` changes the library and a header; `795` refuses an app with a second engine, with another version or with none |
 | 27 Speed and memory | Open: every number against stock Ghostty. `CacheTests.unchangedRowsAreNotShapedAgain`, `737`, `748` | `CacheTests.negativeControlUncachedDrawerShapesEveryRow`, `748` |
+
+The patch checks in `45` have these counterparts on direct panes.
+
+- `ShellPreparationTests.pathDeduplicationUsesExactBytes` and `HostShellTests.zshLoadsTheBundledIntegration` check the command folder and PATH.
+- `CLIAnswersTests.anActionOfACopyUsesTheFolderOfThatCopy` shares `BundleIDs.json` with the CLI and engine checks.
+- `SessionPreparationTests.shellSessionKeepsTheLoginCommandInOneArgument` and `HostSessionPasswordTests.theSessionsTerminalAnswersForThePane` check the wrapped command and its terminal.
+- `CLIAnswersTests.vtCLIActionAnswersAsTheEngine` compares default shortcuts and the public help, including the bindings for writing the screen and Shift+Enter.
+- `ConfigurationValuesTests.vtConfigurationValuesAgreeWithTheEngine` checks the defaults for Undo, selection and AppleScript.
+  `HostPointerTests.theRightButtonLeavesTheMenuToTheAppUnlessSetOtherwise` checks right clicks.
 
 #### Check the pane's text
 
@@ -988,6 +1000,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
 `AppKeysTests` compares the work of each key that no pane takes with the engine's, and runs the app's own shortcuts from a pane.
+It leaves out key repeat, the modifiers of the right side, a second keyboard layout and input methods.
 The other suites are native suites that open panes or read the settings, so both engines pass the same tests.
 Run them without launching the app or using the screen:
 
@@ -1191,6 +1204,9 @@ The generator never rewrites those pins.
 - Xcode refuses a project that names an absent framework, so `54` writes a copy of the project without `YENKit.xcframework` into its work folder.
 - Direct panes and YEN's own configuration reader are the default there, as with `--direct-panes`, because no engine stands behind them.
 - After the build, `54` reads the app's executable and fails unless the released library is the only engine in it, where a hidden engine function or the prepared engine's name for itself (`libyen`) counts as a second one, the app imports no private engine function, and each library outside the system is Sparkle.
+- `bun scripts/rebuild/146-app-actions.ts <YEN.app>` runs the app's executable for each recorded `+action` answer, each in a private home.
+  It also compares the listed themes with their sources, the reports of `+crash-report` with those of `12`, and `copy-on-select = true` with `both`.
+  It leaves out the 3 cases without an action, which would open a window, and the 9 cases on a terminal, which only `CLIAnswersTests` draws.
 - `bun scripts/rebuild/144-vt-static.ts` links and runs a small program the same way without the app.
   The check must refuse its 3 controls: a `YENKit` function, an engine whose functions are hidden, and that engine without their names.
 - `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so gates `03` and `04` print a `SKIP|generated-tree|` line for their checks of the engine tree and run their other checks.

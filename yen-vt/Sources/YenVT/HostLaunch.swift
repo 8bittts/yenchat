@@ -155,7 +155,7 @@ public struct HostLaunch: Sendable {
     }
 
     private static func usableFolder(_ path: String) -> String? {
-        guard path.hasPrefix("/"), let folder = opendir(path) else { return nil }
+        guard path.hasPrefix("/"), !path.utf8.contains(0), let folder = opendir(path) else { return nil }
         closedir(folder)
         return path
     }

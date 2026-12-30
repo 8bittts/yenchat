@@ -57,6 +57,7 @@ export const SUITES = [
 	"Tests/Terminal/TerminalChromeAppearanceTests.swift",
 	"Tests/Terminal/TerminalClipboardShortcutTests.swift",
 	"Tests/Terminal/TerminalRestorableVersionTests.swift",
+	"Tests/Terminal/TerminalViewContainerTests.swift",
 	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
 /** What the suites share. */

@@ -1,0 +1,4 @@
+{
+	"own": ["com.yenchat.yen.debug", "com.Yen-Chat.v2", "com.yenchat.yenverify"],
+	"fallback": ["", "../../victim", "com yen chat", "com yen", "a/b", ".", "..", "café", "x\ny"]
+}

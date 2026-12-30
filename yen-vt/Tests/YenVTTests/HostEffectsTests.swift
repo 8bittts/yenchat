@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageIO
 import Metal
 import Synchronization
 import Testing
@@ -95,6 +96,26 @@ struct HostEffectsTests {
         #expect(await host.until { !failures(host).isEmpty })
         #expect(failures(host) == ["background-image /dev/yen-missing.png: No such file or directory"])
         #expect(view.paint.picture == old)
+    }
+
+    /// A picture that is cut off costs only the picture. The engine logs it and goes on (src/renderer/generic.zig).
+    @Test(arguments: ["public.png", "public.jpeg"]) func aCutImageLeavesThePaneRunning(_ type: String) async throws {
+        let source = try #require(CGImageSourceCreateWithURL(URL(fileURLWithPath: picture) as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)), data = NSMutableData()
+        let file = try #require(CGImageDestinationCreateWithData(data, type as CFString, 1, nil))
+        CGImageDestinationAddImage(file, image, nil)
+        try #require(CGImageDestinationFinalize(file))
+        let cut = Fixture.scratch.deletingLastPathComponent().appendingPathComponent("cut-\(UUID().uuidString)")
+        try data.subdata(with: NSRange(location: 0, length: data.length / 2)).write(to: cut)
+        let host = try HostFixture("read line; echo got-$line; sleep 60",
+                                   settings: settings { $0.backgroundImage = try path(cut.path) })
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { !failures(host).isEmpty })
+        #expect(failures(host) == ["background-image \(cut.path): cannot be decoded"])
+        #expect(try #require(host.pane.content).paint.picture == nil)
+        host.pane.send(text: "typed\r")
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("got-typed") })
     }
 
     @Test func theShadersReachThePaneInTheirOrder() async throws {

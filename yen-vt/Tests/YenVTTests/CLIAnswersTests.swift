@@ -54,18 +54,24 @@ struct CLIAnswersTests {
         }
     }
 
-    /// `mainBundleId` and `usableBundleId` in the engine's `os/macos.zig`: only a plain name is a folder.
-    @Test(arguments: [("com.yenchat.yenverify", "com.yenchat.yenverify"), ("com.Yen-Chat.v2", "com.Yen-Chat.v2"),
-                      (nil, "com.yenchat.yen"), ("", "com.yenchat.yen"), ("..", "com.yenchat.yen"),
-                      ("../../victim", "com.yenchat.yen"), ("com yen", "com.yenchat.yen"), ("café", "com.yenchat.yen")])
-    func anActionOfACopyUsesTheFolderOfThatCopy(_ bundle: String?, _ folder: String) throws {
+    @Test func anActionOfACopyUsesTheFolderOfThatCopy() throws {
+        struct Identifiers: Decodable {
+            let own, fallback: [String]
+        }
+        let path = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "BundleIDs.json")
+        let ids = try JSONDecoder().decode(Identifiers.self, from: Data(contentsOf: path))
+        try #require(!ids.own.isEmpty && !ids.fallback.isEmpty)
+        for id in ids.own { try checkFolder(id, id) }
+        for id in ids.fallback { try checkFolder(id, "com.yenchat.yen") }
+        try checkFolder(nil, "com.yenchat.yen")
+    }
+
+    private func checkFolder(_ bundle: String?, _ folder: String) throws {
         let support = "Library/Application Support"
-        let home = try CLIHome(["\(support)/com.yenchat.yen/config.yen": "installed = 1\n",
-                                "\(support)/com.yenchat.yenverify/config.yen": "copy = 1\n",
-                                "\(support)/com.Yen-Chat.v2/config.yen": "copy = 1\n",
+        let field = folder == "com.yenchat.yen" ? "installed" : "copy"
+        let home = try CLIHome(["\(support)/\(folder)/config.yen": "\(field) = 1\n",
                                 ".config/yen/config.yen": "shared = 1\n", "editor": "#!/bin/sh\nprintf %s \"$1\" > \"$HOME/edited\"\n"])
         defer { home.remove() }
-        let field = folder == "com.yenchat.yen" ? "installed" : "copy"
         #expect(home.run(["+validate-config"], bundle: bundle).out == """
             $HOME/.config/yen/config.yen:1:shared: unknown field
             $HOME/\(support)/\(folder)/config.yen:1:\(field): unknown field

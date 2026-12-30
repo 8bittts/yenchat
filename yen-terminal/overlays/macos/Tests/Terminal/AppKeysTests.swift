@@ -75,6 +75,7 @@ private extension YEN {
 }
 
 /// Keys that no pane takes: YEN's own answer beside the engine's, for each key of a Mac keyboard.
+/// It leaves out key repeat, the modifiers of the right side, a second keyboard layout and input methods.
 @MainActor
 struct AppKeysTests: DirectAppTests {
     let app: YEN.App

@@ -1,20 +1,5 @@
+import type { CliCase } from "./cli-home";
 import { SSH_CASES } from "./vt-cli-ssh-cases";
-
-/** One run of the app's executable in a private home. `$HOME` stands for that home everywhere. */
-export interface CliCase {
-	args: string[];
-	env?: Record<string, string>;
-	/** Runs on a terminal of this many columns. The answer is then what the terminal gets. */
-	columns?: number;
-	/** The rows of that terminal, 60 without a value. */
-	rows?: number;
-	/** What a person types there, one step for each frame. */
-	steps?: string[];
-	/** Files below the home, written before the run. */
-	files?: Record<string, string>;
-	/** Files below the home whose text after the run belongs to the answer. */
-	read?: string[];
-}
 
 const run = (line: string, more: Omit<CliCase, "args"> = {}): CliCase => ({
 	args: line.split(" ").filter(Boolean),

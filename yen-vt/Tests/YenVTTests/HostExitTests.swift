@@ -78,6 +78,11 @@ struct HostExitTests {
         #expect(host.pane.text(visibleOnly: false).contains("$c>"))
     }
 
+    // Swift Testing truncates the result line when an argument contains a null byte.
+    @Test func aFolderWithANullByteFallsBackToHome() async throws {
+        try await anUnusableFolderFallsBackToHome("/tmp\0x")
+    }
+
     @Test(arguments: ["/nonexistent-folder", "/etc/hosts", "relative"])
     func anUnusableFolderFallsBackToHome(_ folder: String) async throws {
         let host = try HostFixture("printf '<%s>' \"$PWD\"") {

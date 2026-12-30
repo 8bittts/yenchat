@@ -163,10 +163,12 @@ struct HostShellTests {
         #expect(child.environment["YEN_SHELL_FEATURES"] == nil)
     }
 
-    /// The engine's own cases (src/termio/shell_integration.zig "setup features").
+    /// The engine's own cases (src/termio/shell_integration.zig "setup features"), and YEN's default without `cursor`,
+    /// with which `tests/457` sees no cursor shape in a prompt.
     @Test func theConfiguredFeaturesReachTheShell() throws {
         let bundle = try HostBundle(), files = try SettingsFixture()
         for (text, features) in [
+            ("", "path,title"),
             ("shell-integration-features = true", "cursor:blink,path,ssh-env,ssh-terminfo,sudo,title"),
             ("shell-integration-features = false", nil),
             ("shell-integration-features = no-title,no-path,sudo,ssh-env", "ssh-env,sudo"),

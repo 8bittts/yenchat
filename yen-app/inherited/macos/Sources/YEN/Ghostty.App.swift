@@ -127,7 +127,10 @@ extension YEN {
                 ]
             )
 
-            #if !YEN_TYPED_CONFIG
+            #if YEN_TYPED_CONFIG
+            // A listener made newer settings. The ones after it have heard those first and the older ones last.
+            if self.config !== config { return configDidChange(self.config) }
+            #else
             // We also REPLACE our app-level config when this happens. This lets
             // all the various things that depend on this but are still theme specific
             // such as split border color work.

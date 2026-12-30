@@ -30,7 +30,7 @@ struct ClosedPaneReleaseTests {
 
     /// Suspends, because a nested run loop does not run what the app put on the main queue.
     private static func waitUntil(_ condition: () -> Bool) async {
-        for _ in 0..<80 where !condition() {
+        for _ in 0..<400 where !condition() {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }

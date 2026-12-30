@@ -52,7 +52,6 @@ A signed-build, release-gate or guest record counts only when it names the app t
 The work left is these 8 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
-Check the local branches for partial work on slice 8 before starting another fix.
 Close a line only after review, verification and integration on `rebuild`.
 
 | # | Slice | Lines | Can start |
@@ -251,11 +250,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Repeat crash comparisons in an isolated guest.
   Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
   Reject new private reports and keep ambiguous or missing evidence open.
-- [ ] Slice 8: give the lost folder of a split its two missing tests, for a window and for a tab that are opened before the first program runs, and see each one fail once.
-- [ ] Slice 8: run `TerminalViewContainerTests` in the app test tool, which leaves it out of its list, and make the tool refuse a suite that is missing from that list.
 - [ ] Slice 8: a failed read of a process counts as no open terminal in the app tests; make it stop the run.
-- [ ] Slice 8: a split that is closed before its program runs does not come back with Undo in a direct pane, and in an engine pane it does.
-  Bring it back, or record the difference on purpose.
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
@@ -264,7 +259,10 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
 - [ ] Slice 9: 1 of the 25 test families due before direct panes become the default still lacks a part:
   - speed and memory: every number against stock Ghostty.
-- [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
+- [ ] Slice 10, family 25: crash the app in a guest and check that `+crash-report` and `12` name the same macOS report.
+- [ ] Slice 14: run [`146-app-actions`](16-rebuild.md#build-without-the-engine) on the signed app for `169`, `GFB-cli.boo`, `GFB-cli.crash-report`, `GFB-cli.show-config` and family 22.
+  Record the 3 rows again with `20 --yen-app`.
+  For family 25, find the function of a crash with `atos` and the archived dSYM.
 - [ ] Before direct panes become the default, take the function list of `68` from the pinned release while retaining checks for the engine until removal: its list comes from the engine and lacks 9 functions of the library, 2 of them public.
   `54`, `86`, `87` and `88` verify the release already; decide whether `53`, which reads nothing of it, needs to.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
@@ -295,14 +293,11 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
 - [ ] After phase 9, read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
   A first read has begun, because this code stays when the engine goes; the lines of phase 9 are read again afterward.
   Each fault below was seen in a run and needs its fix on `rebuild`:
-  - [ ] Copying text that looks like a color name of the HTML export ends the app.
-  - [ ] A new pane ignores `image-storage-limit` until the settings are reloaded.
   - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
   - [ ] The time to read key bindings grows with the square of their number, so a theme with thousands of them holds the launch.
 
   Each of these comes from reading only; write a failing test first, or drop it:
   - [ ] An image placement of extreme size, a pane wider than 16384 pixels, a line style at a tiny font size, or an extreme number in a key sequence of a `+action` ends the app or stops its drawing.
-  - [ ] A folder that a program reports with a null byte in its name keeps a new split or tab from opening.
   - [ ] A flood of bells, titles or folder reports fills the main queue without a limit.
   - [ ] A `+action` ends with 0 when its output cannot be written.
   - [ ] `+edit-config` leaves some characters of the folder name to the shell.

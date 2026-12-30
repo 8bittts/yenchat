@@ -149,18 +149,6 @@ export const plain = (text: string): string =>
 /**
  * Bundle identifiers and the folder each names: `own` names its own
  * Application Support folder, `fallback` names the release one. The CLI's
- * `yen_app_support_dir` and the engine's `usableBundleId` share this rule.
+ * `yen_app_support_dir` and the app's actions share this rule.
  */
-export const BUNDLE_ID_CASES = {
-	own: ["com.yenchat.yen.debug", "com.Yen-Chat.v2"],
-	fallback: [
-		"",
-		"../../victim",
-		"com yen chat",
-		"a/b",
-		".",
-		"..",
-		"café",
-		"x\ny",
-	],
-} as const;
+export { default as BUNDLE_ID_CASES } from "../../yen-vt/Tests/YenVTTests/BundleIDs.json";

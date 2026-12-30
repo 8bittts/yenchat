@@ -155,7 +155,6 @@ public final class Pane: @unchecked Sendable {
         try core.applyStartModes(graphemeClustering: c.graphemeClustering, cursorBlink: c.cursorBlink)
         try core.applyTheme(c.theme)
         try core.applyCursorStyle(c.cursorStyle)
-        try core.applyImageStorageLimit(c.imageStorageLimit)
         vsync = c.vsync
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
@@ -180,7 +179,7 @@ public final class Pane: @unchecked Sendable {
         try core.perform { t in
             try installEffects(t, context: effects, switches: effectSwitches)
             core.own(callbackContext: effects)
-            try configureImages(t, tempDirectory: c.kittyTempDirectory)
+            try configureImages(t, storageLimit: c.imageStorageLimit, tempDirectory: c.kittyTempDirectory)
         }
         renderer.newRows = { [weak self] in try self?.followNewRows() }
         renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
@@ -255,9 +254,9 @@ public final class Pane: @unchecked Sendable {
         child.process?.terminate(grace: 0.5)
     }
 
-    private func configureImages(_ t: GhosttyTerminal, tempDirectory: String?) throws {
+    private func configureImages(_ t: GhosttyTerminal, storageLimit: UInt64?, tempDirectory: String?) throws {
         // The reference's image-storage-limit; the library alone keeps 10 MB.
-        var limit: UInt64 = 320_000_000
+        var limit = storageLimit ?? 320_000_000
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &limit),
                "terminal_set(KITTY_IMAGE_STORAGE_LIMIT)")
         var on = tempDirectory != nil

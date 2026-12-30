@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { CliAnswer } from "./cli-home";
 import { GUIDE_LINK } from "./vt-cli-help";
-import { type CliAnswer, type CliOracle, SILENT, STEP } from "./vt-cli-oracle";
+import { type CliOracle, SILENT, STEP } from "./vt-cli-oracle";
 
 const hex = (...parts: number[]) =>
 	`#${parts.map((part) => (part % 256).toString(16).padStart(2, "0")).join("")}`;

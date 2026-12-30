@@ -81,6 +81,24 @@ struct HostSessionPasswordTests {
             tcsetattr(child, TCSANOW, &mode)
         }
 
+        func end() {
+            helper.terminate()
+            helper.waitUntilExit()
+            var mode = termios()
+            let limit = ContinuousClock.now + .seconds(10)
+            while tcgetattr(child, &mode) == 0, ContinuousClock.now < limit { usleep(10_000) }
+        }
+
+        /// The other descriptors of this process on this terminal.
+        func opened() throws -> [Int32] {
+            var node = stat()
+            try #require(stat(path, &node) == 0)
+            return (0..<getdtablesize()).filter { fd in
+                var info = stat()
+                return fd != child && fstat(fd, &info) == 0 && info.st_rdev == node.st_rdev && info.st_mode & S_IFMT == S_IFCHR
+            }
+        }
+
         deinit {
             Darwin.close(child)
             helper.terminate()
@@ -202,6 +220,43 @@ struct HostSessionPasswordTests {
         let terminal = try Terminal()
         try terminal.path.write(to: file, atomically: false, encoding: .utf8)
         #expect(SessionTerminal(record: file.path).readsPassword() == false)
+    }
+
+    /// The pane asks every 200 ms, so it opens the terminal once for each record and leaves none open.
+    @Test func theTerminalStaysOpenUntilItsRecordChangesOrGoes() throws {
+        let file = Fixture.scratch.appendingPathComponent("record-\(UUID().uuidString)/one.tty")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let first = try Terminal(), next = try Terminal()
+        let write = { (terminal: Terminal) in try terminal.path.write(to: file, atomically: true, encoding: .utf8) }
+        var session: SessionTerminal? = SessionTerminal(record: file.path)
+
+        try write(first)
+        #expect(session?.readsPassword() == false)
+        let kept = try #require(first.opened().first)
+        // A second open would set this flag again.
+        try #require(fcntl(kept, F_SETFD, 0) == 0)
+        #expect(session?.readsPassword() == false)
+        #expect(try first.opened() == [kept] && fcntl(kept, F_GETFD) == 0)
+
+        try write(next)
+        #expect(session?.readsPassword() == false)
+        #expect(try first.opened().isEmpty && next.opened().count == 1)
+        try FileManager.default.removeItem(at: file)
+        #expect(session?.readsPassword() == nil)
+        #expect(try next.opened().isEmpty)
+
+        try write(next)
+        #expect(session?.readsPassword() == false)
+        let last = try #require(next.opened().first)
+        next.end()
+        #expect(session?.readsPassword() == nil)
+        #expect(fcntl(last, F_GETFD) == -1)
+
+        try write(first)
+        #expect(session?.readsPassword() == false)
+        #expect(try first.opened().count == 1)
+        session = nil
+        #expect(try first.opened().isEmpty)
     }
 }
 

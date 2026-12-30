@@ -10,7 +10,7 @@ Feature behavior behind a command lives in its owner doc.
 - Default keybinds: `yen-terminal/ghostty/src/config/Config.zig`, exported by `yen +list-keybinds --default --plain`
 - Settings catalog: `yen-terminal/overlays/macos/Sources/Features/Settings/KeybindRegistry.swift`
 - Palette catalog: `TerminalCommandPaletteCatalog.swift`
-- `+action` tiers: `src/cli/yen.zig` (patched by `yen-terminal/prepare-engine.sh`)
+- `yen-vt/Sources/YenVT/CLIAction.swift` for action tiers with direct panes and `src/cli/yen.zig` with the engine
 
 **Sync rule.** A command or default shortcut change updates this file, `KeybindRegistry`, `app/docs/docs-client.tsx` and `public/llms.txt` in the same change when the row is public.
 
@@ -110,7 +110,7 @@ A non-empty query lists the matching actions; the palette searches only its acti
 ## Automation
 
 **`+action` tiers.**
-The `yen` CLI hands every `+` name of lowercase letters and hyphens to the app executable, and the engine applies these tiers and refuses an unknown name (`tests/437-cli-ssh-action-forwarding.test.ts`).
+The `yen` CLI hands every `+` name of lowercase letters and hyphens to the app executable, and the executable applies these tiers and refuses an unknown name (`tests/437-cli-ssh-action-forwarding.test.ts`).
 Public (shown in `yen +help`): `--version`, `+help`, `+list-fonts`, `+list-keybinds`, `+list-themes`, `+list-colors`, `+list-actions`, `+edit-config`, `+explain-config`, `+validate-config`, `+show-face`, `+ssh`, `+ssh-cache`, `+new-window`, `+new-tab`, `+toggle-quick-terminal`.
 On macOS the engine refuses the last 3 with "not supported on this platform"; use AppleScript or a shortcut there.
 Support-only, hidden and runnable with `YEN_CLI_SUPPORT_ACTIONS=1`: `+show-config`, `+crash-report`.

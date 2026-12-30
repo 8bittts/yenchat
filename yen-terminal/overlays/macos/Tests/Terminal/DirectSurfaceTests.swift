@@ -50,12 +50,13 @@ struct DirectSurfaceTests: DirectAppTests {
                                    backing: .buffered, defer: true)
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
 
-        init(_ command: String, direct: Bool = true) throws {
+        init(_ command: String, direct: Bool = true, folder: String? = nil) throws {
             YEN.DirectSurface.choose(direct)
             defer { YEN.DirectSurface.choose(nil) }
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
+            config.workingDirectory = folder
             config.environmentVariables["PANE_TEST"] = "from the app"
             view = TypingView(app, baseConfig: config)
             window.isReleasedWhenClosed = false
@@ -289,10 +290,17 @@ struct DirectSurfaceTests: DirectAppTests {
     func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: YEN.SurfaceContext) throws {
         let pane = try Pane("/bin/sleep 60")
         pane.view.pwd = "/tmp"
-        #expect(pane.surface?.inherited(context).workingDirectory == "/tmp")
+        // A pane knows the folder it was asked to start in before its program runs and reports one.
+        let new = try Pane("/bin/sleep 60", folder: "/tmp")
+        try #require(new.view.pwd == nil)
+        for surface in [pane.surface, new.surface] {
+            #expect(surface?.inherited(context).workingDirectory == "/tmp")
+        }
         try withSetting("\(name)-inherit-working-directory = false") {
-            for other in [YEN.SurfaceContext.window, .tab, .split] {
-                #expect(pane.surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
+            for surface in [pane.surface, new.surface] {
+                for other in [YEN.SurfaceContext.window, .tab, .split] {
+                    #expect(surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
+                }
             }
         }
     }
@@ -716,7 +724,7 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.5 })
     }
 
-    /// What hears of new settings can ask for newer ones. The app and its panes then keep the newest.
+    /// What hears of new settings can ask for newer ones. The app, its panes and what hears of them later then keep the newest.
     @Test func aReloadDuringAReloadKeepsTheNewestSettings() async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
@@ -733,10 +741,17 @@ struct DirectSurfaceTests: DirectAppTests {
             }
         }
         defer { NotificationCenter.default.removeObserver(token) }
+        nonisolated(unsafe) var heard: [Double] = []
+        let late = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            guard $0.object == nil, let config = $0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config else { return }
+            heard.append(config.backgroundOpacity)
+        }
+        defer { NotificationCenter.default.removeObserver(late) }
         try load("background-opacity = 0.2\n")
         #expect(newer == nil)
         #if YEN_TYPED_CONFIG
         #expect(app.config.backgroundOpacity == 0.3)
+        #expect(heard.last == 0.3, "heard \(heard)")
         #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.3 })
         // An older value that arrives later would show by now.
         try await Task.sleep(for: .milliseconds(300))

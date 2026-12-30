@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import type { CliCase } from "./vt-cli-cases";
-import type { CliAnswer } from "./vt-cli-oracle";
+import type { CliAnswer, CliCase } from "./cli-home";
 
 const CACHE = ".local/state/yen/ssh_cache";
 
