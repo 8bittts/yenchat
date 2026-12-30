@@ -465,7 +465,7 @@ function expectedOf(
 		parsed.every((m) => kinds.includes(m?.[1] ?? "")) &&
 		new Set(parsed.map((m) => m?.[1])).size === lines.length &&
 		same(lines, [...lines].sort()) &&
-		parsed[0]?.[1] === "build-path:symbol_table";
+		parsed.some((m) => m?.[1] === "build-path:symbol_table");
 	return fits ? { fingerprints: lines } : null;
 }
 

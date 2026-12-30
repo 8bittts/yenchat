@@ -112,6 +112,7 @@ export function regionOf(data: Buffer, name: string): Region {
  */
 export const MEASURED_CLASSES: readonly (readonly [string, RegExp])[] = [
 	["build-path:symbol_table", /^\//g],
+	["build-path:home_folder", /\/Users\/[^/]/g],
 	["symbols:ghostty", /ghostty/gi],
 	["symbols:release_local", /ReleaseLocal/g],
 ];
@@ -306,6 +307,8 @@ const listed = readFileSync(join(REPO_ROOT, RESOURCE_LIST), "utf8")
 /** What the linked-engine gate says of a copy of zmx, which holds an engine of its own. */
 const zmxCopy = (path: string): string =>
 	`${path}: duplicate engine outside the app and zmx: zig-module`;
+const zmxName = (path: string): string =>
+	`binary:ghostty|app:${path}|libghostty`;
 const listFailure = (failed: number): string =>
 	`${failed} of ${listed} required resource entries failed; the list is <repo>/${RESOURCE_LIST}`;
 
@@ -358,6 +361,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 				listFailure(1),
 			],
 			"vendor-audit": ["Bundled app missing binary: zmx"],
+			"linked-engines": ["(bundle): expected one zmx executable, found 0"],
 		},
 	},
 	{
@@ -390,6 +394,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 				"Unexpected Mach-O binary not in REQUIRED_APP_BINS: extra-tool",
 			],
 			"linked-engines": [zmxCopy(`${BIN}/extra-tool`)],
+			fingerprints: [zmxName(`${BIN}/extra-tool`)],
 		},
 	},
 	{
@@ -403,6 +408,7 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 				`Undeclared Mach-O file in the bundle: ${RES}/lib/extra-tool`,
 			],
 			"linked-engines": [zmxCopy(`${RES}/lib/extra-tool`)],
+			fingerprints: [zmxName(`${RES}/lib/extra-tool`)],
 		},
 	},
 	{
