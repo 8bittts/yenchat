@@ -204,6 +204,7 @@ Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.
 
 The pin check uses the signed library release.
 Keep the reference engine available for the comparison until the replay instructions retire it.
+The comparison accepts only the engine sources of the original pin, so finish these layers through VA-04 before a Ghostty update moves the tree.
 Run the checks in the checkout under review.
 
 - **Layer 3:** run `04-verify-branding.sh` as above.
