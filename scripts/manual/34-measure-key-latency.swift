@@ -228,11 +228,13 @@ private func focusedWindow(_ app: AXUIElement) -> AXUIElement? {
 
 func captureConfig(_ size: CGSize, scale: Float, numbered: Bool) -> SCStreamConfiguration {
     let config = SCStreamConfiguration()
-    // The text area only, at one pixel per point: the title bar and the animated border stay out.
     let area = CGRect(x: 14, y: 44, width: size.width - 28, height: size.height - 60)
     config.sourceRect = area
-    config.width = Int(area.width)
-    config.height = Int(area.height)
+    // Downsampling blends adjacent marker colors into gaps the decoder must reject.
+    let pixels = numbered ? CGFloat(scale) : 1
+    config.width = Int((area.width * pixels).rounded())
+    config.height = Int((area.height * pixels).rounded())
+    if numbered { config.captureResolution = .best }
     config.pixelFormat = kCVPixelFormatType_32BGRA
     config.minimumFrameInterval = CMTime(value: 1, timescale: 240)
     config.queueDepth = 8

@@ -175,6 +175,7 @@ The ID distinguishes trials but cannot identify a process that copies or reuses 
 The 49 cells encode the 16-bit requested delay, 8-bit key count and 24-bit trial ID.
 After the initial blue cell, each red or green bit has a blue or yellow separator carrying one ID bit.
 Each yellow separator adds two bytes, so the serial scheme adds 24 bytes per marker.
+Capture the numbered marker at the window’s pixel scale so adjacent colors stay separate.
 The observer checks the entire crop on each complete frame for a single interior marker band with the original bounds and frame dimensions.
 Reject a screen sample if its status is missing or unknown.
 Reject a complete frame if its display time or pixels are unreadable.
