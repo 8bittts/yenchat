@@ -42,6 +42,9 @@ const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 // The smoke lane builds without YEN_VT_DEBUG, so there this suite holds no test.
 const DIRECT_FLAG = "#if YEN_VT_DEBUG\n";
+// How a suite gets a pane, or the settings that each backend reads on its own.
+const USES_BACKEND =
+	/SurfaceView\(|TerminalController\(|TerminalController\.newWindow|sleepingTerminal\(|\.controller\(|\bmixedTab\(|: DirectAppTests|TemporaryConfig\(/;
 
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
@@ -117,23 +120,28 @@ describe("Swift suite allowlist drift", () => {
 		}
 	});
 
-	test("the direct pane runner takes every file that only its flag compiles", () => {
-		const direct = Object.keys(TEST_FOLDERS).flatMap((folder) =>
+	test("the direct pane runner takes every suite that opens a pane or reads the settings", () => {
+		const found = Object.keys(TEST_FOLDERS).flatMap((folder) =>
 			(
 				readdirSync(join(repoRoot, folder), { recursive: true }) as string[]
-			).filter(
-				(path) =>
-					path.endsWith(".swift") &&
-					readFileSync(join(repoRoot, folder, path), "utf8").startsWith(
-						DIRECT_FLAG,
-					),
-			),
+			).filter((path) => {
+				if (!path.endsWith(".swift")) return false;
+				const source = readFileSync(join(repoRoot, folder, path), "utf8");
+				return source.startsWith(DIRECT_FLAG) || USES_BACKEND.test(source);
+			}),
 		);
-		expect(direct.length).toBeGreaterThan(0);
-		const taken = [...SUITES, ...HELPERS].map(
-			(path) => path.split("/Tests/")[1],
-		);
-		expect(direct.filter((path) => !taken.includes(path))).toEqual([]);
+		const inTests = (path: string) => path.split("/Tests/")[1] ?? path;
+		const suites = SUITES.map(inTests);
+		const taken = [...suites, ...HELPERS.map(inTests)];
+		expect(
+			found.filter((path) => !taken.includes(path)),
+			"add each suite to SUITES in scripts/rebuild/135-vt-app-tests.ts",
+		).toEqual([]);
+		// A suite that the search does not find could leave the list without a failure.
+		expect(
+			suites.filter((path) => !found.includes(path)),
+			"name in USES_BACKEND how this suite gets its pane",
+		).toEqual([]);
 		for (const file of HELPERS)
 			expect(readFileSync(file, "utf8")).not.toMatch(/@Test\b/);
 	});
