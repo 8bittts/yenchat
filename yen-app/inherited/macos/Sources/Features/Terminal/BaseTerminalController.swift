@@ -580,6 +580,10 @@ class BaseTerminalController: NSWindowController,
         surfaceTree = newTree
         #endif
         if let newView {
+            // A neighbor can close before SwiftUI attaches the new split and reports its focus.
+            if creatingPane, surfaceTree.contains(newView) {
+                focusedSurfaceDidChange(to: newView)
+            }
             DispatchQueue.main.async { [weak self] in
                 #if YEN_VT_DEBUG
                 guard self?.surfaceTree.contains(newView) == true else { return }
