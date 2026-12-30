@@ -576,8 +576,8 @@ NESTED_IDS
         fi
 
         # Main binary version/provenance must align to release metadata.
-        # build-release injects a semver-normalized version string derived
-        # from version.json via scripts/lib/version-utils.sh.
+        # The engine prints the semver form that build-release gives it, and an
+        # app without the engine prints the release name itself.
         if [ -x "$MAIN_BINARY" ] && [ -n "$VERSION" ]; then
             EXPECTED_MAIN_VERSION=$(get_version_semver "$VERSION" 2>/dev/null || echo "")
             if [ -z "$EXPECTED_MAIN_VERSION" ]; then
@@ -587,7 +587,7 @@ NESTED_IDS
             MAIN_VERSION_LINE=$("$MAIN_BINARY" +version 2>/dev/null | sed -n '1p') || true
             MAIN_VERSION=$(echo "$MAIN_VERSION_LINE" | awk '{print $2}')
             [ -z "$MAIN_VERSION" ] && fail "Could not parse main binary version from '+version' output"
-            [ "$MAIN_VERSION" != "$EXPECTED_MAIN_VERSION" ] && \
+            [ "$MAIN_VERSION" != "$EXPECTED_MAIN_VERSION" ] && [ "$MAIN_VERSION" != "$VERSION" ] && \
                 fail "Main binary version mismatch: $MAIN_VERSION vs $EXPECTED_MAIN_VERSION"
             echo "$MAIN_VERSION" | grep -Eq -- '-[A-Za-z0-9._-]+\+[0-9a-f]{7,}$' && \
                 fail "Main binary version leaks branch/hash provenance: $MAIN_VERSION"
