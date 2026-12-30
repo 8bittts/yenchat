@@ -80,13 +80,46 @@ test("one option makes direct panes the default, in a Debug or a Release app", (
 		xcodebuildArgs("/scratch", config, "build", { ...link, isDefault }).find(
 			(arg) => arg.startsWith("OTHER_SWIFT_FLAGS="),
 		);
-	for (const config of ["Debug", "ReleaseLocal"])
-		expect(swift(config, true)).toBe(
-			'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -D YEN_DIRECT_PANES -D YEN_TYPED_CONFIG -I "/test folder/modules" -I "/test folder/headers"',
-		);
+	expect(swift("Debug", true)).toBe(
+		'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -D YEN_DIRECT_PANES -D YEN_TYPED_CONFIG -I "/test folder/modules" -I "/test folder/headers"',
+	);
 	expect(swift("Debug", false)).not.toMatch(/YEN_DIRECT_PANES|YEN_TYPED/);
 	expect(() => swift("ReleaseLocal", false)).toThrow();
 	expect(() => swift("Release", true)).toThrow();
+});
+test("the hardened comparison needs both panes without a separate VT dylib", () => {
+	const dual = { ...link, isDefault: true };
+	expect(() =>
+		xcodebuildArgs("/scratch", "ReleaseLocal", "build", dual),
+	).toThrow(/static/);
+	const built = {
+		version: "1.1.0",
+		includes: link.includes,
+		archives: ["/w/libYenVT.a", "/w/vt.o", "/w/libYenShader.a"],
+		withEngine: true as const,
+	};
+	const flags = xcodebuildArgs(
+		"/scratch",
+		"ReleaseLocal",
+		"build",
+		undefined,
+		built,
+	);
+	expect(flags).toContain(
+		'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -D YEN_DIRECT_PANES -D YEN_TYPED_CONFIG -I "/test folder/modules" -I "/test folder/headers"',
+	);
+	expect(flags).toContain(
+		'OTHER_LDFLAGS=$(inherited) "/w/libYenVT.a" "/w/vt.o" "/w/libYenShader.a" -lc++',
+	);
+	expect(flags[1]).toBe(xcodebuildArgs("/scratch", "ReleaseLocal", "build")[1]);
+	for (const [config, action] of [
+		["Release", "build"],
+		["ReleaseLocal", "build-for-testing"],
+	] as const) {
+		expect(() =>
+			xcodebuildArgs("/scratch", config, action, undefined, built),
+		).toThrow();
+	}
 });
 test("no source of the app limits a direct pane to a Debug build", () => {
 	const limited = ["yen-app/inherited", "yen-terminal/overlays"].flatMap(
