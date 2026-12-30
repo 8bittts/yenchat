@@ -23,6 +23,7 @@ import {
 	verifySuite,
 	watched,
 } from "../scripts/rebuild/133-vt-pane";
+import { callsAfterFork } from "../scripts/rebuild/lib/fork-calls";
 
 const widening = "issue15462PreservesLongCellsWhenWideningWithoutReflow";
 const processes = [
@@ -491,6 +492,65 @@ test.skipIf(process.platform !== "darwin")(
 	},
 	90000,
 );
+
+// Another thread can hold a lock when the process forks, and the child never gets it. So before it
+// starts the program the child may use only these, which are system calls or wrap a few of them.
+const childCalls = [
+	"__error",
+	"_exit",
+	"chdir",
+	"close",
+	"login_tty",
+	"posix_spawn",
+	"read",
+	"setrlimit",
+	"sigaction",
+	"sigprocmask",
+	"tcgetattr",
+	"tcsetattr",
+];
+
+describe.skipIf(process.platform !== "darwin").each([
+	["", [], []],
+	[
+		" (sanitizer)",
+		["-fsanitize=thread"],
+		["_mach_fork_child", "_pthread_atfork_child_handlers"],
+	],
+])("the PTY child before it starts the program%s", (_, flags, more) => {
+	const file = join(ptySource, "yen_vt_pty.c");
+	const source = readFileSync(file, "utf8");
+	const calls = (text: string) =>
+		callsAfterFork(text, [...flags, "-I", join(ptySource, "include")]);
+
+	test("makes only calls that need no lock", () => {
+		expect(calls(source)).toEqual([...childCalls, ...more].sort());
+	});
+
+	test.each([
+		["at its start", "    close(fd);\n    if (login_tty"],
+		["in a condition", "    if (cwd != NULL) (void)chdir(cwd);"],
+		["before the child branch", "  int spawn_errno = errno;"],
+	])("is refused with an allocation %s", (_, place) => {
+		expect(source.split(place)).toHaveLength(2);
+		const changed = source.replace(place, `  free(malloc(1));\n${place}`);
+		expect(calls(changed)).toContain("malloc");
+	});
+
+	test("is refused with an allocation in a function of this file or behind a pointer", () => {
+		const helper = source.replace(
+			"static struct rlimit file_limit;",
+			"static void help(void) { free(malloc(1)); }\nstatic void (*hidden)(void) = help;\n$&",
+		);
+		const place = "    if (cwd != NULL) (void)chdir(cwd);";
+		expect(calls(helper.replace(place, `help();\n${place}`))).toContain(
+			"malloc",
+		);
+		expect(() => calls(helper.replace(place, `hidden();\n${place}`))).toThrow(
+			"pointer",
+		);
+	});
+});
 
 test.skipIf(process.platform !== "darwin")(
 	"PTY setup failure closes the master and reaps the waiting child",

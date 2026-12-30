@@ -819,7 +819,9 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 Under the sanitizer a plain `fork` can wait for ever: it stops the sanitizer, then waits for a lock of the system, such as the one of Objective-C or the locale, whose owner waits for the sanitizer.
 So a sanitizer build of the [direct pane](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c) stops only the sanitizer before the kernel's fork, and its child makes only system calls before it starts the program.
-The strict build and the app use the plain `fork`.
+The strict build and the app use the plain `fork`. Only the strict half and `135` can therefore show a fault in the system's own fork handlers.
+The sanitizer build calls private functions of macOS (`__fork`, `_mach_fork_child` and the handlers of `pthread_atfork`): a missing one stops its build or start, but check this child after an update of macOS or Xcode, because a changed one can fail without a clear sign.
+`tests/735` reads the calls of that child from the compiler's syntax tree and fails on one that its list does not name.
 The runner still takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
 The stacks of a group that it stops stay beside the log of the group, as `<log>.stall.txt`.
 Require each process to exit successfully and match its total, and require each test exactly once over all groups.
