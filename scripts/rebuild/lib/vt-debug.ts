@@ -86,6 +86,7 @@ export function vtConditions(isDefault = false) {
 export function vtSettings(config: string, action: string, link?: DebugLink) {
 	if (!link) return [];
 	verifyBuild(config, action, link.isDefault);
+	assert(config === "Debug", "ReleaseLocal requires a static pane library");
 	for (const path of [link.library, ...link.includes])
 		assert.match(path, /^\/[a-zA-Z0-9_./ -]+$/);
 	return [

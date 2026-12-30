@@ -31,6 +31,7 @@ import {
 } from "../scripts/rebuild/lib/linked-engines";
 import { renderProject } from "../scripts/rebuild/lib/tracked-project";
 import {
+	comparisonReady,
 	staticFindings,
 	staticSettings,
 } from "../scripts/rebuild/lib/vt-static";
@@ -57,6 +58,22 @@ function program(
 	};
 }
 const RELEASED = "ghostty_terminal_new";
+
+test("the comparison requires both renderers inside the app before signing", () => {
+	const both = ["yen_init", RELEASED, "$s5YenVT8HostPaneC"];
+	const system = ["/usr/lib/libSystem.B.dylib", SPARKLE];
+	expect(comparisonReady(program(both, [], system))).toBe(true);
+	for (const name of both)
+		expect(comparisonReady(program(both.filter((n) => n !== name)))).toBe(
+			false,
+		);
+	for (const deps of [
+		[],
+		[...system, "/scratch/libYenVT.dylib"],
+		["@rpath/libYenVT.dylib"],
+	])
+		expect(comparisonReady(program(both, [], deps))).toBe(false);
+});
 
 describe("a program with the released library as its only engine", () => {
 	test("passes, also with C functions of YenVT that carry the app's prefix", () => {

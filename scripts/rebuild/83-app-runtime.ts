@@ -161,6 +161,7 @@ import {
 	variantsFor,
 	ZSHRC,
 } from "./lib/runtime-workload";
+import { comparisonReady, staticFacts } from "./lib/vt-static";
 
 const SCRIPT = "scripts/rebuild/83-app-runtime.ts";
 const KEYS = 40;
@@ -226,7 +227,7 @@ export interface Side {
 /** An app with no direct pane ignores the preference, so both its sides would be the engine. */
 function linksDirectPanes({ app }: Side): boolean {
 	const main = join(app, "Contents/MacOS", appFacts(app).executable);
-	return readFileSync(main).includes("YenVT");
+	return comparisonReady(staticFacts(main, "yen"));
 }
 
 /** The sides of a run. With `both`, the first app is measured with each kind of pane. */
@@ -238,7 +239,9 @@ export function sidesOf(
 	const [first, ...others] = apps;
 	if (!both || !first) return apps;
 	if (!links(first))
-		throw new Error(`${first.name} links no direct pane, so it has one side`);
+		throw new Error(
+			`${first.name} links no direct pane or lacks a self-contained comparison build`,
+		);
 	const side = (panes: Panes): Side => ({
 		...first,
 		name: `${first.name}-${panes}`,

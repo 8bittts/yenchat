@@ -1534,6 +1534,10 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 
 `147-quiet-session.ts` runs every timing that needs a quiet Mac: `83` and `146` with their windows, then `142` and the comparison of the two memory allocators without one.
 It needs a `ReleaseLocal` app with direct panes, the stock Ghostty of [the text comparison](#text-against-stock-ghostty), and a library release.
+Build the comparison app with `bun scripts/rebuild/54-tracked-build.ts --config ReleaseLocal --action build --work <new-folder> --vt-release <release-folder> --direct-panes`.
+This scratch build links the optimized pane and YENKit into one executable.
+Each renderer keeps its own dependencies, and the private copy needs no separate signature for a pane library.
+The build and the runners check the executable for both renderers and reject external libraries.
 
 ```bash
 caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <YEN.app> --reference <Ghostty.app> --release <libghostty-vt release> --allocator <folder> --may-sign --verify-dir <folder-for-copy>

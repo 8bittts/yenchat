@@ -94,8 +94,11 @@ import {
 import { STATIC_DIR } from "./lib/vt-pin";
 import {
 	buildStatic,
+	comparisonLink,
+	comparisonReady,
 	type StaticLink,
 	staticApp,
+	staticFacts,
 	staticSettings,
 } from "./lib/vt-static";
 
@@ -184,9 +187,16 @@ export function xcodebuildArgs(
 	link?: DebugLink,
 	library?: StaticLink,
 ): string[] {
+	if (
+		library?.withEngine &&
+		(config !== "ReleaseLocal" || action !== "build" || link)
+	)
+		throw new Error("The comparison requires a ReleaseLocal app build");
 	return [
 		"-project",
-		library ? join(work, "YEN.xcodeproj") : join(REPO_ROOT, PROJECT),
+		library && !library.withEngine
+			? join(work, "YEN.xcodeproj")
+			: join(REPO_ROOT, PROJECT),
 		"-scheme",
 		"YEN",
 		"-configuration",
@@ -530,13 +540,15 @@ export function writeStaticProject(work: string, model: ProjectModel): string {
 	return project;
 }
 
-/** Build the static libraries of a build without the engine, in the work folder. */
-async function staticLibrary(work: string): Promise<StaticLink> {
+async function staticLibrary(
+	work: string,
+	release?: string,
+): Promise<StaticLink> {
 	const dir = join(work, STATIC_DIR);
 	rmSync(dir, { recursive: true, force: true });
-	const library = await buildStatic(dir);
+	const library = await buildStatic(dir, release);
 	console.log(`RAN|tracked-build|static library version=${library.version}`);
-	return library;
+	return release ? comparisonLink(library, dir) : library;
 }
 
 /** Refuse a built app that holds another engine than the released library. */
@@ -575,6 +587,27 @@ function checkSignature(app: string): void {
 /** The long parts of a build, which a test replaces. */
 export const PARTS = { provideShare, staticLibrary, buildOne, unregisterUnder };
 
+async function paneLibraries(
+	parts: typeof PARTS,
+	work: string,
+	config: string,
+	release: string | undefined,
+	without: boolean,
+) {
+	if (without) return { library: await parts.staticLibrary(work) };
+	if (!release) return {};
+	if (config === "ReleaseLocal")
+		return { library: await parts.staticLibrary(work, release) };
+	const { prepareDebug } = await import("./133-vt-pane");
+	const { link } = await prepareDebug(
+		release,
+		join(REPO_ROOT, ".security-audit/vt-replay"),
+	);
+	return {
+		link: { ...link, isDefault: process.argv.includes("--direct-panes") },
+	};
+}
+
 /** Build what the command line asks for and stamp its work folder; false when the build has a finding. */
 export async function trackedBuild(parts = PARTS): Promise<boolean> {
 	const without = withoutEngine(process.argv);
@@ -595,18 +628,14 @@ export async function trackedBuild(parts = PARTS): Promise<boolean> {
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
-	const link = release
-		? {
-				...(
-					await (
-						await import("./133-vt-pane")
-					).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
-				).link,
-				isDefault: process.argv.includes("--direct-panes"),
-			}
-		: undefined;
 	if (without) writeStaticProject(work, model);
-	const library = without ? await parts.staticLibrary(work) : undefined;
+	const { library, link } = await paneLibraries(
+		parts,
+		work,
+		config,
+		release,
+		without,
+	);
 	let receipt: Receipt;
 	try {
 		receipt = parts.buildOne(work, model, config, action, link, library);
@@ -619,7 +648,13 @@ export async function trackedBuild(parts = PARTS): Promise<boolean> {
 	const app = join(work, `dd/Build/Products/${config}/YEN.app`);
 	checkSignature(app);
 	if (link) verifyDebugHost(join(app, "Contents/MacOS/yen"), link);
-	if (library) {
+	if (library?.withEngine) {
+		if (!comparisonReady(staticFacts(join(app, "Contents/MacOS/yen"), "yen")))
+			throw new Error(
+				"Comparison requires both renderers and no external library",
+			);
+		console.log("RAN|tracked-build|comparison=static+engine");
+	} else if (library) {
 		checkStaticApp(app);
 		checkLibraryVersion(app, work, library.version);
 	}

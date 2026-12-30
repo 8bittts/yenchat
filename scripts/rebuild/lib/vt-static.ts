@@ -1,5 +1,5 @@
 // The direct pane as static libraries: YenVT, the signed libghostty-vt release
-// and the shader translator, linked into an app that holds no other engine.
+// and the shader translator. The comparison build also holds YENKit.
 // Nothing here reads the engine tree.
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -32,12 +32,18 @@ export interface StaticLink {
 	version: string;
 	includes: string[];
 	archives: string[];
+	withEngine?: true;
 }
 
-/** Unpack the pinned release, from `VT_RELEASE` or the vendor cache, into `work/release` and return its macOS files. */
-export function releaseSlice(pin: VTPin, work: string): string {
+/** Unpack the pinned release from the given folder, `VT_RELEASE` or the vendor cache, into `work/release` and return its macOS files. */
+export function releaseSlice(
+	pin: VTPin,
+	work: string,
+	release?: string,
+): string {
 	const zip = releaseZip(pin);
 	const from =
+		release ||
 		process.env.VT_RELEASE ||
 		signedRelease(pin.version, pin.publicKey, [zip, `${zip}.minisig`]);
 	const copy = join(work, "release");
@@ -87,10 +93,13 @@ export function staticLink(
 }
 
 /** Build libYenVT.a in the empty folder `work` and name what an app links and includes. */
-export async function buildStatic(work: string): Promise<StaticLink> {
+export async function buildStatic(
+	work: string,
+	release?: string,
+): Promise<StaticLink> {
 	mkdirSync(work);
 	const pin = vtPin();
-	releaseSlice(pin, work);
+	releaseSlice(pin, work, release);
 	const shader = await shaderLibraryReady();
 	const sources = join(work, "Sources");
 	cpSync(join(REPO_ROOT, "yen-vt/Sources"), sources, { recursive: true });
@@ -146,6 +155,52 @@ export async function buildStatic(work: string): Promise<StaticLink> {
 	return link;
 }
 
+// The two Zig libraries share dependencies. Keep each one's definitions local
+// so a call from one renderer cannot bind to the other's copy.
+export function comparisonLink(link: StaticLink, work: string): StaticLink {
+	const [swift, vt, shader] = link.archives;
+	assert(swift && vt && shader && link.archives.length === 3);
+	const object = join(work, "vt.o");
+	mustRun("/usr/bin/ld", [
+		"-r",
+		"-arch",
+		"arm64",
+		"-platform_version",
+		"macos",
+		"27.0",
+		"27.0",
+		"-exported_symbol",
+		"_ghostty_*",
+		"-all_load",
+		vt,
+		"-o",
+		object,
+	]);
+	const names = mustRun("/usr/bin/nm", ["-gjU", object]).trim().split("\n");
+	assert(
+		names.includes("_ghostty_terminal_new") &&
+			names.every((n) => n.startsWith("_ghostty_")),
+		"The comparison must isolate VT dependencies",
+	);
+	return { ...link, archives: [swift, object, shader], withEngine: true };
+}
+
+export function comparisonReady(facts: FileFacts): boolean {
+	const { defined } = facts.symbols;
+	return (
+		defined.has("yen_init") &&
+		defined.has("ghostty_terminal_new") &&
+		[...defined].some((n) => n.startsWith("$s5YenVT8HostPaneC")) &&
+		facts.dylibs.length > 0 &&
+		facts.dylibs.every(systemOrBundled)
+	);
+}
+function systemOrBundled(path: string): boolean {
+	return (
+		/^\/(?:usr\/lib|System\/Library)\//.test(path) || FRAMEWORKS.includes(path)
+	);
+}
+
 /** The settings that link the app with the static libraries. */
 export function staticSettings(link: StaticLink): string[] {
 	for (const path of [...link.archives, ...link.includes])
@@ -154,7 +209,7 @@ export function staticSettings(link: StaticLink): string[] {
 		paths.map((path) => `${flag}"${path}"`).join(" ");
 	return [
 		"ENABLE_DEBUG_DYLIB=NO",
-		`OTHER_SWIFT_FLAGS=$(inherited) ${vtConditions(true)} -D YEN_WITHOUT_ENGINE ${quoted(link.includes, "-I ")}`,
+		`OTHER_SWIFT_FLAGS=$(inherited) ${vtConditions(true)}${link.withEngine ? "" : " -D YEN_WITHOUT_ENGINE"} ${quoted(link.includes, "-I ")}`,
 		`OTHER_LDFLAGS=$(inherited) ${quoted(link.archives)} -lc++`,
 	];
 }
