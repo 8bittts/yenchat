@@ -1680,6 +1680,9 @@ With the default color space, a full color is equal on the screen, and `129` mus
 - A translucent edge in a strong color differs by up to 27 steps, because Ghostty mixes the colors in Display P3 and YEN in sRGB.
 - An image is less saturated on a Display P3 screen, because Ghostty shows its sRGB values as Display P3.
 
+The operator chose these colors for `2.000`: an image shows the colors that its file names.
+`window-colorspace = display-p3` gives a person Ghostty's edges.
+
 The Ghostty installed on a Mac is another commit, so build the reference in a scratch folder from the archive that the pin names.
 
 - Build the engine as `scripts/lib/host-app.sh` does, from the unchanged source, with `msgfmt` on the `PATH`.
