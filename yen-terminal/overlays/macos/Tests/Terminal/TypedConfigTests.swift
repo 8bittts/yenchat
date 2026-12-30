@@ -611,5 +611,141 @@ struct TypedConfigTests {
         child.waitUntilExit()
         #expect(String(decoding: data, as: UTF8.self) == (direct ? "direct\n" : "engine\n"))
     }
+
+    private static func engineWords(_ text: String) throws -> [String] {
+        let path = NSTemporaryDirectory() + "typed-\(UUID().uuidString).yen"
+        try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+        defer { unlink(path) }
+        let engine = YEN.Config(at: path)
+        try #require(engine.loaded)
+        return reads.map { "\($0.name): \(words($0.engine(engine)))".replacingOccurrences(of: NSHomeDirectory(), with: "HOME")
+            .replacingOccurrences(of: NSTemporaryDirectory(), with: "TEMP/") }
+    }
+
+    private func engineChanges(_ text: String) throws -> [String] {
+        let changes = zip(try Self.engineWords(""), try Self.engineWords(text)).filter { $0 != $1 }.map(\.1)
+        return changes.isEmpty ? ["unchanged"] : changes
+    }
+
+    @Test func recordValues() throws {
+        try EngineRecord.check("defaults", settings: ["an empty file"], try Self.engineWords(""))
+        try EngineRecord.check("changed", settings: Self.changed.components(separatedBy: "\n"), try engineChanges(Self.changed))
+    }
+
+    @Test(arguments: [
+        "background-blur = macos-glass-regular", "background-blur = macos-glass-clear", "background-blur = true",
+        "background = #f0f0f0", "background = #000000\nunfocused-split-fill =", "unfocused-split-opacity = 0",
+        "fullscreen = true", "fullscreen = non-native", "fullscreen = non-native-padded-notch",
+        "macos-non-native-fullscreen = true", "macos-non-native-fullscreen = visible-menu",
+        "bell-audio-path = relative.aiff", "bell-features = false", "bell-features = true", "title =",
+        "quick-terminal-size = 300px", "quick-terminal-screen = mouse", "macos-custom-icon =",
+        "undo-timeout = 100d", "command-palette-entry =", "window-theme = ghostty", "window-decoration = client",
+        "macos-icon-screen-color = red\nmacos-icon-screen-color = false", "macos-titlebar-style =", "maximize", "auto-update = off", "window-position-x = 99999",
+    ])
+    func recordLine(_ line: String) throws {
+        try EngineRecord.check("line \(line)", settings: line.components(separatedBy: "\n"), try engineChanges(line))
+    }
+
+    /// Each of the 4 default files is missing, empty, with text, a link without its target, closed to the user, or a folder.
+    @Test func recordFiles() throws {
+        #expect(YEN.Config.fileToOpen(at: "/tmp/named.yen") == "/tmp/named.yen")
+        let files = FileManager.default, environment = ProcessInfo.processInfo.environment
+        let home = try #require(environment["CFFIXED_USER_HOME"]), bundle = try #require(Bundle.main.bundleIdentifier)
+        try #require(URL.applicationSupportDirectory.path.hasPrefix(home + "/") && environment["XDG_CONFIG_HOME"] == nil)
+        let folders = [home + "/Library/Application Support/" + bundle, home + "/.config/yen"]
+        let paths = folders.flatMap { [$0 + "/config.yen", $0 + "/config"] }
+
+        /// What opens, and which of the files are there afterwards.
+        func answer(_ found: [Found]) throws -> String {
+            defer { folders.forEach { try? files.removeItem(atPath: $0) } }
+            for (path, found) in zip(paths, found) where found != .nothing {
+                try files.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                switch found {
+                case .brokenLink: try files.createSymbolicLink(atPath: path, withDestinationPath: home + "/nowhere")
+                case .text: try Data("title = mine\n".utf8).write(to: URL(fileURLWithPath: path))
+                case .closed: try #require(files.createFile(atPath: path, contents: Data("title = mine\n".utf8), attributes: [.posixPermissions: 0]))
+                case .folder: try files.createDirectory(atPath: path, withIntermediateDirectories: false)
+                default: try Data().write(to: URL(fileURLWithPath: path))
+                }
+            }
+            let path = YEN.AllocatedString(yen_config_open_path()).string
+            let opened = try path.isEmpty ? 0 : #require(paths.firstIndex(of: path)) + 1
+            return "\(opened)" + paths.map { files.fileExists(atPath: $0) ? "+" : "-" }.joined()
+        }
+
+        var answers: [String] = []
+        let kinds = Found.allCases
+        for index in 0..<(kinds.count * kinds.count * kinds.count * kinds.count) {
+            var rest = index
+            let found = (0..<4).map { _ in
+                defer { rest /= kinds.count }
+                return kinds[rest % kinds.count]
+            }
+            answers.append(try answer(found))
+        }
+        // The number is the file that opens, and 0 is none: the engine cannot read one that comes first.
+        #expect(Set(answers.compactMap(\.first)) == Set("01234"))
+        try EngineRecord.check("file to open", settings: ["files = 4, the first one changes fastest", "kinds = " + kinds.map { "\($0)" }.joined(separator: " ")], [answers.joined(separator: " ")])
+    }
+
+    @Test(arguments: commandLines) func recordCommandLine(_ words: [String], _ expected: [String: String]) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("words-\(UUID().uuidString)")
+        let start = folder.appendingPathComponent("start")
+        try FileManager.default.createDirectory(at: start, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("title = file\n".utf8).write(to: folder.appendingPathComponent("config"))
+        try Data("title = more\n".utf8).write(to: start.appendingPathComponent("more"))
+        try Data("background = #ffffff\n".utf8).write(to: folder.appendingPathComponent("day"))
+
+        let child = Process(), output = Pipe()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = ["--read-config"] + words.map { $0.replacingOccurrences(of: "FOLDER", with: folder.path) }
+        child.currentDirectoryURL = start
+        child.environment = ProcessInfo.processInfo.environment.merging(
+            ["YEN_CONFIG_PATH": folder.appendingPathComponent("config").path]) { $1 }
+        child.standardOutput = output
+        try child.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        child.waitUntilExit()
+        #expect(child.terminationStatus == 0)
+        let answers = try JSONDecoder().decode([String: [String]].self, from: data).compactMapValues(\.first)
+        #expect(answers.count >= Self.reads.count + 1)
+        let recorded = answers.map { "\($0): \($1)".replacingOccurrences(of: folder.path, with: "FOLDER").replacingOccurrences(of: NSHomeDirectory(), with: "HOME") }.sorted()
+        try EngineRecord.check("command line \(words.joined(separator: " "))", settings: ["words = \(words.joined(separator: " "))", "config = title = file", "start/more = title = more", "day = background = #ffffff"], recorded)
+        for (name, value) in expected {
+            let read = try #require(answers[name], "\(name)")
+            #expect(read == value || read == "Optional(\"\(value)\")", "\(name)")
+        }
+        #expect(answers["errors"]?.isEmpty == !words.contains("stray"))
+    }
+
+    /// The error window shows each of the engine's errors once, and then that the rest of a large file is not read.
+    @Test func recordErrors() throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let environment = ProcessInfo.processInfo.environment
+        let path = try #require(environment["YEN_CONFIG_PATH"])
+        // Only the test tool's own file may be written.
+        try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
+        func load(_ text: String) throws -> YEN.Config {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+            app.reloadConfig()
+            return app.config
+        }
+        defer { _ = try? load("") }
+        let theme = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("window-theme-test").path
+        try Data("background = #ffffff\nfont-size = small\n".utf8).write(to: URL(fileURLWithPath: theme))
+        defer { unlink(theme) }
+        let bad = "font-size = big\nnothing = 1\nconfig-file = missing\n"
+        // The theme paths are absolute, because only the app itself has a folder of bundled themes.
+        var shown: [String] = [], texts: [String] = []
+        for text in ["", bad, "theme = \(theme)-missing\ntitle\nmaximize = 7\n", "theme = \(theme)\n" + bad] {
+            let config = try load(text)
+            #expect(config.errors.isEmpty == text.isEmpty)
+            let errors = config.errors.map { $0.replacing(theme, with: "THEME").replacing(path, with: "FILE").replacing(NSHomeDirectory(), with: "HOME") }.joined(separator: "\n")
+            shown.append(errors.isEmpty ? "no error" : errors)
+            texts.append(text.isEmpty ? "an empty file" : text.replacing(theme, with: "THEME"))
+        }
+        try EngineRecord.check("errors", settings: texts + ["THEME = background = #ffffff, font-size = small"], shown)
+    }
 }
 #endif
