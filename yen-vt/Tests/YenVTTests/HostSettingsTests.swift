@@ -379,6 +379,11 @@ struct HostSettingsTests {
         host.pane.setScheme(.light)
         #expect(try host.pane.pane?.capture().background == Self.rgb(0xffffff))
         #expect(await host.until { host.pane.text(visibleOnly: false).contains("^[[?997;2n") })
+        for _ in 0..<3 { host.pane.apply(try files.load("theme = light:Day,dark:Night\n")) }
+        host.pane.send(text: "!")
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("!") })
+        let output = host.pane.text(visibleOnly: false).filter { !$0.isWhitespace }
+        #expect(output.hasSuffix("READY^[[?997;2n!"), "\(output)")
     }
 
     /// YEN's engine puts the configured cursor back on a reload (src/termio/stream_handler.zig changeConfig),

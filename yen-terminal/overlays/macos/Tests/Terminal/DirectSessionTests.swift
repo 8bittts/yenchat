@@ -40,6 +40,8 @@ struct DirectSessionTests {
                 for name in HOME HISTFILE YEN_ZSH_ZDOTDIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME YEN_CONFIG_PATH; do
                   case "${!name}" in "$private"|"$private"/*) ;; *) echo "$name is not private"; exec /bin/sleep 60 ;; esac
                 done
+                # Both engines add their tools before the loader runs. Give the loader a clean path.
+                if [ "$CHECK_LOADER" = 1 ]; then export PATH=/usr/bin:/bin:/usr/sbin:/sbin; fi
                 /bin/mv "$PANE_DUMP.part" "$PANE_DUMP"
                 \(start)
 
@@ -89,6 +91,7 @@ struct DirectSessionTests {
         private(set) var surface: (any YEN.Surface)?
         var asksPassword: Bool { view.passwordInput }
         var text: String { surface?.contents(visibleOnly: false) ?? "" }
+        var title: String { view.title }
 
         init(_ command: String, direct: Bool, environment: [String: String]) throws {
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
@@ -214,6 +217,47 @@ struct DirectSessionTests {
             pane.close()
         }
         #expect(screens[1] == screens[0])
+    }
+
+    /// A shell that runs inside another YEN gives the app that pane's features. The bundled loader then still runs, and sets
+    /// neither the title nor the folder of the app's tools in `PATH`.
+    @Test(arguments: ["zsh", "bash", "fish", "elvish", "nu"], [false, true])
+    func theLoadersKeepDisabledFeaturesOff(_ shell: String, _ direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let file = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"]))
+        setenv("YEN_SHELL_FEATURES", "path,title", 1)
+        defer {
+            unsetenv("YEN_SHELL_FEATURES")
+            try? Data().write(to: file)
+            app.reloadConfig()
+        }
+        let home = try Home()
+        for on in [true, false] {
+            try Data("shell-integration-features = \(on ? "path,title" : "false")\n".utf8).write(to: file)
+            app.reloadConfig()
+            let (pane, _, variables) = try await start(shell, direct: direct, in: home, environment: ["CHECK_LOADER": "1"])
+            #expect(variables["YEN_SHELL_FEATURES"] == (on ? "path,title" : nil))
+            // Only a stand-in for the other shells can run here.
+            guard ["zsh", "bash"].contains(shell) else {
+                pane.close()
+                continue
+            }
+            #expect(await pane.shows("ready>"))
+            // The system's Bash 3.2 does not read this file by itself.
+            if shell == "bash" { pane.enter(#". "$ENV""#) }
+            pane.enter(#"case ":$PATH:" in *":$YEN_BIN_DIR:"*) echo path=on ;; *) echo path=off ;; esac; echo "bin=${YEN_BIN_DIR:+set} loaded=$(typeset -f | grep -c _yen_) $((40 + 2))""#)
+            #expect(await Self.until { pane.text.contains(" 42\n") })
+            #expect(pane.text.contains("\npath=\(on ? "on" : "off")\n"), "\(pane.text)")
+            #expect(pane.text.contains(/\nbin=set loaded=[1-9]/), "\(pane.text)")
+            pane.enter("sleep 1; echo end=$((40 + 3))")
+            var titles: Set<String> = []
+            #expect(await Self.until {
+                titles.insert(pane.title)
+                return pane.text.contains("end=43")
+            })
+            #expect(titles.contains { $0.contains("sleep 1") } == on, "\(titles)")
+            pane.close()
+        }
     }
 
     @Test(arguments: [false, true]) func bothKindsOfPaneAttachOneSession(directFirst: Bool) async throws {

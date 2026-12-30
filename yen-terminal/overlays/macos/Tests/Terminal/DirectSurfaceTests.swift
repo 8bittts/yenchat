@@ -635,6 +635,190 @@ struct DirectSurfaceTests: DirectAppTests {
         await expect(pane, received: dark ? "\u{1B}[?997;1n" : "\u{1B}[?997;2n")
     }
 
+    /// A real window, the observer of the app's delegate, and two themes: a program that asked with mode 2031 hears of each
+    /// change once, also when the app applies its settings again.
+    @Test func aProgramHearsOnceOfEachAppearance() async throws {
+        let direct = true
+        let folder = try themes(["day": "background = #ffffff\n", "night": "background = #101010\n"])
+        let before = NSApp.effectiveAppearance.isDark
+        NSApp.appearance = NSAppearance(named: .aqua)
+        app.setDarkMode(false)
+        let observer = NSApp.observe(\.effectiveAppearance, options: .new) { [app] _, change in
+            guard let appearance = change.newValue else { return }
+            MainActor.assumeIsolated { app.setDarkMode(appearance.isDark) }
+        }
+        defer {
+            observer.invalidate()
+            NSApp.appearance = nil
+            app.setDarkMode(before)
+            try? load("")
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        try load("theme = light:\(folder)/day,dark:\(folder)/night\nconfirm-close-surface = false\n")
+        YEN.DirectSurface.choose(direct)
+        defer { YEN.DirectSurface.choose(nil) }
+        var config = YEN.SurfaceConfiguration()
+        config.command = hexProgram(#"\e[?2031h"#)
+        let controller = TerminalController.newWindow(app, withBaseConfig: config)
+        keep(controller)
+        defer { close(controller) }
+        try #require(await until { controller.focusedSurface?.title == "ready" })
+        let view = try #require(controller.focusedSurface)
+        #expect((view.surfaceModel is YEN.DirectSurface) == direct)
+        var reports = ""
+        for dark in [true, false] {
+            NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            for soft in [false, true, false] {
+                app.reloadConfig(soft: soft)
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            #expect(await until { bytes(NSColor(view.derivedConfig.backgroundColor)) == (dark ? [16, 16, 16] : [255, 255, 255]) })
+            reports += dark ? "\u{1B}[?997;1n" : "\u{1B}[?997;2n"
+            await expect(view, received: reports)
+            reports += "!"
+        }
+    }
+
+    /// A folder with a file for each theme.
+    private func themes(_ files: [String: String]) throws -> String {
+        let folder = NSTemporaryDirectory() + "themes-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, text) in files { try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name)")) }
+        return folder
+    }
+
+    /// Asks for a color on `a`, `b` and `c`, and changes the cursor's color on `s` and `r`.
+    private var colorProgram: String {
+        zsh(#"""
+        stty raw -echo
+        ask() { printf "\e]$1;?\a"; IFS= read -rd $'\a' r; printf "$1=<%s>" "${r##*;}"; }
+        printf "\e]2;ready\a"
+        while read -rk1 c; do case $c in
+          (a) ask "4;1" ;; (b) ask 11 ;; (c) ask 12 ;; (s) printf "\e]12;#070809\a" ;; (r) printf "\e]112\a" ;;
+        esac; done
+        """#)
+    }
+
+    /// The palette entry goes back to the engine's red, and OSC 112 to the cell's color and not to an earlier fixed one.
+    @Test(arguments: [true, false]) func aRunningPaneLosesAPaletteEntryAndKeepsACursorOfTheCell(direct: Bool) async throws {
+        defer { try? load("") }
+        try load("palette = 1=#112233\nforeground = #445566\ncursor-color = #ff5100\n")
+        let pane = try Pane(colorProgram, direct: direct)
+        #expect(await pane.until { pane.view.title == "ready" })
+        var replies: [String] = []
+        func answer(_ key: String, _ expected: String) async {
+            // The child reads its reply from the same stream as the next key.
+            pane.view.surfaceModel?.sendText(key)
+            replies.append("<rgb:\(expected)>")
+            #expect(await pane.until {
+                let text = pane.view.surfaceModel?.contents(visibleOnly: false).filter { !$0.isWhitespace } ?? ""
+                return text.matches(of: /<rgb:[^>]*>/).map { String($0.output) } == replies
+            }, "\(key): \(pane.view.surfaceModel?.contents(visibleOnly: false).suffix(200) ?? "")")
+        }
+        await answer("a", "1111/2222/3333")
+        await answer("c", "ffff/5151/0000")
+        try load("foreground = #445566\ncursor-color = cell-foreground\n")
+        await answer("a", "cccc/6666/6666")
+        await answer("c", "4444/5555/6666")
+        await answer("sc", "0707/0808/0909")
+        try load("foreground = #778899\ncursor-color = cell-foreground\n")
+        await answer("c", "0707/0808/0909")
+        await answer("rc", "7777/8888/9999")
+    }
+
+    @Test(arguments: [true, false]) func aReloadDropsTheFirstKeyOfASequence(direct: Bool) async throws {
+        defer { try? load("") }
+        try load("keybind = ctrl+a>n=text:old\n")
+        let pane = try await hexPane(direct: direct), view = pane.view
+        view.inputMethod = { [unowned view] event in
+            if !event.modifierFlags.contains(.control) { view.commit((event.characters ?? "") as NSString) }
+        }
+        view.keyDown(with: try view.key(0x00, "\u{1}", .control, plain: "a"))
+        #expect(await pane.until { view.keySequence.count == 1 })
+        try load("keybind = ctrl+b=text:new\n")
+        #expect(await pane.until { view.keySequence.isEmpty })
+        view.keyDown(with: try view.key(0x2D, "n"))
+        view.keyDown(with: try view.key(0x0B, "\u{2}", .control, plain: "b"))
+        await expect(pane, received: "nnew")
+    }
+
+    /// The app starts with an empty file and writes its theme there, or keeps the file when a folder of the person has the
+    /// theme's name. The pane then has the colors without a theme, and the app says which file it could not read.
+    @Test(arguments: [true, false]) func aPaneStartsWhenAFolderHidesTheThemeOfTheApp(direct: Bool) async throws {
+        let files = FileManager.default, places = ThemeConfigRepair.Environment.live()
+        let hiding = places.userThemesDirectory + "/YEN", theme = places.bundledThemesDirectory + "/YEN"
+        // Both are the tool's own.
+        try #require(hiding.hasPrefix(NSHomeDirectory() + "/") && theme.hasPrefix(Bundle.main.bundlePath + "/"))
+        try #require(!files.fileExists(atPath: hiding) && !files.fileExists(atPath: theme))
+        try files.createDirectory(atPath: places.bundledThemesDirectory, withIntermediateDirectories: true)
+        try Data("background = #123456\n".utf8).write(to: URL(fileURLWithPath: theme))
+        defer {
+            try? files.removeItem(atPath: theme)
+            try? files.removeItem(atPath: hiding)
+            try? load("")
+        }
+        for (hidden, text, written, background) in [
+            (false, "", "theme = YEN\n", "1212/3434/5656"), (true, "", "", "2828/2c2c/3434"),
+            (true, "theme = YEN\n", "theme = YEN\n", "2828/2c2c/3434")
+        ] {
+            if hidden { try files.createDirectory(atPath: hiding, withIntermediateDirectories: true) }
+            try Data(text.utf8).write(to: URL(fileURLWithPath: places.configPath))
+            #expect(ThemeConfigRepair.repairConfigFile(in: places) == (written != text))
+            #expect(try String(contentsOfFile: places.configPath, encoding: .utf8) == written)
+            app.reloadConfig()
+            #expect(app.config.errors.contains { $0 == #"not reading theme from "YEN": it is a directory"# } == (hidden && !written.isEmpty), "\(app.config.errors)")
+            let pane = try Pane(colorProgram, direct: direct)
+            #expect(await pane.until { pane.view.title == "ready" })
+            pane.view.surfaceModel?.sendText("b")
+            #expect(await pane.shows("11=<rgb:\(background)>"), "\(hidden) \(pane.view.surfaceModel?.contents(visibleOnly: false) ?? "")")
+        }
+    }
+
+    /// A paste fills the terminal's buffer when its program does not read. The app goes on, and a later key waits its turn.
+    @Test(arguments: [true, false]) func aBlockedPasteArrivesWholeBeforeLaterKeys(direct: Bool) async throws {
+        let folder = try themes([:])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let text = (0..<8192).map { String(format: "%08dabcdefghijklmnopqrstuvwx", $0) }.joined()
+        try #require(text.utf8.count == 256 * 1024)
+        let expected = Data("\u{1B}[200~\(text)\u{1B}[201~end".utf8)
+        let pane = try Pane(zsh(#"""
+        cd '\#(folder)'; stty raw -echo; printf "\e[?2004h\e]2;ready\a"
+        dd bs=1 count=1 of=received 2>/dev/null
+        printf "\e]2;blocked\a"
+        while [[ ! -e go ]]; do sleep 0.05; done
+        head -c \#(expected.count - 1) >> received
+        printf "\e]2;done\a"; sleep 60
+        """#), direct: direct)
+        #expect(await pane.until { pane.view.title == "ready" })
+        pane.view.surfaceModel?.pasteText(text)
+        for letter in "end" { pane.view.surfaceModel?.send(YEN.Input.RawKey(committed: String(letter), action: .press)) }
+        #expect(await pane.until { pane.view.title == "blocked" })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try Data(contentsOf: URL(fileURLWithPath: folder + "/received")).count == 1)
+        try Data().write(to: URL(fileURLWithPath: folder + "/go"))
+        #expect(await pane.until { pane.view.title == "done" })
+        let received = try Data(contentsOf: URL(fileURLWithPath: folder + "/received"))
+        // The bytes themselves would fill the log.
+        let same = received == expected
+        #expect(same, "\(received.count) of \(expected.count) bytes")
+    }
+
+    /// The marked text is longer than the pane is wide, and the committed text longer than one buffer of the key encoder.
+    @Test(arguments: [true, false]) func aLongCompositionArrivesWhole(direct: Bool) async throws {
+        let pane = try await hexPane(direct: direct), view = pane.view
+        var typed = ""
+        for count in [42, 43, 300, 1500] {
+            let text = String(repeating: "漢字", count: count / 2) + (count % 2 == 0 ? "" : "家")
+            view.mark(text)
+            #expect(view.hasMarkedText())
+            view.inputMethod = { [unowned view] _ in view.commit(text as NSString) }
+            view.keyDown(with: try view.key(0x24, "\r"))
+            #expect(!view.hasMarkedText())
+            typed += text
+        }
+        await expect(pane, received: typed)
+    }
+
     /// A window takes the new colors first and then gives its panes the appearance (TerminalWindow syncAppearance).
     @Test(arguments: [true, false]) func aNewAppearanceReachesTheWindowColors(direct: Bool) async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
@@ -821,10 +1005,13 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(heard.count == 1 && heard.last! === app.config && green() == 16)
     }
 
+    private func hexProgram(_ modes: String) -> String {
+        zsh(#"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#)
+    }
+
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
     private func hexPane(_ modes: String = "", direct: Bool = true) async throws -> Pane {
-        let script = #"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#
-        let pane = try Pane(zsh(script), direct: direct)
+        let pane = try Pane(hexProgram(modes), direct: direct)
         #expect(await pane.until { pane.view.title == "ready" })
         // The view takes text only while the app handles an event. Reading the queue would launch the app.
         let event = try #require(NSEvent.otherEvent(
@@ -837,14 +1024,18 @@ struct DirectSurfaceTests: DirectAppTests {
 
     /// All bytes the program received.
     private func expect(_ pane: Pane, received text: String, _ place: SourceLocation = #_sourceLocation) async {
+        await expect(pane.view, received: text, place)
+    }
+
+    private func expect(_ view: YEN.SurfaceView, received text: String, _ place: SourceLocation = #_sourceLocation) async {
         func hex(_ text: String) -> String { text.utf8.map { String(format: "%02x", $0) }.joined() }
         // `login` writes above the mark.
         func screen() -> String {
-            let text = pane.view.surfaceModel?.contents(visibleOnly: false) ?? ""
+            let text = view.surfaceModel?.contents(visibleOnly: false) ?? ""
             return text.components(separatedBy: "=").last?.filter { !$0.isWhitespace } ?? ""
         }
-        pane.view.surfaceModel?.sendText("!")
-        #expect(await pane.until { screen().hasSuffix("21") }, sourceLocation: place)
+        view.surfaceModel?.sendText("!")
+        #expect(await until { screen().hasSuffix("21") }, sourceLocation: place)
         #expect(screen() == hex(text + "!"), sourceLocation: place)
     }
 

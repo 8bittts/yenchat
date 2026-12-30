@@ -20,6 +20,9 @@ struct DirectFrameTests: DirectAppTests {
         private(set) var width = 0, left = 0, top = 0
         /// What the pane says is on its screen.
         var text: [String] = []
+        /// The rows and columns that the view has.
+        var grid: [Int] = []
+        var selected: String?
 
         init?(_ surface: IOSurfaceRef) {
             IOSurfaceLock(surface, .readOnly, nil)
@@ -74,6 +77,12 @@ struct DirectFrameTests: DirectAppTests {
     init() throws { app = try Self.testedApp() }
 
     private func page(direct: Bool, _ lines: String = "", moved: Bool = false) async throws -> Page {
+        try #require(try await pages(direct: direct, lines, moved: moved).first)
+    }
+
+    /// The page with the first settings, and again after each change of them, with one word selected. The program holds
+    /// its output while the settings change (mode 2026), and then reads the size of its terminal.
+    private func pages(direct: Bool, _ lines: String = "", then changes: [String] = [], moved: Bool = false) async throws -> [Page] {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -83,10 +92,26 @@ struct DirectFrameTests: DirectAppTests {
         // One pixel further for the last image.
         try Data((moved ? text.replacing("X=3", with: "X=4") : text).utf8).write(to: folder.appending(path: "page"))
         // The page has no wrapped line, so it waits for the last size of the pane.
-        try Data("cd '\(folder.path)'; stty -echo\nwhile [ ! -e go ]; do sleep 0.05; done\ncat page\nexec sleep 600\n".utf8)
-            .write(to: folder.appending(path: "show"))
-        try configure("command = /bin/sh \(folder.path)/show\nshell-integration = none\n"
-            + "font-size = 13\nbackground-opacity = 1\nwindow-width = 102\nwindow-height = 34\n\(lines)")
+        try Data(#"""
+        cd '\#(folder.path)'; stty -echo
+        while [ ! -e go ]; do sleep 0.05; done
+        cat page
+        for n in \#(changes.indices.map(String.init).joined(separator: " ")); do
+          while [ ! -e hold$n ]; do sleep 0.05; done
+          printf '\033[?2026h'; : > held$n
+          while [ ! -e release$n ]; do sleep 0.05; done
+          printf '\033[?2026l'
+          while [ ! -e done$n ]; do stty size > size; mv size size$n; sleep 0.05; done
+        done
+        exec sleep 600
+
+        """#.utf8).write(to: folder.appending(path: "show"))
+        func set(_ lines: String) throws {
+            try configure("command = /bin/sh \(folder.path)/show\nshell-integration = none\nbackground-opacity = 1\n"
+                + "window-width = 102\nwindow-height = 34\n\(lines.contains("font-size") ? "" : "font-size = 13\n")\(lines)")
+        }
+        func mark(_ name: String) throws { try Data().write(to: folder.appending(path: name)) }
+        try set(lines)
 
         let taken = Taken()
         typealias Next = @convention(c) (CAMetalLayer, Selector) -> (any CAMetalDrawable)?
@@ -116,6 +141,15 @@ struct DirectFrameTests: DirectAppTests {
         let view = try #require(controller.focusedSurface)
         #expect((view.surfaceModel is YEN.DirectSurface) == direct)
         try await Task.sleep(for: .seconds(1))
+        if !changes.isEmpty {
+            // The initial sizes include different padding. A font comparison needs the same space for both grids.
+            let window = try #require(view.window)
+            var frame = window.frame
+            frame.size.width += 800 - view.bounds.width
+            frame.size.height += 570 - view.bounds.height
+            window.setFrame(frame, display: true)
+            try #require(await until { view.bounds.size == CGSize(width: 800, height: 570) })
+        }
         try Data().write(to: folder.appending(path: "go"))
 
         func now() -> Page? {
@@ -123,17 +157,58 @@ struct DirectFrameTests: DirectAppTests {
             guard let contents = view.layer?.contents, CFGetTypeID(contents as CFTypeRef) == IOSurfaceGetTypeID() else { return nil }
             return Page(contents as! IOSurfaceRef)
         }
-        var last: Page?
-        for _ in 0..<40 {
-            try await Task.sleep(for: .milliseconds(250))
-            let page = now()
-            if var page, page == last {
-                page.text = view.surfaceModel?.contents(visibleOnly: true).components(separatedBy: "\n") ?? []
-                return page
+        /// The next picture that stays, when it must differ from the one before.
+        func settled(after before: Page? = nil) async throws -> Page {
+            var last: Page?
+            if let before { #expect(await until { now().map { $0.pixels != before.pixels } == true }) }
+            for _ in 0..<40 {
+                try await Task.sleep(for: .milliseconds(250))
+                let page = now()
+                if var page, page == last {
+                    page.text = view.surfaceModel?.contents(visibleOnly: true).components(separatedBy: "\n") ?? []
+                    page.grid = view.surfaceSize.map { [Int($0.rows), Int($0.columns)] } ?? []
+                    page.selected = view.surfaceModel?.selectedText
+                    return page
+                }
+                last = page
             }
-            last = page
+            throw Unfinished(state: "direct \(direct) width \(last?.width ?? 0) drawable \(taken.state) text \(view.surfaceModel?.contents(visibleOnly: true).prefix(200) ?? "")")
         }
-        throw Unfinished(state: "direct \(direct) width \(last?.width ?? 0) drawable \(taken.state) text \(view.surfaceModel?.contents(visibleOnly: true).prefix(200) ?? "")")
+        var pages = [try await settled()]
+        for (n, change) in changes.enumerated() {
+            func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: name).path) }
+            if n == 0 {
+                try select("quartz", in: view)
+                pages = [try await settled(after: pages[0])]
+            }
+            try mark("hold\(n)")
+            try #require(await until { exists("held\(n)") })
+            try set(change)
+            try mark("release\(n)")
+            let page = try await settled(after: pages.last)
+            func shell() -> [Int] {
+                ((try? String(contentsOf: folder.appending(path: "size\(n)"), encoding: .utf8)) ?? "").split(whereSeparator: \.isWhitespace).compactMap { Int($0) }
+            }
+            #expect(await until { shell() == page.grid }, "\(shell()) \(page.grid)")
+            pages.append(page)
+            try mark("done\(n)")
+        }
+        return pages
+    }
+
+    /// Drags over the first place of a word, as a person does.
+    private func select(_ word: String, in view: YEN.SurfaceView) throws {
+        let surface = try #require(view.surfaceModel), lines = surface.contents(visibleOnly: true).components(separatedBy: "\n")
+        let row = try #require(lines.firstIndex { $0.contains(word) })
+        let column = try #require(lines[row].range(of: word)).lowerBound.utf16Offset(in: lines[row])
+        func point(_ column: Double) -> YEN.Input.MousePosEvent {
+            .init(x: 2 + column * view.cellSize.width, y: 2 + (Double(row) + 0.5) * view.cellSize.height)
+        }
+        surface.sendMousePos(point(Double(column) + 0.1))
+        _ = surface.sendMouseButton(.init(action: .press, button: .left))
+        surface.sendMousePos(point(Double(column + word.count) - 0.1))
+        _ = surface.sendMouseButton(.init(action: .release, button: .left))
+        try #require(surface.selectedText == word)
     }
 
     private struct Unfinished: Error { let state: String }
@@ -161,6 +236,33 @@ struct DirectFrameTests: DirectAppTests {
         let changed = try await page(direct: true, space + "font-feature = -calt", moved: true)
         let rows = Set(changed.different(from: direct).compactMap(\.key.first))
         #expect(try rows.isSuperset(of: [row("www 0xFF"), row("cut and moved")]) && !rows.contains(emoji), "\(rows)")
+    }
+
+    /// Fonts, their size and style, and colors change in a running pane while its program holds the output. Both engines
+    /// then show the same page and give the program the same size, and the first settings bring the first page back.
+    @Test func newFontsAndColorsInARunningPaneAreTheSameOnBothEngines() async throws {
+        let space = "window-colorspace = display-p3\n", changes = [space + """
+            font-size = 11
+            font-family = Menlo
+            font-family-bold = Courier New
+            font-style-italic = false
+            selection-background = #204060
+            selection-foreground = #ffee00
+            palette = 1=#00aa00
+
+            """, space]
+        let engine = try await pages(direct: false, space, then: changes), direct = try await pages(direct: true, space, then: changes)
+        try #require(engine.count == 3 && direct.count == 3)
+        for (n, (engine, direct)) in zip(engine, direct).enumerated() {
+            #expect((direct.left, direct.top, direct.width) == (engine.left, engine.top, engine.width), "\(n)")
+            #expect(direct.grid == engine.grid && direct.text == engine.text, "\(n) \(direct.grid) \(engine.grid)")
+            #expect(direct.selected == "quartz" && engine.selected == "quartz", "\(n)")
+            print("CHANGED \(n) \(direct.grid) different \(direct.different(from: engine))")
+        }
+        for pages in [engine, direct] {
+            #expect(pages[1].grid != pages[0].grid && pages[1].width < pages[0].width)
+            #expect(pages[2] == pages[0], "\(pages[2].grid) \(pages[2].different(from: pages[0]))")
+        }
     }
 
     /// The 240 colors of the palette after the first 16, each as macOS shows it on a Display P3 screen.
