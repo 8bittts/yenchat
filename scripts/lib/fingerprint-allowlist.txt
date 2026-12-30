@@ -17,7 +17,9 @@
 # The theme name, imported Swift type metadata and the upstream default version reply.
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty Default Style Dark$
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty(ClipboardContent|String|Key|Selection|Result|GridRef|ColorRgb|SearchStatus|TerminalScrollbar)$
-^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty(KittyImageFormat|OptimizeMode|SelectionAdjust|MouseAction|Style|RowData|PointCoordinate|TerminalCompressionResult|TerminalMemoryUsage|StyleColor|StyleColorValue)$
+^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty(KittyImageFormat|OptimizeMode|SelectionAdjust|MouseAction|Style|RowData|PointCoordinate|TerminalCompressionResult|TerminalMemoryUsage|StyleColor|StyleColorValue|Cell)$
+# The start of the library's description of its own types, which the reader of packed cells asks for; the scan keeps 240 characters.
+^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|\{"schema":1,"abi":\{"target":"aarch64","os":"macos","environment":"none","pointer_size":8,"usize_size":8,"max_alignment":8,"endian":"little"\},"library_version":"[0-9]+(\.[0-9]+)+","commit":null,"dirty":null,"types":\{"GhosttyAllocator":\{
 # The source file that Swift names in a check of the main actor.
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|YEN/Ghostty\.App\.swift$
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|libghostty$
