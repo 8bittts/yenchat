@@ -19,7 +19,7 @@ struct RenderReferenceTests {
     private final class Sink: Sendable {
         let frames = Mutex<[Shown]>([])
 
-        func destination(_ device: any MTLDevice) -> PaneScreen.Destination {
+        func destination(_ device: any MTLDevice) -> FrameClosures {
             { [self] layer in
                 let drawable = try MetalDrawable(device: device, layer: layer)
                 return { { source, commands in try self.encode(drawable, source, commands) } }
@@ -128,7 +128,7 @@ struct RenderReferenceTests {
     // Ghostty font/shaper/run.zig comparableStyle: "We allow background colors to differ".
     @Test func ligatureCrossesABackgroundChange() {
         let cells = "->".map { CellModel(text: String($0), foreground: nil, background: nil, flags: 0, wide: 0) }
-        var line = RowModel(id: [1], revision: 1, cells: cells, selection: nil)
+        var line = RowModel(id: 1, revision: 1, cells: cells, selection: nil)
         line.cells[1].background = RGB(0, 0, 200)
         let changed = GlyphRun.substitutions(line, cursor: nil) { text, _ in text == "->" ? [10, 11] : [] }
         #expect(changed == [0: 10, 1: 11])

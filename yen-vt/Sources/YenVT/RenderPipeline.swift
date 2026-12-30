@@ -40,7 +40,7 @@ final class RenderPipeline: @unchecked Sendable {
     private var held = false
     private var nextPicture: DispatchTime?
     private var holdStarted = DispatchTime.now()
-    private var rowCache: [[UInt64]: RowModel] = [:]
+    private var rowCache: [RowModel] = []
     private var rowBold: PaintSettings.Bold?
     private var expiredHolds = 0
     /// Columns of the link under the pointer in each row.
@@ -278,38 +278,37 @@ final class RenderPipeline: @unchecked Sendable {
         var iterator: GhosttyRenderStateRowIterator? = rowIterator
         try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
         var lines: [RowModel] = []
+        lines.reserveCapacity(rowCache.count)
         var rebuilt = 0
         var reused = 0
-        var next: [[UInt64]: RowModel] = [:]
+        var cache = RowFinder(rowCache)
         while ghostty_render_state_row_iterator_next(rowIterator) {
             var rid = GhosttyRenderStateRowId()
             var rowDirty = false
             try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_ID, &rid), "row_get(ID)")
             try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY, &rowDirty),
                    "row_get(DIRTY)")
-            let key = [rid.bits.0, rid.bits.1]
+            let id = UInt128(rid.bits.0) << 64 | UInt128(rid.bits.1)
             let selection = try readRowSelection()
-            if !rowDirty && !full, var cached = rowCache[key] {
-                cached.selection = selection
-                lines.append(cached)
-                next[key] = cached
+            if !rowDirty && !full, let index = cache.index(of: id) {
+                lines.append(rowCache[index])
+                if selection != rowCache[index].selection { lines[lines.count - 1].selection = selection }
                 reused += 1
                 continue
             }
             let revision = rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
-            var row = RowModel(id: key, revision: revision, cells: try readCells(ink), selection: selection)
+            var row = RowModel(id: id, revision: revision, cells: try readCells(ink), selection: selection)
             row.prompt = try readPrompt()
             lines.append(row)
-            next[key] = row
             rebuilt += 1
         }
         // Ids that no longer appear are dropped (guide-rendering: Row identity).
-        rowCache = next
+        rowCache = lines
         return (lines, rebuilt, reused)
     }
 
     private struct LinkRow: Hashable {
-        var id: [UInt64], revision: UInt64, columns: [Int]
+        var id: UInt128, revision: UInt64, columns: [Int]
     }
 
     /// Underline the link, or underline it twice where its text already has a line (renderer/generic.zig).
@@ -342,26 +341,45 @@ final class RenderPipeline: @unchecked Sendable {
         var handle: GhosttyRenderStateRowCells? = rowCells
         try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &handle),
                "row_get(CELLS)")
-        var cells: [CellModel] = []
-        var utf8 = [UInt8](repeating: 0, count: 128)
-        while ghostty_render_state_row_cells_next(rowCells) {
-            var style = GhosttyStyle()
-            try vt(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, &style),
-                   "row_cells_get(STYLE)")
-            var raw: GhosttyCell = 0
-            try vt(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &raw),
-                   "row_cells_get(RAW)")
-            var wide = GHOSTTY_CELL_WIDE_NARROW
-            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
-            cells.append(CellModel(text: try cellText(&utf8), foreground: ink.foreground(style),
-                                   background: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR),
-                                   flags: style.flags, wide: UInt8(wide.rawValue),
-                                   underlineColor: ink.color(style.underline_color)))
+        var view = GhosttyCellsView()
+        try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS_RAW, &view),
+               "row_get(CELLS_RAW)")
+        let raws = UnsafeBufferPointer(start: view.ptr, count: view.len)
+        var cells: [CellModel] = [], style: (id: GhosttyStyleId, value: CellStyle)?
+        cells.reserveCapacity(raws.count)
+        let layout = try PackedCell.linked.get()
+        for (x, raw) in raws.enumerated() {
+            // Equal cells of one row look the same, except that a cluster keeps its marks elsewhere.
+            if x > 0, raw == raws[x - 1], !cells[x - 1].content.isCluster {
+                cells.append(cells[x - 1])
+                continue
+            }
+            let cell = layout.read(raw), tag = cell.tag, id = cell.style
+            if style?.id != id || tag != GHOSTTY_CELL_CONTENT_CODEPOINT {
+                try vt(ghostty_render_state_row_cells_select(rowCells, UInt16(x)), "row_cells_select")
+            }
+            // One page holds the whole row, so a number names one style in it.
+            if style?.id != id { style = (id, try readStyle(ink)) }
+            cells.append(CellModel(style!.value, scalar: cell.scalar, wide: cell.wide))
+            if tag == GHOSTTY_CELL_CONTENT_CODEPOINT_GRAPHEME {
+                cells[x].text = try readCluster()
+            } else if tag != GHOSTTY_CELL_CONTENT_CODEPOINT {
+                cells[x].background = try readBackground()
+            }
         }
         return cells
     }
 
-    private func cellText(_ utf8: inout [UInt8]) throws -> String {
+    private func readStyle(_ ink: InkColors) throws -> CellStyle {
+        var style = GhosttyStyle()
+        try vt(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, &style),
+               "row_cells_get(STYLE)")
+        return CellStyle(foreground: ink.foreground(style), background: ink.color(style.bg_color),
+                         underlineColor: ink.color(style.underline_color), flags: style.flags)
+    }
+
+    private func readCluster() throws -> String {
+        var utf8 = [UInt8](repeating: 0, count: 128)
         while true {
             let (result, len) = utf8.withUnsafeMutableBufferPointer { buf in
                 var b = GhosttyBuffer(ptr: buf.baseAddress, cap: buf.count, len: 0)
@@ -377,10 +395,11 @@ final class RenderPipeline: @unchecked Sendable {
         }
     }
 
-    /// A style color the cell names itself, resolved through the palette.
-    private func cellColor(_ key: GhosttyRenderStateRowCellsData) throws -> RGB? {
+    /// The color of a cell that holds nothing else, resolved through the palette.
+    private func readBackground() throws -> RGB? {
         var c = GhosttyColorRgb()
-        return try vtValue(ghostty_render_state_row_cells_get(rowCells, key, &c), "row_cells_get(COLOR)") ? rgb(c) : nil
+        return try vtValue(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR, &c),
+                           "row_cells_get(BG_COLOR)") ? rgb(c) : nil
     }
 
     private func readCursor() throws -> (viewport: CursorModel?, offscreen: (visible: Bool, style: UInt32)?) {

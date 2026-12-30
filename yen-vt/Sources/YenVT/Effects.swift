@@ -297,7 +297,6 @@ private let onRenderHold: GhosttyTerminalRenderHoldFn = { t, ud, held in
     c.saw("render_hold")
     guard let t else { return }
     c.renderer?.holdChanged(held, terminal: t)
-    c.sink.send(.renderHold(held))
 }
 
 private let onSemanticPrompt: GhosttyTerminalSemanticPromptFn = { t, ud, e in

@@ -105,8 +105,8 @@ extension PaintSettings {
     }
 
     /// Box drawing, block elements, legacy computing and Powerline (renderer/cell.zig noMinContrast).
-    static func isDrawn(_ text: String) -> Bool {
-        switch text.unicodeScalars.first?.value ?? 0 {
+    static func isDrawn(_ scalar: UInt32) -> Bool {
+        switch scalar {
         case 0x2500...0x259F, 0x1FB00...0x1FBFF, 0x1CC00...0x1CEBF, 0xE0B0...0xE0D7: true
         default: false
         }

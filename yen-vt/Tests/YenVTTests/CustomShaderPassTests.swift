@@ -20,7 +20,7 @@ struct CustomShaderPassTests {
     }
 
     private func frame(cursor: CursorModel? = nil, focused: Bool = true, dirty: String = "full") -> FrameModel {
-        let row = RowModel(id: [1], revision: 1, cells: (0..<7).map { _ in
+        let row = RowModel(id: 1, revision: 1, cells: (0..<7).map { _ in
             CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 0)
         })
         var frame = FrameModel(cols: 7, rows: 2, cellWidth: 8, cellHeight: 16, background: RGB(10, 20, 30),
@@ -349,6 +349,7 @@ struct CustomShaderPassTests {
         }
         effects.setShaders(["not Metal"], animation: .true)
         #expect(try drawOnce(effects, frame()) == terminal())
+        try #require(await until { compiler.started == 1 })
         effects.setShaders([], animation: .true)
         compiler.open()
         let drained = Mutex(false)
@@ -359,11 +360,30 @@ struct CustomShaderPassTests {
         #expect(failures.withLock { $0 }.isEmpty)
     }
 
+    @Test func aReplacedSettingThatStillWaitsIsNotCompiled() async throws {
+        let queue = DispatchQueue(label: "shader-queue"), compiled = Mutex<[[String]]>([])
+        let effects = PaneEffects(compile: { shaders, format, device in
+            compiled.withLock { $0.append(shaders) }
+            return try PaneEffects.pipelines(shaders, format, on: device)
+        }, compileQueue: queue) { Issue.record("Shader failed: \($0)") }
+        queue.suspend()
+        var last = [String]()
+        for shade in ["0.0", "0.5", "1.0"] {
+            last = try await self.effects("c = vec4(\(shade));").shaders
+            effects.setShaders(last, animation: .true)
+            #expect(try drawOnce(effects, frame()) == terminal())
+        }
+        queue.resume()
+        #expect(effects.finishCompiling())
+        #expect(compiled.withLock { $0 } == [last])
+    }
+
     @Test func aLateResultOfAnOldSettingIsDropped() async throws {
         let compiler = SlowCompiler(), effects = slow(compiler)
         let black = Array(repeating: [0, 0, 0, 255] as [UInt8], count: 64 * 40)
         effects.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
         #expect(try drawOnce(effects, frame()) == terminal())
+        try #require(await until { compiler.started == 1 })
         effects.setShaders(try await self.effects("c = vec4(0.0, 0.0, 0.0, 1.0);").shaders, animation: .true)
         #expect(try await until { try drawOnce(effects, frame()) == black })
         #expect(compiler.ended == 1)
@@ -381,10 +401,28 @@ struct CustomShaderPassTests {
         weak var closed = effects
         effects?.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
         #expect(try drawOnce(try #require(effects), frame()) == terminal())
+        try #require(await until { compiler.started == 1 })
         effects = nil
         #expect(closed == nil && compiler.ended == 0)
         compiler.open()
         #expect(await until { compiler.ended == 1 })
+    }
+
+    @Test func manyShadersInARowDoNotKeepMemory() async throws {
+        try await TestChild.alone("CustomShaderPassTests/manyShadersInARow") {
+            func show(_ count: Int) async throws -> Int {
+                for _ in 0..<count {
+                    // Metal keeps the result of a text that it knows, so each text is new.
+                    let sum = (0..<1500).map { _ in "iTime * \(Float.random(in: 1..<2))" }.joined(separator: "+")
+                    let effects = try await self.effects("c = vec4(min(0.0, \(sum)));")
+                    _ = try autoreleasepool { try draw(effects, frame()) }
+                }
+                return Int(TestChild.footprint() >> 20)
+            }
+            // The first ones fill the caches of the translator and of Metal.
+            let start = try await show(10), end = try await show(30)
+            #expect(end < start + 30, "\(start) MB, then \(end) MB")
+        }
     }
 
     @Test func animationFollowsTheSettingAndTheFocus() async throws {
@@ -404,6 +442,7 @@ final class SlowCompiler: Sendable {
     private let gate = DispatchSemaphore(value: 0)
     private let runs = Mutex((started: 0, ended: 0))
 
+    var started: Int { runs.withLock { $0.started } }
     var ended: Int { runs.withLock { $0.ended } }
     func open() { gate.signal() }
 

@@ -42,7 +42,7 @@ struct DiagonalTests {
             func frame(_ glyph: String, _ rev: UInt64, neighbor: Int? = nil) -> FrameModel {
                 let lines = (0..<5).map { i in
                     let cell = CellModel(text: i == 2 ? glyph : " ", foreground: nil, background: nil, flags: 0, wide: 0)
-                    return RowModel(id: [UInt64(i)], revision: i == 2 ? rev : 0, cells: [cell],
+                    return RowModel(id: UInt128(i), revision: i == 2 ? rev : 0, cells: [cell],
                                     selection: i == neighbor ? 0...0 : nil)
                 }
                 return FrameModel(cols: 1, rows: 5, cellWidth: f.w, cellHeight: f.h, background: RGB(0, 0, 0),

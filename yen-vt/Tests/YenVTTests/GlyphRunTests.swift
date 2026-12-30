@@ -4,7 +4,7 @@ import Testing
 
 struct GlyphRunTests {
     private func row(_ text: String) -> RowModel {
-        RowModel(id: [1], revision: 1, cells: text.map {
+        RowModel(id: 1, revision: 1, cells: text.map {
             CellModel(text: String($0), foreground: nil, background: nil, flags: 0, wide: 0)
         }, selection: nil)
     }

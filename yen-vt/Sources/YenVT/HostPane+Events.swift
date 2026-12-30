@@ -54,8 +54,8 @@ extension HostPane {
         case .childExited(let exit):
             let runtime = pane?.childStarted.map { (ContinuousClock.now - $0) / .milliseconds(1) } ?? 0
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
-        case .bell, .title, .workingDirectory, .startFolder, .notification, .reset, .unknownSequence, .renderHold,
-             .renderHoldTimedOut, .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
+        case .bell, .title, .workingDirectory, .startFolder, .notification, .reset, .unknownSequence, .renderHoldTimedOut,
+             .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
         }
     }
 
