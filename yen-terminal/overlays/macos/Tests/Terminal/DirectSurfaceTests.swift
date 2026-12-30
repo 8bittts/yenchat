@@ -70,6 +70,17 @@ struct DirectSurfaceTests: DirectAppTests {
             await until { self.view.surfaceModel?.contents(visibleOnly: false).contains(text) == true }
         }
 
+        // The engine can publish a new grid before the shell sees its resize.
+        func shellHasViewSize() -> Bool {
+            guard let path = view.surfaceModel?.ttyName, let grid = view.surfaceSize,
+                  grid.rows > 0, grid.columns > 0 else { return false }
+            let fd = Darwin.open(path, O_RDONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return false }
+            defer { Darwin.close(fd) }
+            var size = winsize()
+            return ioctl(fd, TIOCGWINSZ, &size) == 0 && size.ws_col == grid.columns && size.ws_row == grid.rows
+        }
+
         func until(within limit: Duration = .seconds(20), _ condition: () -> Bool) async -> Bool {
             let end = ContinuousClock.now + limit
             while !condition() {
@@ -1417,6 +1428,7 @@ struct DirectSurfaceTests: DirectAppTests {
                 ask()
             }
             #expect(cell > 0 && found[0].minX - view.window!.convertToScreen(view.convert(view.bounds, to: nil)).minX > 5 * cell)
+            try #require(await pane.until { pane.shellHasViewSize() })
             #expect(view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
             #expect(await pane.until { view.title == "edge" })
             let columns = CGFloat(try #require(view.surfaceSize).columns)
@@ -1583,6 +1595,7 @@ struct DirectSurfaceTests: DirectAppTests {
             view.mark(text)
             ask("marked \(text)")
         }
+        try #require(await pane.until { pane.shellHasViewSize() })
         #expect(view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
         #expect(await pane.until { view.title == "edge" })
         for text in ["かな", ""] {
