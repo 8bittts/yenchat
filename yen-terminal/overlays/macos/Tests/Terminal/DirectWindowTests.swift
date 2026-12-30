@@ -76,6 +76,25 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    @Test(arguments: [0, 8])
+    func closingANeighborDuringASplitLeavesTheKeysInTheNewPane(_ delay: Int) async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let left = try #require(controller.focusedSurface)
+        let right = try await split(controller)
+        try #require(try act(.newSplit(.down), in: right))
+        let bottom = try #require(controller.surfaceTree.first { $0 !== left && $0 !== right })
+        if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+        controller.closeSurface(left, withConfirmation: false)
+        try #require(await until { bottom.window != nil && left.window == nil })
+        try await Task.sleep(for: .seconds(1))
+        let selected = controller.focusedSurface === bottom
+        let receivesKeys = bottom.window?.firstResponder === bottom
+        #expect(selected)
+        #expect(receivesKeys)
+    }
+
     @Test func goToSplitMovesTheKeys() async throws {
         try configure()
         let controller = try await open()
