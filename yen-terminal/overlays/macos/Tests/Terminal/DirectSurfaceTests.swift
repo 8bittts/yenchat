@@ -50,12 +50,13 @@ struct DirectSurfaceTests: DirectAppTests {
                                    backing: .buffered, defer: true)
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
 
-        init(_ command: String, direct: Bool = true) throws {
+        init(_ command: String, direct: Bool = true, folder: String? = nil) throws {
             YEN.DirectSurface.choose(direct)
             defer { YEN.DirectSurface.choose(nil) }
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
+            config.workingDirectory = folder
             config.environmentVariables["PANE_TEST"] = "from the app"
             view = TypingView(app, baseConfig: config)
             window.isReleasedWhenClosed = false
@@ -289,10 +290,17 @@ struct DirectSurfaceTests: DirectAppTests {
     func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: YEN.SurfaceContext) throws {
         let pane = try Pane("/bin/sleep 60")
         pane.view.pwd = "/tmp"
-        #expect(pane.surface?.inherited(context).workingDirectory == "/tmp")
+        // A pane knows the folder it was asked to start in before its program runs and reports one.
+        let new = try Pane("/bin/sleep 60", folder: "/tmp")
+        try #require(new.view.pwd == nil)
+        for surface in [pane.surface, new.surface] {
+            #expect(surface?.inherited(context).workingDirectory == "/tmp")
+        }
         try withSetting("\(name)-inherit-working-directory = false") {
-            for other in [YEN.SurfaceContext.window, .tab, .split] {
-                #expect(pane.surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
+            for surface in [pane.surface, new.surface] {
+                for other in [YEN.SurfaceContext.window, .tab, .split] {
+                    #expect(surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
+                }
             }
         }
     }
