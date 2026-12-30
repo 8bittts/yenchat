@@ -177,7 +177,10 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 		rmSync(work, { recursive: true, force: true });
 	});
 
-	/** The parts of a build that makes an app from this C source, and the parts that ran. */
+	const app = () => join(work, "dd/Build/Products/ReleaseLocal/YEN.app");
+	const INNER = "Contents/Frameworks/Inner.app";
+
+	/** The parts of a build that makes and signs an app from this C source, and the parts that ran. */
 	function parts(code: string) {
 		const ran: string[] = [];
 		return {
@@ -192,10 +195,8 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 			},
 			buildOne: () => {
 				ran.push("app");
-				const folder = join(
-					work,
-					"dd/Build/Products/ReleaseLocal/YEN.app/Contents/MacOS",
-				);
+				const contents = join(app(), "Contents");
+				const folder = join(contents, "MacOS");
 				mkdirSync(folder, { recursive: true });
 				const source = join(work, "app.c");
 				writeFileSync(source, `${code}\nint main(void) { return 0; }\n`);
@@ -203,6 +204,15 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 					...["-target", "arm64-apple-macosx27.0"],
 					...[source, "-o", join(folder, "yen")],
 				]);
+				const inner = join(app(), INNER);
+				cpSync(folder, join(inner, "Contents/MacOS"), { recursive: true });
+				for (const bundle of [inner, app()]) {
+					writeFileSync(
+						join(bundle, "Contents/Info.plist"),
+						'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen</string></dict></plist>\n',
+					);
+					mustRun("/usr/bin/codesign", ["-fs", "-", bundle]);
+				}
 				return {
 					files: 1,
 					marker: "** BUILD SUCCEEDED **",
@@ -252,6 +262,20 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 		steps.provideShare = () => Promise.reject(new Error("no resources"));
 		await expect(trackedBuild(steps)).rejects.toThrow("no resources");
 		expect(steps.ran).not.toContain("app");
+	});
+
+	test("refuses an app that holds a bundle with another file than it was signed with, and leaves no stamp", async () => {
+		const steps = parts(OWN);
+		const { buildOne } = steps;
+		steps.buildOne = () => {
+			const receipt = buildOne();
+			writeFileSync(join(app(), INNER, "Contents/Info.plist"), "x\n");
+			return receipt;
+		};
+		await expect(trackedBuild(steps)).rejects.toThrow(
+			"the built app's signature is not valid",
+		);
+		expect(existsSync(stamp())).toBe(false);
 	});
 
 	test("refuses an app that holds a hidden second engine, and leaves no stamp", async () => {
