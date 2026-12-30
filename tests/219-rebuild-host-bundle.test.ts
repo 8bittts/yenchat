@@ -76,7 +76,7 @@ describe("bundle phase script", () => {
 			},
 		);
 	}
-	test("the host declares the external decoder to the sandboxed bundle phase", () => {
+	test("the host declares the external decoder and the embedded Sparkle to the bundle phase", () => {
 		const result = spawnSync(
 			"/usr/bin/plutil",
 			[
@@ -95,6 +95,10 @@ describe("bundle phase script", () => {
 			(o) => o.name === "Bundle YEN resources",
 		);
 		expect(bundle?.inputPaths).toContain("$(YEN_HISTORY_DECODER)");
+		// The driver changes the framework, so the phase runs after its copy.
+		expect(bundle?.inputPaths).toContain(
+			"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/Sparkle.framework",
+		);
 	});
 	const declared = [
 		"yen-zstd",

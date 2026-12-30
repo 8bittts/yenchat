@@ -1058,6 +1058,7 @@ const bundlePhases = [
 	"03-binaries.sh",
 	"04-yazi.sh",
 	"05-shell-integration.sh",
+	"06-sparkle-english.sh",
 ];
 function installBundleOrchestrator(root: string) {
 	copy(root, "yen-terminal/customizations/bundle-yen-resources.sh");

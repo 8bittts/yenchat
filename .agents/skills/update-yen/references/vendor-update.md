@@ -37,6 +37,8 @@ A failure changes neither file.
 A tag without its files means that upstream still publishes the release: run the step again later.
 A signature that does not verify stops the run; tell the operator, and never change `publicKey` to pass.
 The full vendor run rebuilds zmx after the pin changes.
+When Ghostty is behind as well, do not start with the full run: its new engine sources stop the library's comparison.
+Run `14-vendor.sh vt` and `14-vendor.sh zmx`, finish [the library's audit](vendor-audit.md#the-library-vt-layers-3-6), and then start the full run.
 A targeted `14-vendor.sh vt` updates only the pin and baseline.
 Run `bash scripts/14-vendor.sh zmx` next and confirm the recorded input ID matches `scripts/48-vendor-zmx.sh --print-input-id` before testing or staging.
 Resolve any unrecognized release tag or missing `minisign` before continuing.
