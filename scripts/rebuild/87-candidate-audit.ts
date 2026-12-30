@@ -43,6 +43,7 @@ import {
 	absolutePathFindings,
 	buildDescriptions,
 	bundlePaths,
+	emptyPathCheck,
 	type Forbidden,
 	foreignHeaderFindings,
 	linkFindings,
@@ -253,14 +254,9 @@ function runAudit(root: string, scope: Scope): Audit {
 	);
 	findings.unshift(...abs.findings);
 	const pathChecks = pathCheckCounts(root, description, files);
-	for (const k of [
-		"lines_task-store.msgpack",
-		"lines_scan",
-		"path_args",
-		"zig_inputs",
-	])
-		if (!pathChecks[k])
-			throw new Error(`the path checks read no ${k}: the scan set is empty`);
+	const empty = emptyPathCheck(pathChecks, files, releasedPin(root) === null);
+	if (empty)
+		throw new Error(`the path checks read no ${empty}: the scan set is empty`);
 	return {
 		findings,
 		record: {

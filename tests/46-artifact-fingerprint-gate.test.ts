@@ -84,6 +84,43 @@ describe("artifact fingerprint scanner", () => {
 		);
 	});
 
+	test("the app may carry each reviewed type and file name, and no longer or other one", () => {
+		const names = [
+			...["KittyImageFormat", "OptimizeMode", "SelectionAdjust", "MouseAction"],
+			...["Style", "RowData", "PointCoordinate", "TerminalCompressionResult"],
+			...["TerminalMemoryUsage", "StyleColor", "StyleColorValue", "Cell"],
+		].map((name) => `Ghostty${name}`);
+		const reviewed = [...names, "YEN/Ghostty.App.swift"];
+		const others = ["GhosttyStyles", "GhosttyRow", "YEN/Ghostty.Config.swift"];
+		const text = (list: string[]) => list.join("\n");
+		const good = scan(["--app", makeApp("types", {}, text(reviewed))]);
+		expect(good.out).toContain(`allowlisted=${reviewed.length} remaining=0`);
+		expect(good.status).toBe(0);
+		const bad = scan(["--app", makeApp("others", {}, text(others))]);
+		expect(bad.out).toContain(`allowlisted=0 remaining=${others.length}`);
+		expect(bad.status).toBe(2);
+	});
+
+	test("the app may carry the library's own type table, and no other text around the name", () => {
+		const table = (version: string, types: string) =>
+			`{"schema":1,"abi":{"target":"aarch64","os":"macos","environment":"none","pointer_size":8,"usize_size":8,"max_alignment":8,"endian":"little"},"library_version":"${version}","commit":null,"dirty":null,"types":{${types}}}`;
+		const types = '"GhosttyAllocator":{"kind":"struct","size":16,"align":8}';
+		for (const version of ["1.1.0", "1.12.3"]) {
+			const app = makeApp(`table-${version}`, {}, table(version, types));
+			const good = scan(["--app", app]);
+			expect(good.out).toContain("allowlisted=1 remaining=0");
+			expect(good.status).toBe(0);
+		}
+		const others = [
+			table("Ghostty", types),
+			table("1.1.0", '"Terminal":"Ghostty"'),
+			`Ghostty ${table("1.1.0", types)}`,
+		].join("\n");
+		const bad = scan(["--app", makeApp("other-tables", {}, others)]);
+		expect(bad.out).toContain("allowlisted=0 remaining=3");
+		expect(bad.status).toBe(2);
+	});
+
 	test("zmx may carry the released engine's exact version reply, and no other use of the name", () => {
 		const scanWith = (text: string, tool: string) => {
 			const name = `${tool}-${text.replaceAll(/\W/g, "-")}`;

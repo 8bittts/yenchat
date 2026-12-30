@@ -267,7 +267,7 @@ Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so
 | Path | Category | Why allowed |
 |------|----------|-------------|
 | `Resources/bin/yazi` | `binary:ghostty` | Terminal-brand detection table |
-| `MacOS/yen` | `binary:ghostty` | The exact default theme name, nine imported type names and the library’s default version reply |
+| `MacOS/yen` | `binary:ghostty` | The exact default theme name, 21 imported type names, the library’s default version reply, the start of the library’s description of its own types, which the reader of packed cells asks for, and `YEN/Ghostty.App.swift`, which Swift names in a check of the main actor |
 | `Resources/bin/zmx` | `binary:ghostty` | The exact string `libghostty`, the released engine’s default version reply, and nothing else with the name (`tests/46-artifact-fingerprint-gate.test.ts`) |
 
 Review each new string in the stripped executable against the pinned library and its Swift bindings.
