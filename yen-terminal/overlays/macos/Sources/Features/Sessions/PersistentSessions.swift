@@ -417,11 +417,32 @@ enum PersistentSessions {
     /// the Mac or a killed daemon leaves the socket on disk, and connecting to
     /// it is then refused at once.
     nonisolated static func sessionAnswers(_ paneID: UUID, socketDirectory: String) -> Bool {
+        checkSession(paneID, socketDirectory: socketDirectory, uncertain: true) { _ in true }
+    }
+
+    /// A 1.313 daemon can answer the current client, and the build record can
+    /// be stale or absent. Verify the listener before ending an orphan.
+    nonisolated static func canExpire(_ paneID: UUID, socketDirectory: String, bundled: String) -> Bool {
+        if let binary = recordedBinary(for: paneID, socketDirectory: socketDirectory),
+           !FileManager.default.contentsEqual(atPath: binary, andPath: bundled) { return false }
+        return checkSession(paneID, socketDirectory: socketDirectory, uncertain: false) { descriptor in
+            var pid: pid_t = 0
+            var length = socklen_t(MemoryLayout<pid_t>.size)
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0, pid > 0,
+                  proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
+            return FileManager.default.contentsEqual(atPath: String(cString: path), andPath: bundled)
+        }
+    }
+
+    nonisolated private static func checkSession(
+        _ paneID: UUID, socketDirectory: String, uncertain: Bool, connectedTo: (Int32) -> Bool
+    ) -> Bool {
         guard hasSession(paneID, socketDirectory: socketDirectory) else { return false }
         let path = Array(socketPath(for: paneID, socketDirectory: socketDirectory).utf8)
-        guard path.count <= maxSocketPathLength else { return true }
+        guard path.count <= maxSocketPathLength else { return uncertain }
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard descriptor >= 0 else { return true }
+        guard descriptor >= 0 else { return uncertain }
         defer { close(descriptor) }
         _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         _ = fcntl(descriptor, F_SETFL, O_NONBLOCK)
@@ -433,7 +454,7 @@ enum PersistentSessions {
                 connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        return connected == 0 || errno != ECONNREFUSED
+        return connected == 0 ? connectedTo(descriptor) : uncertain && errno != ECONNREFUSED
     }
 
     /// Quitting kills a pane's process only when the pane is not in a live

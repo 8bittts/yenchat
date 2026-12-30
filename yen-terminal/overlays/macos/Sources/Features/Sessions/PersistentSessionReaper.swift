@@ -217,11 +217,10 @@ enum PersistentSessionReaper {
     nonisolated static func end(_ orphans: [String], in directory: String, helper: String, zmx: String) async {
         for name in orphans where !PersistentSessions.isTerminating {
             let sessions = await listSessions(in: directory, held: [], helper: helper, zmx: zmx) ?? []
-            guard sessions.contains(Session(name: name, clients: 0)), !PersistentSessions.isTerminating else { continue }
-            let binary = UUID(uuidString: name).flatMap {
-                PersistentSessions.recordedBinary(for: $0, socketDirectory: directory)
-            } ?? zmx
-            _ = await run(binary, ["kill", name], in: directory)
+            guard sessions.contains(Session(name: name, clients: 0)), let paneID = UUID(uuidString: name),
+                  PersistentSessions.canExpire(paneID, socketDirectory: directory, bundled: zmx),
+                  !PersistentSessions.isTerminating else { continue }
+            _ = await run(zmx, ["kill", name], in: directory)
         }
     }
 

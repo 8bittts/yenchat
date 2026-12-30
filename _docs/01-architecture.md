@@ -89,7 +89,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   A restart of the Mac leaves the dead session's socket on disk; `sessionAnswers` connects to it, and a refused connection makes the pane a new one: it records the current zmx build, and with the preference off it gets no session (`tests/508-session-stale-socket.test.ts`).
 - A persistent pane's `YEN_SURFACE_ID` is its UUID (the app's route stamp wins over the engine's per-launch id), so `yen pane cwd` and notification routes still reach the pane after a restore.
   The Quick Terminal saves its split tree, so its pane reattaches when toggled after a relaunch.
-- Each session is listed, attached and ended with the zmx build that created it, because a Sparkle update or vendor bump can ship a zmx with another protocol.
+- YEN lists, attaches and explicitly closes each session with the zmx build that created it, because a Sparkle update or vendor bump can ship a zmx with another protocol.
   The app keeps digest-named copies of the bundled zmx in `<ZMX_DIR>/bin/zmx-<digest>`, records the copy that started each session in `<UUID>.zmx`, and passes it to the engine as `YEN_PERSISTENT_SESSION_ZMX`; the reaper deletes copies no record uses.
   The CLI and the reaper run `yen-cli/lib/list-pane-sessions.sh`, which gives each build a private temporary directory of links to its own sockets for `zmx ls`.
   The listing script removes a refused socket only when the socket is at least 10 seconds old (`tests/165-cli-sessions.test.ts`).
@@ -123,10 +123,13 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   On the first sweep after launch, `PersistentSessionReaper` reopens each orphan this copy was showing (at most 8) in a new window under its own UUID, so it reattaches.
   An orphan qualifies only when its owner record names the same bundle identifier and bundle path and a process that is no longer running.
   An orphan of this same process qualifies too when nobody closed its pane, which is what a failed window restore leaves.
-  A session that another copy started, such as a local build or a verification copy sharing the socket directory, opens no window; `yen sessions` lists it and the sweep below ends it.
+  A session that another copy started, such as a local build or a verification copy sharing the socket directory, opens no window; `yen sessions` lists it and the same expiry rules apply.
 - `PersistentSessionReaper` ends orphans: UUID-named sessions with no client that no terminal window holds.
   It runs only in an app whose preference is on, so a Debug build or test host sharing the socket directory never ends the release app's sessions.
   It sweeps 30 seconds after launch and every 10 minutes, and ends an orphan only after watching it orphaned for 24 hours without a gap: a sweep more than three intervals after the last one restarts observation, because a session detached while YEN was quit was never watched.
+  Before ending a session, YEN checks again for clients and identifies the process listening on the session socket.
+  Its executable and any usable saved copy must match the bundled zmx byte for byte.
+  A missing or stale build record alone cannot identify the listener.
   A sweep starts no process while a window holds every session (`tests/680-reaper-sweep-processes.test.ts`).
 
 ### Remote attach
