@@ -25,8 +25,11 @@ final class GlyphPass {
 
     init(device: any MTLDevice) throws {
         guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28,
-              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29 else {
-            throw VTError.host("Unexpected Metal quad layout")
+              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29,
+              // Metal reads a whole stride, so a size below it would read past the value.
+              MemoryLayout<Blend>.size == 32, MemoryLayout<ImagePlace>.size == 32,
+              MemoryLayout<BackgroundImage.Placement.Uniforms>.size == 24 else {
+            throw VTError.host("Unexpected Metal struct layout")
         }
         self.device = device
         library = try device.makeLibrary(source: Self.source, options: nil)
@@ -174,6 +177,8 @@ final class GlyphPass {
     private struct Blend {
         let weights: SIMD3<Float>
         let wide, linear, corrected, pictured: Bool
+        /// Swift ends a value at its last field, and Metal fills it up to its alignment.
+        private let fill = (UInt32.zero, UInt32.zero, UInt32.zero)
 
         init(_ paint: PaintSettings) {
             weights = SIMD3(paint.weights)
