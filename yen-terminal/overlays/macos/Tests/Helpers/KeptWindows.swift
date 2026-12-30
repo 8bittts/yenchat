@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 @testable import YEN
 
 /// The windows that the tests of every suite make. One that is gone can end the test host.
