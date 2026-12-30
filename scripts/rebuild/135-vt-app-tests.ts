@@ -32,16 +32,33 @@ export const SUITES = [
 	"Tests/App/AppMenuShortcutControllerTests.swift",
 	"Tests/Ghostty/ConfigTests.swift",
 	"Tests/Ghostty/KeyboardShortcutTranslationTests.swift",
+	"Tests/Sessions/RemoteCloseConfirmationTests.swift",
+	"Tests/Sessions/RemotePanesContractTests.swift",
+	"Tests/Sessions/RemotePanesTests.swift",
+	"Tests/Settings/RemoteHostsPaletteContractTests.swift",
+	"Tests/Settings/SettingsPaneTests.swift",
+	"Tests/Settings/TabSidebarBehaviorTests.swift",
+	"Tests/Settings/TabSidebarMetadataTests.swift",
+	"Tests/Settings/TerminalCommandPaletteJumpTargetsModelTests.swift",
 	"Tests/Settings/TerminalCommandPalettePresentationTests.swift",
+	"Tests/Splits/LayoutPresetTests.swift",
 	"Tests/Terminal/AppKeysTests.swift",
+	"Tests/Terminal/ClosedPaneReleaseTests.swift",
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
 	"Tests/Terminal/DirectWindowTests.swift",
+	"Tests/Terminal/NativeFullscreenTransitionTests.swift",
+	"Tests/Terminal/ServiceNotificationResponseRoutingTests.swift",
+	"Tests/Terminal/TerminalChromeAppearanceTests.swift",
+	"Tests/Terminal/TerminalClipboardShortcutTests.swift",
+	"Tests/Terminal/TerminalRestorableVersionTests.swift",
 	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
 /** What the suites share. */
 export const HELPERS = [
 	"Tests/Helpers/TemporaryConfig.swift",
+	"Tests/Sessions/RemoteContractFixtures.swift",
+	"Tests/Settings/SettingsTestSupport.swift",
 	"Tests/Terminal/DirectAppTests.swift",
 ].map((path) => join(OVERLAYS, path));
 const FEATURES = [
