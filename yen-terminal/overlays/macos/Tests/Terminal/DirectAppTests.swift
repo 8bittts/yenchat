@@ -43,9 +43,14 @@ import YenVT
 
 /// The masters of the pseudo terminals that this process holds.
 func openTerminals() -> Int {
-    (0..<getdtablesize()).count { descriptor in
+    // The process may open 245760 files, so asking for each number takes a third of a second.
+    let stride = MemoryLayout<proc_fdinfo>.stride
+    let count = Int(proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, nil, 0)) / stride
+    var open = [proc_fdinfo](repeating: .init(), count: count + 64)
+    let bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, &open, Int32(open.count * stride))
+    return open.prefix(Int(bytes) / stride).count { file in
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-        return fcntl(descriptor, F_GETPATH, &path) == 0 && String(cString: path) == "/dev/ptmx"
+        return fcntl(file.proc_fd, F_GETPATH, &path) == 0 && String(cString: path) == "/dev/ptmx"
     }
 }
 
