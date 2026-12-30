@@ -1307,5 +1307,91 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(same, "rows \(kept.map { $0.split(separator: "\n").count })")
         #expect(kept[0].hasSuffix("line 20000\nEND"))
     }
+
+    /// What VoiceOver reads from a pane: the text, its lines and ranges, its font, and the selection.
+    private func voiceOver(_ view: YEN.SurfaceView) -> [String] {
+        let count = view.accessibilityNumberOfCharacters(), place = NSRange(location: 20, length: 40)
+        let font = view.accessibilityAttributedString(for: place)?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        return [
+            "text \(view.accessibilityValue() as? String ?? "none")", "count \(count)", "line \(view.accessibilityLine(for: count))",
+            "visible \(view.accessibilityVisibleCharacterRange())", "part \(view.accessibilityString(for: place) ?? "none")",
+            "font \([font?.fontName, font?.familyName, font?.displayName, font?.pointSize.description].map { $0 ?? "none" })",
+            "selected \(view.accessibilitySelectedText() ?? "none")", "range \(view.accessibilitySelectedTextRange())"
+        ]
+    }
+
+    /// Which engine answered, on which system.
+    @Test func recordAbout() throws {
+        let info = yen_info()
+        let version = String(decoding: UnsafeRawBufferPointer(start: info.version, count: Int(info.version_len)), as: UTF8.self)
+        try EngineRecord.add("about", settings: ["region = \(Locale.current.identifier)"],
+                               [version, ProcessInfo.processInfo.operatingSystemVersionString])
+    }
+
+    /// Text above the screen, wide and combined characters, written and missing spaces at the end, a wrapped line.
+    @Test func recordVoiceOver() async throws {
+        let script = #"""
+            printf "\e[H\e[2J\e[3J"
+            for i in {1..40}; do print -r -- "row $i  "; done
+            printf "\346\274\242\345\255\227 e\314\201 \360\237\230\200\tend\n\n%0200d\nlast\e]2;ready\a"
+            sleep 60
+            """#
+        let pane = try Pane(zsh(script), direct: false), view = pane.view
+        #expect(await pane.until { view.title == "ready" })
+        try #require(view.surfaceModel != nil && !(view.surfaceModel is YEN.DirectSurface))
+        var heard: [String] = []
+        for step in ["scroll_to_bottom", "select_all", "adjust_selection:up", "adjust_selection:left", "scroll_to_top"] {
+            _ = view.surfaceModel?.perform(action: step)
+            if step == "scroll_to_top" { #expect(await pane.until { view.surfaceModel?.contents(visibleOnly: true).hasPrefix("row 1 ") == true }) }
+            heard += voiceOver(view)
+        }
+        try EngineRecord.check("voiceover", settings: ["command = \(zsh(script))"], heard)
+    }
+
+    /// The input method's window sits at the cursor, also with marked text and at the right edge.
+    @Test func recordCandidateWindow() async throws {
+        let command = #"/bin/sh -c 'printf "ab日本"; read x; stty size | { read r c; printf "\033[2;${c}H"; }; printf "\033]2;edge\a"; sleep 60'"#
+        let pane = try Pane(command, direct: false), view = pane.view
+        #expect(await pane.shows("ab日本"))
+        try #require(view.surfaceModel != nil && !(view.surfaceModel is YEN.DirectSurface))
+        let grid = try #require(view.window).convertToScreen(view.convert(view.bounds, to: nil)).insetBy(dx: 2, dy: 2), cell = view.cellSize
+        let columns = CGFloat(try #require(view.surfaceSize).columns)
+        try #require(cell.width > 0 && cell.height > 0)
+        var found: [String] = []
+        /// In cells from the top left of the grid, because the size of a cell follows the display. At the edge, from the last column.
+        func ask(_ name: String, from column: CGFloat = 0) {
+            for range in [NSRange(), NSRange(location: 0, length: 1), NSRange(location: 1, length: 0)] {
+                let place = view.firstRect(forCharacterRange: range, actualRange: nil)
+                let cells = [(place.minX - grid.minX) / cell.width - column, (grid.maxY - place.maxY) / cell.height,
+                             place.width / cell.width, place.height / cell.height]
+                found.append("\(name) \(range) " + cells.map { String(format: "%.1f", $0) }.joined(separator: " "))
+            }
+        }
+        ask("plain")
+        for text in ["´", "かな", "e\u{301}", ""] {
+            view.mark(text)
+            ask("marked \(text)")
+        }
+        #expect(view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
+        #expect(await pane.until { view.title == "edge" })
+        for text in ["かな", ""] {
+            view.mark(text)
+            ask("edge \(text)", from: columns)
+        }
+        try EngineRecord.check("candidate window", settings: ["command = \(command)"], found)
+    }
+
+    @Test(arguments: ["= 0", "= 1", "= 200000", "= 1000000", "-lines = 300"])
+    func recordHistory(_ limit: String) async throws {
+        try load("scrollback-limit\(limit)\n")
+        defer { try? load("") }
+        let command = #"/bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#
+        let pane = try Pane(command, direct: false)
+        #expect(await pane.shows("END"))
+        try #require(!(pane.view.surfaceModel is YEN.DirectSurface))
+        let kept = try #require(pane.view.surfaceModel?.contents(visibleOnly: false))
+        #expect(kept.hasSuffix("line 20000\nEND"))
+        try EngineRecord.check("history\(limit)", settings: ["scrollback-limit\(limit)", "command = \(command)"], ["\(kept.split(separator: "\n").count)"])
+    }
 }
 #endif

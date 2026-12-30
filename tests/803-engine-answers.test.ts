@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { join } from "node:path";
+import {
+	engineRecord,
+	RECORD,
+	recordPrivacy,
+} from "../scripts/rebuild/145-engine-answers";
 
 // The engine of YEN 1 gave these answers, and the panes are compared with them
 // once it is deleted. A case that is lost here cannot be recorded again.
-
-const FILE = "yen-terminal/overlays/macos/Tests/Terminal/EngineAnswers.json";
 
 interface EngineCase {
 	settings: string[];
@@ -78,7 +82,7 @@ const findings = (record: EngineRecord): string[] => [
 	...answerFindings(record),
 ];
 
-const text = readFileSync(join(import.meta.dir, "..", FILE), "utf8");
+const text = readFileSync(join(import.meta.dir, "..", RECORD), "utf8");
 const committed = (): EngineRecord => JSON.parse(text);
 
 test("the record holds each case with its settings and an answer", () => {
@@ -105,8 +109,27 @@ test("a missing case, an empty one and an unknown origin are found", () => {
 	]);
 });
 
-test("the record names no person and no folder of a home", () => {
-	expect(
-		text.match(/(?<!ROOT)\/(Users|var\/folders|home)\/[^"\\\s:]*/g),
-	).toBeNull();
+test("the record names no person, no Mac and no folder of a home", () => {
+	expect(recordPrivacy(text)).toEqual([]);
+	expect(text).not.toMatch(/\/var\/folders\//);
+	expect(recordPrivacy(`${text}/Users/somebody/x`)).toHaveLength(1);
+	expect(recordPrivacy(`${text}${userInfo().username}`)).toHaveLength(1);
+});
+
+test("a run becomes the record, and refuses two answers or an unknown engine", () => {
+	const { answers, engine, macos, region, ...origin } = committed();
+	const about = {
+		question: "about",
+		settings: [`region = ${region}`],
+		answer: [engine, macos],
+	};
+	const lines = Object.entries(answers).map(([question, given]) => ({
+		question,
+		...given,
+	}));
+	const joined = (all: (typeof about)[]) =>
+		engineRecord(all, origin.upstream_commit, origin.yen_commit);
+	expect(joined([...lines.toReversed(), about])).toEqual(committed());
+	expect(() => joined(lines)).toThrow("which engine answered");
+	expect(() => joined([...lines, about, about])).toThrow("two answers");
 });

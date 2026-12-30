@@ -175,4 +175,30 @@ extension DirectAppTests {
         try #require(pane.surfaceModel as? YEN.DirectSurface).paneSent(event)
     }
 }
+
+/// Asks the engine again what `EngineAnswers.json` holds, which `scripts/rebuild/145-engine-answers.ts` writes.
+enum EngineRecord {
+    private struct Case: Codable { let settings: [String], answer: [String] }
+    private struct Line: Encodable { let question: String, settings: [String], answer: [String] }
+    private struct Record: Decodable { let answers: [String: Case] }
+
+    /// Adds the answer to the file `answers.jsonl` in the tool's home, and compares it with the record.
+    static func check(_ question: String, settings: [String], _ answer: [String]) throws {
+        try add(question, settings: settings, answer)
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("EngineAnswers.json")
+        let recorded = try #require(try JSONDecoder().decode(Record.self, from: Data(contentsOf: file)).answers[question], "\(question) has no record")
+        #expect(recorded.settings == settings, "\(question)")
+        #expect(recorded.answer == answer, "\(question)")
+    }
+
+    static func add(_ question: String, settings: [String], _ answer: [String]) throws {
+        try #require(!settings.isEmpty && !answer.isEmpty && !(settings + answer).contains(""), "\(question) is empty")
+        let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("answers.jsonl")
+        if !FileManager.default.fileExists(atPath: file.path) { try Data().write(to: file) }
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: try JSONEncoder().encode(Line(question: question, settings: settings, answer: answer)) + Data("\n".utf8))
+        try handle.close()
+    }
+}
 #endif

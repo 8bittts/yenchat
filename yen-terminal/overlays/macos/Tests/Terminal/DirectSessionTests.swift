@@ -70,6 +70,16 @@ struct DirectSessionTests {
             }
             try? FileManager.default.removeItem(atPath: root)
         }
+
+        /// The recorded answers name no folder, person or build of the Mac that recorded them.
+        func general(_ text: String) -> String {
+            let account = getpwuid(getuid()).pointee
+            return [(root, "ROOT"), (Bundle.main.bundlePath, "APP"), (NSHomeDirectory(), "TOOL"),
+                    (String(cString: account.pw_dir), "ACCOUNT")]
+                .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+                .replacingOccurrences(of: "\\b\(NSRegularExpression.escapedPattern(for: String(cString: account.pw_name)))\\b", with: "PERSON", options: .regularExpression)
+                .replacingOccurrences(of: "=0x\(String(getuid(), radix: 16, uppercase: true)):", with: "=UID:")
+        }
     }
 
     /// A pane of either engine on a view that never reaches the screen.
@@ -244,6 +254,65 @@ struct DirectSessionTests {
         pane.enter("stty -echo; echo wait; read secret; stty echo")
         try await Task.sleep(for: .seconds(1))
         #expect(!pane.asksPassword)
+        pane.close()
+    }
+
+    @Test(arguments: [
+        "zsh", "zsh -i", "bash --norc -i", "bash --rcfile /dev/null -i script -- --norc -c", "bash -c true",
+        "bash --posix", "fish", "fish -i", "elvish", "nu", "nu --login -- -c", "nu -c true"
+    ])
+    func recordShell(_ command: String) async throws {
+        let home = try Home()
+        let extras = [[:], ["ZDOTDIR": home.root + "/home", "ENV": "/mine", "XDG_DATA_DIRS": "/one:/two"]]
+        for (index, extra) in extras.enumerated() {
+            var (pane, arguments, variables) = try await start(command, direct: false, in: home, environment: extra)
+            // The engine takes the folder from the app's own HOME, which `login` replaces with the account's.
+            variables["HISTFILE"] = variables["YEN_BASH_UNEXPORT_HISTFILE"].map { _ in String(cString: getpwuid(getuid()).pointee.pw_dir) + "/.bash_history" }
+            // The script's `printf` writes one empty text for a shell without an argument.
+            let got = (arguments == [""] ? ["no argument"] : arguments) + ["--"] + variables.map { "\($0)=\($1)" }.sorted()
+            try #require(!(pane.surface is YEN.DirectSurface))
+            let settings = ["command = BIN/\(command)"] + extra.map { "env = \($0)=\($1)" }.sorted().map(home.general)
+            try EngineRecord.check("\(command) \(index)", settings: settings, got.map(home.general))
+            pane.close()
+        }
+    }
+
+    /// The words of a language setting, and the region of the account when it is not the one of this Mac.
+    @Test(arguments: [
+        (["LANG": ""], "en_US"), (["LANG": ""], "de_DE"), (["LANG": ""], "en_DE"), (["LANG": ""], "zh_Hans_CN"),
+        (["LANG": "fr_FR.UTF-8"], "en_US"), (["LANG": "nonsense"], "de_DE"), (["LANG": "", "LC_ALL": "it_IT.UTF-8"], "en_DE"),
+        (["LANG": "", "LC_ALL": "nonsense"], "en_US")
+    ])
+    func recordProcess(_ language: [String: String], _ region: String) throws {
+        let child = Process(), output = Pipe()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = ["--start-process", "engine", "-AppleLocale", region]
+        child.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("LC_") }.merging(language) { $1 }
+        child.standardOutput = output
+        try child.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        child.waitUntilExit()
+        #expect(child.terminationStatus == 0)
+        let words = language.sorted { $0.key < $1.key }.map { "\($0)=\($1)" }.joined(separator: " ")
+        try EngineRecord.check("process \(words) \(region)", settings: ["env = \(words)", "AppleLocale = \(region)"], [String(decoding: data, as: UTF8.self)])
+    }
+
+    @Test(arguments: ["zsh", "bash"]) func recordPrompt(_ shell: String) async throws {
+        let home = try Home()
+        let (pane, _, _) = try await start(shell, direct: false, in: home)
+        #expect(await pane.shows("ready>"))
+        pane.enter(#"echo "rc=$FROM_RC hooks=${precmd_functions[*]} home=$HOME dir=$ZDOTDIR term=$TERM""#)
+        #expect(await pane.shows("rc=yes"))
+        // Text typed before the next prompt shows twice: the terminal echoes it and the shell draws it again.
+        #expect(await Self.until { pane.text.components(separatedBy: "ready>").count == 3 })
+        // The system's own zshrc names the history file again, so ask the running shell.
+        pane.enter(#"echo "history=$HISTFILE""#)
+        #expect(await pane.shows("history=\(home.root)/home/"))
+        #expect(await Self.until { pane.text.components(separatedBy: "ready>").count == 4 })
+        // `login` names the time and the terminal of the last login.
+        let screen = pane.text.split(separator: "\n").filter { !$0.hasPrefix("Last login") }.joined(separator: "\n")
+        try #require(!(pane.surface is YEN.DirectSurface))
+        try EngineRecord.check("prompt \(shell)", settings: ["command = BIN/\(shell)"], [home.general(screen.trimmingCharacters(in: .whitespaces))])
         pane.close()
     }
 }
