@@ -76,7 +76,11 @@ export function categoryOf(
 	if (rel.endsWith(".d")) return "dependency-file";
 	if (rel.endsWith(".modulemap")) return "module-map";
 	if (/\/XCBuildData\//.test(rel)) return "build-description";
-	if (/(^|\/)(\.zig-cache|[^/]*zig-global-cache)\/h\/[^/]+$/.test(rel))
+	if (
+		/(^|\/)(\.zig-cache|[^/]*zig-global-cache|decoder-(?:cache|global))\/h\/[^/]+$/.test(
+			rel,
+		)
+	)
 		return "zig-manifest";
 	if (
 		rel.endsWith(".h") &&
@@ -606,6 +610,31 @@ export function pathCheckCounts(
 	}
 	counts.zig_inputs = zigInputs(root, files).length;
 	return counts;
+}
+
+/**
+ * The first path check that read nothing, or undefined. Without the engine Zig
+ * builds the history decoder alone, whose manifest names its inputs relative to
+ * Zig's own folders, so such a root needs a manifest and no absolute input.
+ */
+export function emptyPathCheck(
+	counts: Record<string, number>,
+	files: string[],
+	engine: boolean,
+): string | undefined {
+	const read: Record<string, number> = {
+		...counts,
+		zig_manifests: files.filter(
+			(f) => categoryOf(f, []) === "zig-manifest" && /\/[0-9a-f]{32}$/.test(f),
+		).length,
+	};
+	return [
+		"lines_task-store.msgpack",
+		"lines_scan",
+		"path_args",
+		"zig_manifests",
+		...(engine ? ["zig_inputs"] : []),
+	].find((check) => !read[check]);
 }
 
 /**
