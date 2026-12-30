@@ -10,8 +10,8 @@ struct ClosedPaneReleaseTests {
     // Closing a live window in a test can restart the test host.
     private static var retainedControllers: [TerminalController] = []
 
-    /// One window with 3 panes side by side, focused on the first.
-    private func threePanes() throws -> (controller: TerminalController, panes: [YEN.SurfaceView]) {
+    /// One window with 3 panes side by side, focused on the first. Their programs run, else a close would cancel them.
+    private func threePanes() async throws -> (controller: TerminalController, panes: [YEN.SurfaceView]) {
         let app = try #require(NSApp.delegate as? AppDelegate)
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 600"
@@ -25,7 +25,10 @@ struct ClosedPaneReleaseTests {
             .inserting(view: second, at: first, direction: .right)
             .inserting(view: third, at: second, direction: .right)
         controller.focusedSurface = first
-        return (controller, [first, second, third])
+        let panes = [first, second, third]
+        await Self.waitUntil { panes.allSatisfy { $0.surfaceModel?.foregroundPID != nil } }
+        try #require(panes.allSatisfy { $0.surfaceModel?.foregroundPID != nil })
+        return (controller, panes)
     }
 
     /// Suspends, because a nested run loop does not run what the app put on the main queue.
@@ -35,8 +38,8 @@ struct ClosedPaneReleaseTests {
         }
     }
 
-    @Test func focusMovesToAPaneThatStaysWhenTwoPanesCloseTogether() throws {
-        let (controller, panes) = try threePanes()
+    @Test func focusMovesToAPaneThatStaysWhenTwoPanesCloseTogether() async throws {
+        let (controller, panes) = try await threePanes()
 
         controller.closeSurface(panes[0], withConfirmation: false)
         #expect(controller.focusedSurface === panes[1])
@@ -44,8 +47,8 @@ struct ClosedPaneReleaseTests {
         #expect(controller.focusedSurface === panes[2])
     }
 
-    @Test func splitRejectsStaleTargetsAndDoesNotRetryFailedCreation() throws {
-        let (controller, panes) = try threePanes()
+    @Test func splitRejectsStaleTargetsAndDoesNotRetryFailedCreation() async throws {
+        let (controller, panes) = try await threePanes()
         let anchor = panes[0]
         let stale = panes[2]
         controller.surfaceTree = controller.surfaceTree.removing(try #require(controller.surfaceTree.find(id: stale.id)))
@@ -69,7 +72,7 @@ struct ClosedPaneReleaseTests {
     }
 
     @Test func splitUndoAndRedoReuseOneViewAndReleaseItAfterExpiration() async throws {
-        let controller = try threePanes().controller
+        let controller = try await threePanes().controller
         let anchor = try #require(controller.focusedSurface)
         let before = controller.surfaceTree.map(\.id)
         let manager = try #require(controller.undoManager)
@@ -86,6 +89,7 @@ struct ClosedPaneReleaseTests {
             #expect(controller.surfaceTree.map(\.id) == [anchor.id, pane.id] + Array(before.dropFirst()))
             return Weak(pane)
         }
+        await Self.waitUntil { weakPane.value?.surfaceModel?.foregroundPID != nil }
         manager.undo()
         #expect(controller.surfaceTree.map(\.id) == before)
         let id = try #require(weakPane.value?.id)
@@ -99,7 +103,7 @@ struct ClosedPaneReleaseTests {
     }
 
     @Test func aClosedPaneDoesNotStayFocused() async throws {
-        let (controller, panes) = try threePanes()
+        let (controller, panes) = try await threePanes()
         panes[0].focusDidChange(true)
         try #require(panes[0].focused)
 
@@ -109,8 +113,8 @@ struct ClosedPaneReleaseTests {
         #expect(!panes[0].focused)
     }
 
-    @Test func undoBringsThePanesBackWithFocusInTheTree() throws {
-        let (controller, panes) = try threePanes()
+    @Test func undoBringsThePanesBackWithFocusInTheTree() async throws {
+        let (controller, panes) = try await threePanes()
         controller.closeSurface(panes[0], withConfirmation: false)
         controller.closeSurface(panes[1], withConfirmation: false)
 
@@ -121,8 +125,8 @@ struct ClosedPaneReleaseTests {
         #expect(controller.surfaceTree.contains(focused))
     }
 
-    @Test func savedStateNamesOnlyPanesThatStay() throws {
-        let (controller, panes) = try threePanes()
+    @Test func savedStateNamesOnlyPanesThatStay() async throws {
+        let (controller, panes) = try await threePanes()
         controller.closeSurface(panes[0], withConfirmation: false)
         controller.closeSurface(panes[1], withConfirmation: false)
 
@@ -134,8 +138,8 @@ struct ClosedPaneReleaseTests {
 
     /// AppKit saves each responder on its own flag, and the window's delegate
     /// writes the pane tree, so a tree change has to mark the window itself.
-    @Test func aTreeChangeMarksTheWindowForSaving() throws {
-        let (controller, _) = try threePanes()
+    @Test func aTreeChangeMarksTheWindowForSaving() async throws {
+        let (controller, _) = try await threePanes()
         let window = try #require(controller.window)
         let read = NSSelectorFromString("_hasInvalidRestorableState")
         let write = NSSelectorFromString("_setHasInvalidRestorableState:")
@@ -150,7 +154,7 @@ struct ClosedPaneReleaseTests {
     }
 
     @Test func closedPanesAreReleasedOnceTheyCannotBeUndone() async throws {
-        let controller = try threePanes().controller
+        let controller = try await threePanes().controller
         let window = try #require(controller.window)
         window.orderFront(nil)
         defer { window.orderOut(nil) }
