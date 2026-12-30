@@ -155,6 +155,7 @@ Capture can put a second window over the title bar.
 Accept it only when it belongs to the same process, stays within the excluded title bar and leaves the original window immediately behind it.
 Accessibility must confirm the same focused window in the frontmost app as before capture.
 Without that proof, the selected window must be first.
+The target waits up to one second for the terminal to reach the minimum grid before drawing its first marker.
 The window check cannot tell which split or text field has focus.
 Close overlays, leave no other input field open and keep hands off during sampling.
 Use a fresh target for each run and leave visible space on all sides of the marker inside the capture crop.

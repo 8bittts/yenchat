@@ -52,15 +52,24 @@ enum KeyMarker {
         return frame
     }
 
+    // The engine starts its PTY before the window supplies its final grid.
+    private static func waitForGrid() throws {
+        let start = ProcessInfo.processInfo.systemUptime
+        var size = winsize()
+        repeat {
+            guard ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 else { throw Failure.terminal }
+            if size.ws_col >= 52 && size.ws_row >= 6 { return }
+            usleep(10_000)
+        } while ProcessInfo.processInfo.systemUptime - start < 1
+        throw Failure.terminal
+    }
+
     static func target(delay: UInt16, trialID: UInt32) throws {
         var original = termios()
         guard isatty(STDOUT_FILENO) == 1, tcgetattr(STDIN_FILENO, &original) == 0 else {
             throw Failure.terminal
         }
-        var size = winsize()
-        guard ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0, size.ws_col >= 52, size.ws_row >= 6 else {
-            throw Failure.terminal
-        }
+        try waitForGrid()
         var raw = original
         cfmakeraw(&raw)
         guard tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw) == 0 else { throw Failure.terminal }
