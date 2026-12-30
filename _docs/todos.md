@@ -49,15 +49,14 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 10 slices, and this table is the only count of it.
+The work left is these 9 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
-Check the local branches for partial work on slices 2 through 8 before starting another fix.
+Check the local branches for partial work on slices 7 and 8 before starting another fix.
 Close a line only after review, verification and integration on `rebuild`.
 
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
-| 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
 | 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
 | 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 7](#phases) | after 1 to 5 |
@@ -133,12 +132,6 @@ For each suspected app issue, reproduce it first in the signed verification copy
 Fix one area in one branch, and let a reviewer who did not write it read the change.
 
 - [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
-    A screen of ordinary words, each row new, costs 30.6 million instructions for an update against 30.0 in the engine (`update-words` in `142-pane-compare.ts`).
-    25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and the pane's Metal layer are part of it.
-    Mixed text costs 57.7 against 56.0, and rows of one repeated character 4.0 against 5.6.
-  - [ ] Slice 2: keep less than 36 MB for the [search of the rows in view](16-rebuild.md#terminal-backend) when every cell matches, without a second read of the newest page in each frame.
-  - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
@@ -154,6 +147,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Until then the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it stay.
     One changed row 120 times a second costs 1.49 million instructions for each update against 1.33 in the engine; at 25 updates a second both cost 2.8.
     The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
+  - [ ] Slice 9: on a quiet Mac, show in time that a full frame of changed rows takes no more CPU than the engine, or make it so; change no expected value.
+    In instructions, a screen of ordinary words with each row new costs 30.6 million for an update against 30.0 in the engine (`update-words` in `142-pane-compare.ts`).
+    25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and the pane's Metal layer are part of it.
+    Mixed text costs 57.7 against 56.0, and rows of one repeated character 4.0 against 5.6.
   - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory, also with hidden tabs, for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
     In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
     Measure the time of a frame, a picture and a shader, which slice 2 compared only by instructions:

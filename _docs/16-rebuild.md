@@ -288,6 +288,8 @@ The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 2
 - The search of the rows in view keeps its own matches for as long as the find bar is open: those of the newest page and those of each page in view.
   That is 4 MB for a letter that stands 8 times in each row, and 36 MB when every cell matches.
   A view across the border of 2 such pages adds another 19 MB.
+  The library has no search of the view alone, and to free this one after each frame would read the newest page again in each frame.
+  In the pane comparison, finding a letter that fills 10,000 rows adds 59 MB to the pane's process and 567 MB to the engine's.
 - Measured on 10,000 rows of 79 matching cells, the scan held 88,000 matches in 38 MB, and 74 MB with the first frame.
   Closing the find bar gives all of it back to the heap of the app.
 - A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
