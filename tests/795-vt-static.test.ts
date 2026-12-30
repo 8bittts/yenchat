@@ -179,6 +179,7 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 
 	const app = () => join(work, "dd/Build/Products/ReleaseLocal/YEN.app");
 	const INNER = "Contents/Frameworks/Inner.app";
+	const DEEP = `${INNER}/Contents/Frameworks/Deep.app`;
 
 	/** The parts of a build that makes and signs an app from this C source, and the parts that ran. */
 	function parts(code: string) {
@@ -204,9 +205,10 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 					...["-target", "arm64-apple-macosx27.0"],
 					...[source, "-o", join(folder, "yen")],
 				]);
-				const inner = join(app(), INNER);
-				cpSync(folder, join(inner, "Contents/MacOS"), { recursive: true });
-				for (const bundle of [inner, app()]) {
+				const nested = [DEEP, INNER].map((path) => join(app(), path));
+				for (const bundle of nested)
+					cpSync(folder, join(bundle, "Contents/MacOS"), { recursive: true });
+				for (const bundle of [...nested, app()]) {
 					writeFileSync(
 						join(bundle, "Contents/Info.plist"),
 						'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen</string></dict></plist>\n',
@@ -269,7 +271,7 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 		const { buildOne } = steps;
 		steps.buildOne = () => {
 			const receipt = buildOne();
-			writeFileSync(join(app(), INNER, "Contents/Info.plist"), "x\n");
+			writeFileSync(join(app(), DEEP, "Contents/Info.plist"), "x\n");
 			return receipt;
 		};
 		await expect(trackedBuild(steps)).rejects.toThrow(
