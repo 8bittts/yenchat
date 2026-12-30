@@ -1178,6 +1178,20 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { !window.isVisible })
     }
 
+    @Test func aProgramThatEndsInTheQuickTerminalGivesItsTerminalBack() async throws {
+        let file = newFile()
+        try configure("quick-terminal-position = center\nquick-terminal-animation-duration = 0\ncommand = /bin/sh -c 'until [ -e \(file.path) ]; do sleep 0.1; done'")
+        try #require(await until { openTerminals() == 0 }, "Earlier tests hold \(openTerminals()) terminals")
+        let quickly = try #require(NSApp.delegate as? AppDelegate).quickController
+        keep(quickly)
+        directly { quickly.animateIn() }
+        #expect(await until { quickly.window?.isVisible == true && openTerminals() == 1 })
+        try Data().write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await until { quickly.surfaceTree.isEmpty && !quickly.visible })
+        #expect(await until { openTerminals() == 0 }, "\(openTerminals()) terminals are open")
+    }
+
     /// Config.zig quick-terminal-screen. A Mac with one display tells the 3 values apart by what each needs:
     /// `main` the main display, `mouse` the pointer on a display or else the main one, and the last one the list of displays.
     @Test(arguments: [("main", [false, true, false]), ("mouse", [true, true, false]), ("macos-menu-bar", [true, false, true])])
