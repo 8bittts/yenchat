@@ -39,8 +39,9 @@ struct FaceListTests {
         let used = try FaceList(grid), fresh = try FaceList(grid)
         let cells = [CellModel(text: cluster, foreground: nil, background: nil, flags: 0, wide: 1),
                      CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 2)]
-        let row = RowModel(id: [1], revision: 1, cells: cells, selection: nil)
-        let runs = RunSplitter(row: row, cursor: nil, faces: used).runs()
+        let row = RowModel(id: 1, revision: 1, cells: cells, selection: nil)
+        var runs = [(start: Int, run: TextRun)]()
+        RunSplitter(row: row, cursor: nil, faces: used).forEach { runs.append(($0, $1)) }
         guard case .face(let style, let position) = try #require(runs.first).run.face else {
             throw VTError.host("A sprite has no face")
         }
@@ -52,6 +53,31 @@ struct FaceListTests {
             throw VTError.host("A sprite has no face")
         }
         #expect(family(used.face(arrowStyle, arrow).font) == "Menlo")
+    }
+
+    // font/shaper/run.zig: a run ends inside fi, fl and st, where the selection changes, and around the cursor.
+    @Test(arguments: [
+        (nil, nil, [0, 2, 5, 10]), (3...6, nil, [0, 2, 3, 5, 7, 10]), (nil, 8, [0, 2, 5, 8, 9, 10]),
+        (0...12, 0, [0, 1, 2, 5, 10]),
+    ] as [(ClosedRange<Int>?, Int?, [Int])])
+    func aRunEndsWhereTheEngineEndsIt(selection: ClosedRange<Int>?, cursor: Int?, starts: [Int]) throws {
+        let grid = try PhysicalFont(data: TextReference.font("JetBrainsMono-Regular.ttf"), points: 13, scale: 2,
+                                    settings: nil, styles: .init(fallbacks: TextReference.fallbacks))
+        let text = "xfi flax stop"
+        let cells = text.map { CellModel(text: String($0), foreground: nil, background: nil, flags: 0, wide: 0) }
+        let row = RowModel(id: 1, revision: 1, cells: cells, selection: selection)
+        let faces = try FaceList(grid)
+        // The list learns the characters in the first round.
+        for _ in 0..<2 {
+            var found = [Int](), kept = ""
+            RunSplitter(row: row, cursor: cursor, faces: faces).forEach { start, run in
+                found.append(start)
+                #expect(run.units.map(\.cell) == Array(run.units.indices))
+                kept += String(String.UnicodeScalarView(run.units.compactMap { Unicode.Scalar($0.scalar) }))
+            }
+            #expect(found == starts)
+            #expect(kept == text)
+        }
     }
 
     @Test func theHostHearsOfEachMissingFont() throws {

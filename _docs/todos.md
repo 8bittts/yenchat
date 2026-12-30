@@ -134,10 +134,12 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 - [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
   - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
-    The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
-  - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
+    A screen of ordinary words, each row new, costs 30.6 million instructions for an update against 30.0 in the engine (`update-words` in `142-pane-compare.ts`).
+    25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and the pane's Metal layer are part of it.
+    Mixed text costs 57.7 against 56.0, and rows of one repeated character 4.0 against 5.6.
   - [ ] Slice 2: keep less than 36 MB for the [search of the rows in view](16-rebuild.md#terminal-backend) when every cell matches, without a second read of the newest page in each frame.
-  - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
+  - [ ] Slice 2: a hidden pane must come near the engine's memory: five hidden panes hold 180 MB after much changing text, against 92 MB in the engine.
+    Find what holds the difference with one and five panes, hidden for 3 and for 30 seconds.
   - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
@@ -150,8 +152,14 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
     Keep the original untagged records separate from the new comparison.
+  - [ ] Slice 9: on a quiet Mac, find out if a person gains from a pane that asks for a display refresh only when it wants another frame within one refresh.
+    Until then the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it stay.
+    One changed row 120 times a second costs 1.49 million instructions for each update against 1.33 in the engine; at 25 updates a second both cost 2.8.
+    The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
   - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
     In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
+    Measure the time of a frame, a picture and a shader, which slice 2 compared only by instructions:
+    `caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <folder> --engine .security-audit/takeover-1227/render-kept/engine-1.313`
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
@@ -192,10 +200,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
-  - [ ] Slice 2: memory returns after the last frame that uses a picture, and a 1 MB picture costs no more time than before that change.
-    Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
-    Keep a new allocator only if a quiet Mac shows a gain over the library's own.
-  - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
+  - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
+    It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
+    `caffeinate -di .security-audit/fleet-1229/reports/slice-2-allocator/run.sh <checkout> 5`
+  - [ ] Find what keeps 155 to 200 MB in the process after a shader of 40,000 terms, or accept it as a limit.
+    A normal shader leaves about 24 MB, and more shaders add nothing (`manyShadersInARowDoNotKeepMemory`).
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.

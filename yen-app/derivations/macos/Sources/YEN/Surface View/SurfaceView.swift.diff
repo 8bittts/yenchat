@@ -85,9 +85,7 @@
 @@ -526 +520 @@
 -                    .backport.pointerStyle(.link)
 +                    .pointerStyle(.link)
-@@ -536,0 +531,17 @@
-+            }
-+        }
+@@ -538,0 +533,41 @@
 +
 +        /// A `TextField` that reports its selection as a range of its text.
 +        private struct SelectionTextField: View {
@@ -103,7 +101,7 @@
 +                self.titleKey = titleKey
 +                self._text = text
 +                self._textSelection = selection
-@@ -537,0 +549,24 @@
++            }
 +
 +            var body: some View {
 +                TextField(
@@ -128,6 +126,7 @@
 +                    )
 +                )
 +            }
++        }
 @@ -541 +576 @@
 -    /// A surface is terminology in Ghostty for a terminal surface, or a place where a terminal is actually drawn
 +    /// A surface is terminology in YEN for a terminal surface, or a place where a terminal is actually drawn
@@ -235,70 +234,95 @@
 @@ -1005 +969 @@
 -                    .backport.pointerStyle(.link)
 +                    .pointerStyle(.link)
-@@ -1123,2 +1087,2 @@
+@@ -1073,0 +1038,12 @@
++    ) {
++        let requested = ContinuousClock.now
++        to.focusRequested = requested
++        moveFocus(to: to, from: from, delay: delay, requested: requested, isRetry: false)
++    }
++
++    private static func moveFocus(
++        to: SurfaceView,
++        from: SurfaceView?,
++        delay: TimeInterval?,
++        requested: ContinuousClock.Instant,
++        isRetry: Bool
+@@ -1097 +1073 @@
+-                moveFocus(to: to, from: from, delay: nextDelay)
++                moveFocus(to: to, from: from, delay: nextDelay, requested: requested, isRetry: true)
+@@ -1100,0 +1077,8 @@
++            // While this request waited for a window, a newer one can have given the keys to
++            // another surface of the same window. One for a surface that a zoom hides cannot.
++            // A caller's own delay is meant to run last.
++            if isRetry, let controller = window.windowController as? BaseTerminalController,
++               controller.surfaceTree.contains(where: { other in
++                   other !== to && other.window === window && other.focusRequested.map { $0 > requested } ?? false
++               }) { return }
++
+@@ -1123,2 +1107,2 @@
 -private struct GhosttySurfaceViewKey: EnvironmentKey {
 -    static let defaultValue: Ghostty.SurfaceView? = nil
 +private struct YENSurfaceViewKey: EnvironmentKey {
 +    static let defaultValue: YEN.SurfaceView? = nil
-@@ -1127 +1091 @@
+@@ -1127 +1111 @@
 -private struct GhosttyLastFocusedSurfaceKey: EnvironmentKey {
 +private struct YENLastFocusedSurfaceKey: EnvironmentKey {
-@@ -1130 +1094 @@
+@@ -1130 +1114 @@
 -    static let defaultValue: Weak<Ghostty.SurfaceView>? = nil
 +    static let defaultValue: Weak<YEN.SurfaceView>? = nil
-@@ -1134,3 +1098,3 @@
+@@ -1134,3 +1118,3 @@
 -    var ghosttySurfaceView: Ghostty.SurfaceView? {
 -        get { self[GhosttySurfaceViewKey.self] }
 -        set { self[GhosttySurfaceViewKey.self] = newValue }
 +    var yenSurfaceView: YEN.SurfaceView? {
 +        get { self[YENSurfaceViewKey.self] }
 +        set { self[YENSurfaceViewKey.self] = newValue }
-@@ -1139,3 +1103,3 @@
+@@ -1139,3 +1123,3 @@
 -    var ghosttyLastFocusedSurface: Weak<Ghostty.SurfaceView>? {
 -        get { self[GhosttyLastFocusedSurfaceKey.self] }
 -        set { self[GhosttyLastFocusedSurfaceKey.self] = newValue }
 +    var yenLastFocusedSurface: Weak<YEN.SurfaceView>? {
 +        get { self[YENLastFocusedSurfaceKey.self] }
 +        set { self[YENLastFocusedSurfaceKey.self] = newValue }
-@@ -1146,2 +1110,2 @@
+@@ -1146,2 +1130,2 @@
 -    func ghosttySurfaceView(_ surfaceView: Ghostty.SurfaceView?) -> some View {
 -        environment(\.ghosttySurfaceView, surfaceView)
 +    func yenSurfaceView(_ surfaceView: YEN.SurfaceView?) -> some View {
 +        environment(\.yenSurfaceView, surfaceView)
-@@ -1151,2 +1115,2 @@
+@@ -1151,2 +1135,2 @@
 -    func ghosttyLastFocusedSurface(_ surfaceView: Weak<Ghostty.SurfaceView>?) -> some View {
 -        environment(\.ghosttyLastFocusedSurface, surfaceView)
 +    func yenLastFocusedSurface(_ surfaceView: Weak<YEN.SurfaceView>?) -> some View {
 +        environment(\.yenLastFocusedSurface, surfaceView)
-@@ -1159,3 +1123,3 @@
+@@ -1159,3 +1143,3 @@
 -    var ghosttySurfaceView: Ghostty.SurfaceView? {
 -        get { self[FocusedGhosttySurface.self] }
 -        set { self[FocusedGhosttySurface.self] = newValue }
 +    var yenSurfaceView: YEN.SurfaceView? {
 +        get { self[FocusedYENSurface.self] }
 +        set { self[FocusedYENSurface.self] = newValue }
-@@ -1164,2 +1128,2 @@
+@@ -1164,2 +1148,2 @@
 -    struct FocusedGhosttySurface: FocusedValueKey {
 -        typealias Value = Ghostty.SurfaceView
 +    struct FocusedYENSurface: FocusedValueKey {
 +        typealias Value = YEN.SurfaceView
-@@ -1168,3 +1132,3 @@
+@@ -1168,3 +1152,3 @@
 -    var ghosttySurfacePwd: String? {
 -        get { self[FocusedGhosttySurfacePwd.self] }
 -        set { self[FocusedGhosttySurfacePwd.self] = newValue }
 +    var yenSurfacePwd: String? {
 +        get { self[FocusedYENSurfacePwd.self] }
 +        set { self[FocusedYENSurfacePwd.self] = newValue }
-@@ -1173 +1137 @@
+@@ -1173 +1157 @@
 -    struct FocusedGhosttySurfacePwd: FocusedValueKey {
 +    struct FocusedYENSurfacePwd: FocusedValueKey {
-@@ -1177,3 +1141,3 @@
+@@ -1177,3 +1161,3 @@
 -    var ghosttySurfaceCellSize: CGSize? {
 -        get { self[FocusedGhosttySurfaceCellSize.self] }
 -        set { self[FocusedGhosttySurfaceCellSize.self] = newValue }
 +    var yenSurfaceCellSize: CGSize? {
 +        get { self[FocusedYENSurfaceCellSize.self] }
 +        set { self[FocusedYENSurfaceCellSize.self] = newValue }
-@@ -1182 +1146 @@
+@@ -1182 +1166 @@
 -    struct FocusedGhosttySurfaceCellSize: FocusedValueKey {
 +    struct FocusedYENSurfaceCellSize: FocusedValueKey {

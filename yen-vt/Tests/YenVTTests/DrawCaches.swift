@@ -21,7 +21,7 @@ struct DrawStats: Sendable, Equatable {
 }
 
 struct RowKey: Hashable {
-    let id: [UInt64]
+    let id: UInt128
     let revision: UInt64
 }
 

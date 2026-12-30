@@ -24,7 +24,7 @@ struct InkFixture {
     func frame(decorated: Bool = false, width: Int? = nil) -> FrameModel {
         func row(_ text: String, _ id: UInt64) -> RowModel {
             let cells = text.map { CellModel(text: String($0), foreground: nil, background: nil, flags: 0, wide: 0) }
-            return RowModel(id: [id], revision: id, cells: cells, selection: nil)
+            return RowModel(id: UInt128(id), revision: id, cells: cells, selection: nil)
         }
         var line = row("g   ", 2)
         if decorated {

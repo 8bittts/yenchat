@@ -4,7 +4,15 @@ import Synchronization
 
 struct NoPaneDrawable: Error {}
 
-typealias MetalPaneOutput = PaneOutput<(any MTLTexture, any MTLCommandBuffer) throws -> Void>
+/// Where a finished frame goes.
+struct FrameDestination {
+    /// The texture that the display shows next.
+    let screen: (any MTLTexture)?
+    /// Copy the frame to the screen, unless it is there already, and show the screen.
+    let show: (_ frame: (any MTLTexture)?, any MTLCommandBuffer) throws -> Void
+}
+
+typealias MetalPaneOutput = PaneOutput<FrameDestination>
 
 extension MetalPaneOutput {
     /// Supply a fresh presenter on return. Acquire the drawable here and encode presentation
@@ -12,8 +20,8 @@ extension MetalPaneOutput {
     @discardableResult
     func show(presenter: GlyphPresenter, scale: Int, effects: PaneEffects? = nil,
               acquire: @escaping Acquire) -> RenderWorker.Draw {
-        show(scale: scale, acquire: acquire) { frame, scale, encode, complete in
-            try presenter.submit(frame, scale: scale, effects: effects, output: encode, complete: complete)
+        show(scale: scale, acquire: acquire) { frame, scale, destination, complete in
+            try presenter.submit(frame, scale: scale, effects: effects, output: destination, complete: complete)
         }
     }
 }
