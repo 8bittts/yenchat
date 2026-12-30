@@ -88,8 +88,8 @@ test(
 import os,pty,re,select,subprocess,sys,termios
 master,slave=pty.openpty()
 import fcntl,struct
-def resize(cols):
- fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",24,cols,0,0))
+def resize(cols, rows=24):
+ fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",rows,cols,0,0))
 prior=termios.tcgetattr(slave)
 resize(40)
 narrow=subprocess.run([sys.argv[1],"target","8333","1"],stdin=slave,stdout=slave,timeout=3)
@@ -97,6 +97,22 @@ assert narrow.returncode==1
 assert termios.tcgetattr(slave)==prior
 assert select.select([master],[],[],3)[0]
 assert b"52 columns" in os.read(master,4096)
+resize(49,17)
+resizing=subprocess.Popen([sys.argv[1],"target","0","2"],stdin=slave,stdout=slave)
+try:
+ assert not select.select([master],[],[],0.2)[0],"target rejected the provisional engine grid"
+ resize(120,36)
+ assert select.select([master],[],[],2)[0]
+ first=b""
+ while b"\x1b[0m" not in first:
+  assert select.select([master],[],[],1)[0],first
+  first+=os.read(master,4096)
+ assert first.count(b"\x1b[48;2;")==49
+ os.write(master,b"q")
+ assert resizing.wait(timeout=2)==0 and termios.tcgetattr(slave)==prior
+ while select.select([master],[],[],0)[0]: os.read(master,4096)
+finally:
+ if resizing.poll() is None: resizing.kill()
 resize(80)
 trial=0x800001
 p=subprocess.Popen([sys.argv[1],"target","8333",str(trial)],stdin=slave,stdout=slave)
