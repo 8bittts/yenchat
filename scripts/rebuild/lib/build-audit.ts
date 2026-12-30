@@ -393,8 +393,10 @@ function pathArgAt(
 		return { arg: { flag: a, value: args[i + 1] ?? "" }, consumed: 1 };
 	if (!a.startsWith("/")) return { arg: null, consumed: 0 };
 	const prev = args[i - 1] ?? "";
+	// `-l<name>` is complete; `-lto_library` alone of these takes a value.
+	const flagged = /^-(?!l(?!to_library$).)/.test(prev);
 	return {
-		arg: { flag: prev.startsWith("-") ? prev : "positional", value: a },
+		arg: { flag: flagged ? prev : "positional", value: a },
 		consumed: 0,
 	};
 }
