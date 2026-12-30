@@ -663,8 +663,6 @@ struct DirectWindowTests: DirectAppTests {
     @Test(arguments: [HostAction.closeWindow, .closeAllWindows, .closeTab(.other)])
     func aGroupClosedBeforeLayoutCannotLaunchItsSplit(_ action: HostAction) async throws {
         try configure()
-        // Closing all windows would record the closed ones for Undo as well.
-        dropPanes()
         let first = try await open(), second = try await tab(first), file = newFile()
         defer { close(first) }
         let manager = try #require(first.undoManager)
@@ -743,7 +741,7 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(controller) }
         let manager = try #require(controller.undoManager), delegate = try #require(NSApp.delegate as? AppDelegate)
         #expect(await until { controller.focusedSurface?.processExited == true && manager.groupingLevel == 0 })
-        dropPanes(except: controller)
+        dropKeptPanes(except: controller)
         try #require(await until { !app.needsConfirmQuit })
         weak var closed: YEN.SurfaceView?
         try await {
@@ -848,40 +846,40 @@ struct DirectWindowTests: DirectAppTests {
     @Test(arguments: Closed.allCases, ["50ms", "1h"])
     func whatIsClosedGivesItsTerminalsBack(_ closed: Closed, _ time: String) async throws {
         try configure("undo-timeout = \(time)")
-        let before = openTerminals()
+        try #require(await until { openTerminals() == 0 }, "Earlier tests hold \(openTerminals()) terminals")
         weak var last: TerminalController?
         do {
             let first = try await open(kept: false)
             last = first
-            #expect(await until { openTerminals() == before + 1 })
+            #expect(await until { openTerminals() == 1 })
             switch closed {
             case .pane:
                 let new = try await split(first)
-                #expect(await until { openTerminals() == before + 2 })
+                #expect(await until { openTerminals() == 2 })
                 try act(.closePane, in: new)
             case .tab:
                 let new = try await tab(first, kept: false)
-                #expect(await until { openTerminals() == before + 2 })
+                #expect(await until { openTerminals() == 2 })
                 try act(.closeTab(.this), in: new.focusedSurface)
             case .window:
                 _ = try await split(first)
-                #expect(await until { openTerminals() == before + 2 })
+                #expect(await until { openTerminals() == 2 })
                 try act(.closeWindow, in: first.focusedSurface)
             case .windowOfTabs:
                 _ = try await tab(first, kept: false)
-                #expect(await until { openTerminals() == before + 2 })
+                #expect(await until { openTerminals() == 2 })
                 try act(.closeWindow, in: first.focusedSurface)
             }
         }
         let left = closed == .pane || closed == .tab ? 1 : 0
         if time == "1h" {
             try await Task.sleep(for: .milliseconds(500))
-            #expect(openTerminals() == before + 2)
+            #expect(openTerminals() == 2)
             (NSApp.delegate as? AppDelegate)?.undoManager.removeAllActions()
         }
-        #expect(await until { openTerminals() == before + left }, "\(openTerminals() - before) terminals are open")
+        #expect(await until { openTerminals() == left }, "\(openTerminals()) terminals are open")
         if let last { close(last) }
-        #expect(await until { openTerminals() == before })
+        #expect(await until { openTerminals() == 0 })
     }
 
     @Test func aWindowOpensAtTheSizeOfTheScreenWhenMaximized() async throws {
@@ -1117,6 +1115,7 @@ struct DirectWindowTests: DirectAppTests {
         let screen = try #require(NSScreen.main), visible = screen.visibleFrame
         #expect(try act(.toggleQuickTerminal, in: pane))
         let quickly = delegate.quickController, window = try #require(quickly.window)
+        keep(quickly)
         defer { window.orderOut(nil) }
         #expect(await until { window.isVisible && window.level == .floating })
         #expect(quickly.focusedSurface?.surfaceModel is YEN.DirectSurface)
@@ -1152,6 +1151,7 @@ struct DirectWindowTests: DirectAppTests {
         let controller = try await open()
         defer { close(controller) }
         let quickly = try #require(NSApp.delegate as? AppDelegate).quickController
+        keep(quickly)
         let screens = NSScreen.screens, main = try #require(NSScreen.main), far = NSPoint(x: -99_999, y: -99_999)
         let onMain = NSPoint(x: main.frame.midX, y: main.frame.midY)
         let displayClass: AnyClass = try #require(object_getClass(NSScreen.self)), eventClass: AnyClass = try #require(object_getClass(NSEvent.self))

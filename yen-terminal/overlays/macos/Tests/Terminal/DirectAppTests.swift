@@ -8,6 +8,11 @@ import YenVT
 // A closed window that is gone can end the tool, as in the app's own test host.
 @MainActor private var retained: [NSWindowController] = []
 
+/// All processes of a Mac share 511 terminals, and `retained` holds the closed windows with their panes.
+@MainActor func dropKeptPanes(except controller: NSWindowController? = nil) {
+    for case let old as BaseTerminalController in retained where old !== controller { old.surfaceTree = .init() }
+}
+
 /// The delegate takes these only when the app launches.
 @MainActor private let requests: Void = {
     for (name, selector) in [(YEN.Notification.yenNewTab, "yenNewTab:"), (YEN.Notification.yenNewWindow, "yenNewWindow:"),
@@ -53,15 +58,11 @@ protocol DirectAppTests {
 extension DirectAppTests {
     static func testedApp() throws -> YEN.App {
         requests
+        dropKeptPanes()
         return try #require((NSApp.delegate as? AppDelegate)?.yen)
     }
 
     func keep(_ controller: NSWindowController) { retained.append(controller) }
-
-    /// The windows of the tests before are closed, but `retained` holds them and their panes.
-    func dropPanes(except controller: NSWindowController? = nil) {
-        for case let old as TerminalController in retained where old !== controller { old.surfaceTree = .init() }
-    }
 
     /// The panes that `body` makes run on YEN's own engine.
     func directly<Result>(_ body: () throws -> Result) rethrows -> Result {
@@ -124,8 +125,6 @@ extension DirectAppTests {
         tabs.forEach { $0.window?.close() }
         controller.window?.close()
         #expect(NSApp.windows.allSatisfy { $0.alphaValue == 0 && !$0.isKeyWindow } && !NSApp.isActive)
-        // `retained` keeps the controllers, and all processes of a Mac share 511 terminals.
-        ([controller] + tabs).forEach { $0.surfaceTree = .init() }
     }
 
     /// Replaces an AppKit method that the tool must not run or can not answer. The result puts it back.
