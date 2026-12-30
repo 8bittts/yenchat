@@ -10,7 +10,13 @@ import YenVT
 
 /// All processes of a Mac share 511 terminals, and `retained` holds the closed windows with their panes.
 @MainActor func dropKeptPanes(except controller: NSWindowController? = nil) {
-    for case let old as BaseTerminalController in retained where old !== controller { old.surfaceTree = .init() }
+    for case let old as BaseTerminalController in retained where old !== controller && !old.surfaceTree.isEmpty {
+        old.surfaceTree = .init()
+        // This window outlives its panes, and SwiftUI holds the last one until the window shows another.
+        if old is QuickTerminalController {
+            old.window?.contentView = TerminalViewContainer { TerminalView(yen: old.yen, viewModel: old, delegate: old) }
+        }
+    }
 }
 
 /// The delegate takes these only when the app launches.
