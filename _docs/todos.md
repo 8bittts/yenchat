@@ -146,8 +146,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
   - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory, also with hidden tabs, for stock Ghostty, an engine pane and the direct pane in one [quiet session](16-rebuild.md#quiet-session).
     The session also measures the last write, small PTY writes, and the time of a frame, a picture and a shader, which were compared only by instructions.
-    No window has run with `--engine-panes`, the hidden tabs or `146` yet, so run both with `--smoke` on the screen before the session.
-    Use the same private Developer ID verify copy of the direct ReleaseLocal build for rehearsal and measurement.
+    Rehearse `83 --engine-panes` with hidden tabs and `146` on screen before the full session.
   - [ ] Slice 9: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
     The time on a quiet Mac decides it (`update-words` and `update-mixed` in the comparison above), because instructions do not settle it any more.
     A screen of ordinary words, each row new, costs 30.6 million instructions for an update against 30.0 in the engine, and mixed text 57.7 against 56.0.
@@ -200,7 +199,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
   - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
     It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
-    The [quiet session](16-rebuild.md#quiet-session) runs the comparison from `.security-audit/fleet-1229/reports/slice-2-allocator`.
+    Run the allocator comparison in the [quiet session](16-rebuild.md#quiet-session).
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.

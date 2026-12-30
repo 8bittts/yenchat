@@ -42,6 +42,7 @@ Agent routing lives in `AGENTS.md`; this index follows the fleet documentation s
 | `.claude/README.md`                                                   | Slash-command index                                                                              |
 | `public/README.md`, `public/skills.md`                                | Note on the deployed `public/` tree, and a served article                                        |
 | `yen-pdfthumb/`, `yen-svgthumb/`, `yen-vidthumb/` (`README.md` each)  | Native thumbnail helpers for the file browser                                                    |
+| `yen-vt/README.md` | Direct pane package and its test requirements |
 | `yen-terminal/customizations/dmg-resources/README.md`                 | DMG background art; the layout rules are in `05-infrastructure.md`                               |
 | `_docs/_design/`                                                      | Design assets, indexed by `00-foundation.md`; not documentation                                  |
 | `content/blog/`                                                       | The published blog.yen.chat posts and proxy slug index ([10-gtm.md](10-gtm.md#blog-blogyenchat)) |

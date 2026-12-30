@@ -1452,14 +1452,16 @@ The copy has no secure timestamp and no notarization ticket, is uploaded nowhere
 
 Five runners measure what an app costs to ship and run.
 They hold no threshold; `rebuild/measurements/1.313.json` keeps the numbers of that release for context.
-The first three take one `--app` or more and compare the first with each other one, so give the candidate first, then 1.313, then stock Ghostty.
+Create each runner's `--work` directory outside the checkout before starting it.
+`80`, `83` and `84` compare the first `--app` with each subsequent app.
+`146` takes exactly two apps, YEN first and stock Ghostty second.
 `142-pane-compare.ts` compares one direct pane with one pane of the engine library.
 
 | Runner | Measures | Writes |
 |--------|----------|--------|
 | `80-app-size.ts` | The DMG, the app, its executable, frameworks, plug-ins and resources, and each bundled tool | `<dir>/size.json` |
 | `83-app-runtime.ts` | Launch to the first window and first prompt, a key-latency proxy, scroll throughput with sessions on and off in each pane style, a new pane to its first prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups, also with 4 hidden tabs | `<dir>/runtime.json` |
-| `146-key-screen.ts` | [Key to screen](09-quality.md#key-to-screen) in new windows, with a run that is one frame late as its control | `<dir>/keys.json` |
+| `146-key-screen.ts` | [Key to screen](09-quality.md#key-to-screen) in new windows, with a run that is one frame late as its control | `<dir>/keys.json` and, for a full run, `<dir>/control.json` |
 | `84-shell-startup.ts` | What the bundled shell scripts add to the first prompt of zsh and bash, with no window | `<dir>/shell.json` |
 | `142-pane-compare.ts` | Output of 5 kinds, small writes, the last write to its frame, key to frame, frame cost with CPU and GPU time, also with pictures and a shader, scrolling in a full history, the start of a pane, idle CPU and wakeups with 1 and 20 panes, and memory, with no window | `<dir>/pane.json` |
 
@@ -1467,11 +1469,12 @@ The first three take one `--app` or more and compare the first with each other o
 bun scripts/rebuild/80-app-size.ts --work <dir> --app <2.000> --dmg <its DMG> --app <1.313> --dmg <its DMG> --app <Ghostty.app>
 caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --engine-panes --app <Ghostty.app> --may-sign --verify-dir <folder-for-copy> [--smoke]
 caffeinate -di bun scripts/rebuild/146-key-screen.ts --work <dir> --app <2.000> --app <Ghostty.app> --may-sign --verify-dir <folder-for-copy> [--smoke]
-bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --engine-panes --app <Ghostty.app>
+bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <Ghostty.app>
 caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <dir> [--smoke]
 ```
 
-- The apps take turns in each round, and each one starts a round in turn; `83` and `84` add a first round that is not reported.
+- The apps take turns starting each round.
+  Full runs of `83`, `84` and `142` exclude the warm-up round from the results.
 - A record holds each run, the median and range, the load, the cores other work used, and the limiter of each number.
 - A comparison is `inconclusive` when the ranges overlap or a side names no limiter.
 - A record says `not a measurement` for a `--smoke` run, and for a run where other work used more than `--max-busy` cores (2 by default).
@@ -1479,23 +1482,26 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - `83` measures a YEN app as its verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
   Every number without a suffix has those settings.
 - The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
-- Use `--may-sign` only with approval for the Developer ID signature of the private verify copy.
-  Use the same `--verify-dir <folder>` for both smoke runs and the quiet session so all runs use one signed copy.
+- Agree on a time with the operator before any run that opens windows.
+  Use `--may-sign` only with approval for the private Developer ID [verify copy](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp) on the designated Mac.
+  For the first run, give `--verify-dir` a path that does not exist under an existing parent outside the checkout.
+  Keep the original app, `YENVerify.app` and `signed.json` unchanged and reuse the same directory for both smoke runs and the quiet session.
 - `--engine-panes` measures the first app of `83` twice, with `YENDirectPanes` on and off; `146` always does. Both sides run one copy.
 - `146` turns YEN's sessions off, because a stock Ghostty has none.
 - A print ends when the terminal answers a query sent after it, so output that sessions still hold counts as time.
-- The keys arrive through the app's scripting dictionary, so the key number leaves out the HID path, the window server and drawing.
+- `83` sends keys through the app's scripting dictionary, so its key latency excludes the HID path, the window server and drawing.
   Use the [numbered marker](09-quality.md#key-to-screen) separately to include the visible response.
 - The engine adds no shell integration to macOS's bash, so the bash panes of `83` have none; in `84` the startup file sources the app's script, as a user's does.
 
 `83` needs the operator at the Mac, signed in with the screen unlocked, and hands off.
 
-- Each launch opens a window in front, 5 for each YEN app and 2 for stock Ghostty in a round, and the run fails when anything covers that window, another window of the same app included.
+- With Automation access, each round launches six variants per YEN pane mode and three for stock Ghostty, including the hidden-tab runs.
+  Each launch opens a window in front and fails if another window covers it.
 - `83` marks the first-launch setup of 1.313 as done, because its setup window takes the focus and an unfocused terminal uses less memory and wakes less often.
 - Quit every YENVerify and Ghostty first; the run refuses to start while one runs.
 - A stock copy has the preference domain of the operator's own Ghostty, so `83` saves that domain and puts it back after each launch.
 - macOS lets the terminal control an app only after the operator allows it, and `83` raises that question only with `--allow`, which starts each app once before the runs and ends at a refusal.
-  Without `--allow`, an app without the permission gets no key latency, no new-pane time and no 10-pane memory, and an `ABSENT` line names each one.
+  Without permission, `83` skips the bash and hidden-tab launches and reports missing measurements with `ABSENT` lines.
   To measure them, the operator runs `83` with `--allow` and answers macOS.
 - Control-C ends the copy and puts the preferences back before the runner exits.
 
@@ -1507,6 +1513,7 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
   Frame pacing in a shown window stays a hands-on check.
 - The cost of drawing is per change of the program and the cost of scrolling is per scroll event, not per frame, because the engine also draws refreshes without a change.
   Both sides must get the same number of events.
+  Both sides wait 20 ms after each paint change and scroll event so a 60 Hz display can refresh between events.
 - Each cost has a count of instructions (`-minstr`, in millions) beside its CPU time.
   On a busy Mac only the instructions compare two builds, and a run that skips frames still changes them, so a full run is refused when a side draws less than 0.9 frames for each event.
 - `update-all` repeats one character, which hits every shortcut of a layout; `update-words` is the cost of ordinary text.
@@ -1534,17 +1541,35 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 ### Quiet session
 
 `147-quiet-session.ts` runs every timing that needs a quiet Mac: `83` and `146` with their windows, then `142` and the comparison of the two memory allocators without one.
-It needs a `ReleaseLocal` app with direct panes, the stock Ghostty of [the text comparison](#text-against-stock-ghostty), and a library release.
+Use a clean checkout with the [comparison inputs](#run-the-comparison), [shader library](#custom-shaders) and stock Ghostty from [the text comparison](#text-against-stock-ghostty).
+Keep exactly one XCFramework archive in the release directory.
+Use the same release for the `ReleaseLocal` app with direct panes and the session.
 Build the comparison app with `bun scripts/rebuild/54-tracked-build.ts --config ReleaseLocal --action build --work <new-folder> --vt-release <release-folder> --direct-panes`.
 This scratch build links the optimized pane and YENKit into one executable.
 Each renderer keeps its own dependencies, and the private copy needs no separate signature for a pane library.
-The build and the runners check the executable for both renderers and reject external libraries.
+The build and the runners check the executable for both renderers and reject external pane libraries.
+
+Supply the allocator comparison separately with `--allocator`.
+Its directory holds `run.sh`, `main.swift`, `shm.c` and `shm.h`.
+The script resolves the XCFramework archive relative to its own directory, independently of `--release`.
+Check that it reads the same verified archive on the test Mac.
+
+Use a separate `--work` directory outside the checkout for each rehearsal, dry run and full session.
+`147` creates its directory and checks that the checkout is clean before measuring.
+Use `caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --check` to verify the Mac and the terminal's [screen recording and event posting access](09-quality.md#key-to-screen).
+It does not check the measurement inputs or Automation access.
+With the operator present, rehearse [`83` and `146`](#acceptance-budgets) with `--smoke` and the same private verify copy.
+Use `--allow` on `83` for the Automation prompt.
+`147` rejects `--smoke` and takes `--dry` to preview the steps with stand-ins.
 
 ```bash
 caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <YEN.app> --reference <Ghostty.app> --release <libghostty-vt release> --allocator <folder> --may-sign --verify-dir <folder-for-copy>
 ```
 
-- Before and after each part it requires mains power, a cool Mac, one awake display in an unchanged mode, no simulator, virtual machine, agent, build tool or measured app, and at most 2 cores of other work.
+- Before and after each part the Mac must be cool, on mains power and out of Low Power Mode.
+  Only the built-in display may be connected, awake and in the same mode throughout.
+  Quit simulators, virtual machines, agents and measured apps, and wait for builds to end.
+  The default limit for other work is 2 cores.
   `lib/quiet-mac.ts` owns these checks.
 - It stops with the reason and closes nothing, changes no setting and empties no cache. Only its first part lets macOS ask for the permission to control the measured apps.
 - During every part it stops at once when the screen locks, the display goes dark, the Mac sleeps, or somebody uses the keyboard or the pointer 30 seconds after "You can leave now".
@@ -1556,8 +1581,8 @@ caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <Y
   The runner waits for a fresh screen reading after each host check, both before starting a part and before saving its result.
   A part that fails on a quiet Mac stays open, and the next one still runs.
   On resume, the runner checks the required files and the log against the saved digests and reads the receipt again.
-- The same command keeps finished parts and starts an open one anew. Another app, library, commit, macOS or number of runs needs a new folder.
-- `--check` only says whether the Mac is ready. `--dry` goes through every part with a stand-in that starts no app.
+- Resume on the same Mac with the same command to keep finished parts and restart open ones.
+  Use a new folder if the app, library, commit, macOS build, allocator, verify directory or run count changes.
 
 For the person at the Mac:
 
