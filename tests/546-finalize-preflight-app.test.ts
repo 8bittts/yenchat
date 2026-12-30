@@ -53,22 +53,25 @@ function git(...args: string[]): string {
 	return r.stdout.trim();
 }
 
-const plist = (changes: Record<string, string> = {}) => {
-	const values = {
+const SPARKLE = `${APP}/Contents/Frameworks/Sparkle.framework/Versions/B`;
+const putPlist = (path: string, values: Record<string, string>) => {
+	const rows = Object.entries(values)
+		.map(([key, value]) => `<key>${key}</key><string>${value}</string>`)
+		.join("");
+	put(
+		path,
+		`<?xml version="1.0"?><plist version="1.0"><dict>${rows}</dict></plist>\n`,
+	);
+};
+const plist = (changes: Record<string, string> = {}) =>
+	putPlist(`${APP}/Contents/Info.plist`, {
+		CFBundleDevelopmentRegion: "en",
 		CFBundleShortVersionString: "2.000",
 		CFBundleVersion: "2000",
 		SUPublicEDKey: KEY,
 		YENCommit: commit.slice(0, 7),
 		...changes,
-	};
-	const rows = Object.entries(values)
-		.map(([key, value]) => `<key>${key}</key><string>${value}</string>`)
-		.join("");
-	put(
-		`${APP}/Contents/Info.plist`,
-		`<?xml version="1.0"?><plist version="1.0"><dict>${rows}</dict></plist>\n`,
-	);
-};
+	});
 
 function putRequiredPaths() {
 	const entries = readFileSync(
@@ -150,11 +153,16 @@ beforeEach(() => {
 	putRequiredPaths();
 	for (const name of ["zmx", "yazi"])
 		put(`${APP}/Contents/Resources/bin/${name}`, "x\n", 0o755);
-	put(
-		`${APP}/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle`,
-		"x\n",
-		0o755,
-	);
+	put(`${SPARKLE}/Sparkle`, "x\n", 0o755);
+	for (const folder of [
+		"Resources",
+		"Updater.app/Contents",
+		"XPCServices/Downloader.xpc/Contents",
+		"XPCServices/Installer.xpc/Contents",
+	])
+		putPlist(`${SPARKLE}/${folder}/Info.plist`, {
+			CFBundleDevelopmentRegion: "en",
+		});
 	put(`${APP}/Contents/MacOS/yen`, "x\n", 0o755);
 	plist();
 }, 60_000);
@@ -223,6 +231,15 @@ describe("the first finalize phase", () => {
 	test("refuses an app with a set-user-id file", () => {
 		put(`${APP}/Contents/Resources/lib/data`, "x\n", 0o4644);
 		refused("mode or access list: Contents/Resources/lib/data");
+	});
+
+	test("refuses an app that macOS would show in more than English", () => {
+		const german = `${SPARKLE}/Resources/de.lproj`;
+		put(`${german}/Sparkle.strings`, "x\n");
+		refused(`not in English alone: ${german.slice(APP.length + 1)}`);
+		rmSync(at(german), { recursive: true });
+		plist({ CFBundleDevelopmentRegion: "de" });
+		refused("not in English alone: Contents/Info.plist");
 	});
 
 	test("refuses an app of another version", () => {
