@@ -234,7 +234,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Decide whether a closing pane should end the input of a program that ignores the hangup before it kills it.
   Such a program once finished in 0.46 seconds when it saved at the end of its input; now it sees no end and gets SIGKILL after 2 seconds.
   Ghostty gives it no end either, but waits without limit.
-  `revoke` on the terminal keeps its number and ends the input, but it hung while a program was still writing.
+  Never use `revoke` on the terminal for it: with a program that was still writing, it froze every new terminal of the Mac for 9 minutes, and `tests/735` refuses it.
 - [ ] Slice 9: run `sudo` with a program as a pane's own command, close the pane, and check that the program ends and the next pane keeps its terminal.
   YEN may not kill a child of another user, and no test can start one without a password.
 - [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
