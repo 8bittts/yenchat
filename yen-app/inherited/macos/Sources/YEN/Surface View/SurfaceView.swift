@@ -1036,6 +1036,18 @@ extension YEN {
         from: SurfaceView? = nil,
         delay: TimeInterval? = nil
     ) {
+        let requested = ContinuousClock.now
+        to.focusRequested = requested
+        moveFocus(to: to, from: from, delay: delay, requested: requested, isRetry: false)
+    }
+
+    private static func moveFocus(
+        to: SurfaceView,
+        from: SurfaceView?,
+        delay: TimeInterval?,
+        requested: ContinuousClock.Instant,
+        isRetry: Bool
+    ) {
         // The whole delay machinery is a bit of a hack to work around a
         // situation where the window is destroyed and the surface view
         // will never be attached to a window. Realistically, we should
@@ -1058,9 +1070,17 @@ extension YEN {
             // If the callback runs before the surface is attached to a view
             // then the window will be nil. We just reschedule in that case.
             guard let window = to.window else {
-                moveFocus(to: to, from: from, delay: nextDelay)
+                moveFocus(to: to, from: from, delay: nextDelay, requested: requested, isRetry: true)
                 return
             }
+
+            // While this request waited for a window, a newer one can have given the keys to
+            // another surface of the same window. One for a surface that a zoom hides cannot.
+            // A caller's own delay is meant to run last.
+            if isRetry, let controller = window.windowController as? BaseTerminalController,
+               controller.surfaceTree.contains(where: { other in
+                   other !== to && other.window === window && other.focusRequested.map { $0 > requested } ?? false
+               }) { return }
 
             // If we had a previously focused node and its not where we're sending
             // focus, make sure that we explicitly tell it to lose focus. In theory
