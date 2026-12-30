@@ -29,6 +29,7 @@ import { type DebugLink, vtConditions } from "./lib/vt-debug";
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 export const SUITES = [
+	"Tests/Terminal/DirectMemoryTests.swift",
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
 	"Tests/Terminal/DirectWindowTests.swift",

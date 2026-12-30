@@ -247,7 +247,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
   Reject new private reports and keep ambiguous or missing evidence open.
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
-- [ ] Repeat all four leak checks in group 6a on the matching Debug build.
+- [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
@@ -258,7 +258,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   - key bindings: the keys that no pane takes;
   - speed and memory: every number against stock Ghostty.
 - [ ] Before direct panes become the default, finish the planned rewrites with a gap: `ConfigTests`, `KeyboardShortcutTranslationTests`, the inspector's window, the 15 shortcuts of the app's own menu commands and the 3 palette rows.
-- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only 4 suites on them.
+- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only its own suites on them.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
 - [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.

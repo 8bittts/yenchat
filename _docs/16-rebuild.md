@@ -959,8 +959,9 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
+`DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
-Run these four suites without launching the app or using the screen:
+Run these suites without launching the app or using the screen:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
@@ -1677,6 +1678,7 @@ bun scripts/rebuild/127-window-checks.ts --check
   `5d` also refuses to start outside a virtual Mac, because the app puts each command on the clipboard for a moment and a restore can lose what was there; the row is in [the sitting](#one-sitting-at-the-guests-screen).
   `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives, and none of its `ssh` calls adds a key to the operator's known hosts.
 - `6a` runs `leaks` on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
+  `DirectMemoryTests` asks the same of direct panes in a test tool; only `6a` covers an app that was launched and is in front.
   `6c` reads the `footprint` of the shipped code after each of 6 equal rounds: caches fill in the first ones, and a leak goes on in the last ones.
   The last 3 readings must rise by less than 1 page of memory for each cycle between them.
 - `5g` and `8` look from outside at 5 rows that a native test proves too.
