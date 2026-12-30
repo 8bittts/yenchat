@@ -352,6 +352,16 @@ describe("the command", () => {
 		return keys;
 	}
 
+	test("a request for smoke cannot schedule full measurements", () => {
+		for (const flags of [["--dry", "--runs", "5"], []]) {
+			const work = mkdtempSync(join(scratch, "smoke-"));
+			const trial = command("--smoke", ...flags, "--work", work);
+			expect(trial.status).toBe(1);
+			expect(trial.stderr).toContain("--dry");
+			expect(readdirSync(work)).toEqual([]);
+		}
+	});
+
 	test("the key result requires the one-frame control to measure slower", () => {
 		const keys = keyStep();
 		const ran =
