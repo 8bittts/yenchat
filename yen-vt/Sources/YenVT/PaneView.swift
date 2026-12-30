@@ -266,6 +266,8 @@ public final class PaneView: NSView {
     }
 
     private func updateFit() throws {
+        // A fit that fails leaves no worker, so the last frame is all that a visible pane has.
+        if display != nil, bounds.width > 0, bounds.height > 0, !isHiddenOrHasHiddenAncestor { screenLayer.show(true) }
         do {
             if let physical { try fitPhysical(scale: display?.scale ?? deferredScale ?? physical.font.displayScale) }
             try installSurface()
@@ -316,7 +318,6 @@ public final class PaneView: NSView {
     private func installSurface() throws {
         guard bounds.width > 0, bounds.height > 0 else { return collapseSurface() }
         guard let layer, let display, !isHiddenOrHasHiddenAncestor else { return hideSurface() }
-        screenLayer.show(true)
         guard deferredScale == nil else { return waitForRelease() }
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
