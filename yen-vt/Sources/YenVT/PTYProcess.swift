@@ -718,7 +718,8 @@ final class PTYProcess: @unchecked Sendable {
                 default: stopWaitingForChild()
                 }
             }
-            usleep(10_000)
+            // A job that writes on fills the output again between two flushes.
+            usleep(Date() < deadline ? 10_000 : 500)
         }
     }
 }
