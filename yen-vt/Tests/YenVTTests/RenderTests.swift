@@ -158,6 +158,20 @@ struct RenderHoldTests {
         #expect(after.text[0] == "half-done")
     }
 
+    // No host shows a hold, so a synchronized update wakes no host queue.
+    @Test func aSynchronizedUpdateTellsTheHostNothing() throws {
+        let recorder = EventRecorder()
+        let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 4, holdTimeout: 30, recorder: recorder)
+        defer { pane.close() }
+        pane.writeOutput("before")
+        let earlier = recorder.events
+        pane.writeOutput("\(esc)[?2026h")
+        try #require(pane.renderHoldActive)
+        pane.writeOutput("\(esc)[?2026l")
+        try #require(!pane.renderHoldActive)
+        #expect(recorder.events == earlier)
+    }
+
     // Negative control: without the hold callback the half-written frame shows.
     @Test func negativeControlNoCallbackShowsHalfFrame() throws {
         var switches = PaneTestSwitches()

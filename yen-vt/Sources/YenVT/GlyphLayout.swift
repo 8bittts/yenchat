@@ -22,11 +22,14 @@ struct GlyphQuad {
             color: .init(color.r, color.g, color.b, 2))
     }
 
-    static func glyph(_ tile: GlyphTile, at x: Int, _ y: Int, color: RGB) -> Self {
+    /// Whether the glyph has its own colors, which no opacity or contrast changes.
+    var isIntrinsic: Bool { color.w == 1 }
+
+    /// The tile in its cell, without a color.
+    static func glyph(_ tile: GlyphTile) -> Self {
         Self(
-            rect: .init(Int32(x + tile.dx), Int32(y + tile.dy), Int32(tile.width), Int32(tile.height)),
-            origin: .init(Int32(tile.x), Int32(tile.y)),
-            color: .init(color.r, color.g, color.b, tile.intrinsicColor ? 1 : 0))
+            rect: .init(Int32(tile.dx), Int32(tile.dy), Int32(tile.width), Int32(tile.height)),
+            origin: .init(Int32(tile.x), Int32(tile.y)), color: .init(0, 0, 0, tile.intrinsicColor ? 1 : 0))
     }
 
     var rect: SIMD4<Int32>
@@ -35,6 +38,20 @@ struct GlyphQuad {
     var opacity: UInt8 = 255
     /// The background under text, which weighs its coverage in a corrected linear blend.
     var paper = RGB(0, 0, 0)
+
+    /// The rows that the quad and `ink` reach, counted from the row of the quad.
+    func ink(_ height: Int32, with ink: ClosedRange<Int>) -> ClosedRange<Int> {
+        let bottom = rect.y + rect.w
+        guard rect.y < 0 || bottom > height else { return ink }
+        return min(ink.lowerBound, rect.y < 0 ? Int((rect.y - height + 1) / height) : 0)...max(ink.upperBound, Int((bottom - 1) / height))
+    }
+
+    func moved(right: Int32, up: Int32) -> GlyphQuad {
+        var quad = self
+        quad.rect.x += right
+        quad.rect.y -= up
+        return quad
+    }
 
     func placed(at offset: Int) -> GlyphQuad {
         var quad = self
@@ -78,6 +95,21 @@ struct GlyphLayout {
         var backgrounds = [GlyphQuad]()
         var glyphs = [(column: Int, quad: GlyphQuad)]()
         var ink = 0...0
+        /// The background and the opacity of the next ink.
+        var paper = RGB(0, 0, 0), opacity: UInt8 = 255
+        /// Set when text must stay readable.
+        let contrast: PaintSettings?
+
+        init(_ paint: PaintSettings) { contrast = paint.minimumContrast > 1 ? paint : nil }
+
+        private mutating func put(_ quad: GlyphQuad, at column: Int, drawn: Bool = false) {
+            var quad = quad
+            if !quad.isIntrinsic {
+                (quad.opacity, quad.paper) = (opacity, paper)
+                if !drawn, let contrast { quad.contrast(with: paper, by: contrast) }
+            }
+            glyphs.append((column, quad))
+        }
 
         func extent(at row: Int) -> ClosedRange<Int> {
             (row + ink.lowerBound)...(row + ink.upperBound)
@@ -93,7 +125,7 @@ struct GlyphLayout {
 
         /// A line that can leave its cell.
         mutating func line(_ rows: Range<Int>, at column: Int, x: Int, cells: Int = 1, font: PhysicalFont, color: RGB) {
-            glyphs.append((column, .fill(x, rows.lowerBound, cells * font.width, rows.count, color)))
+            put(.fill(x, rows.lowerBound, cells * font.width, rows.count, color), at: column)
             ink = min(ink.lowerBound, rows.lowerBound < 0 ? -1 : 0)...max(ink.upperBound, rows.upperBound > font.height ? 1 : 0)
         }
 
@@ -106,21 +138,32 @@ struct GlyphLayout {
             let upper = max(0, y - thickness)
             let lower = y + thickness
             let end = min(limit, lower + thickness)
-            glyphs.append((column, .fill(x, upper, width, thickness, color)))
-            if lower < end {
-                glyphs.append((column, .fill(x, lower, width, end - lower, color)))
-            }
+            put(.fill(x, upper, width, thickness, color), at: column)
+            if lower < end { put(.fill(x, lower, width, end - lower, color), at: column) }
             if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
         }
 
-        mutating func text(_ tiles: GlyphPage.Glyphs, at column: Int, x: Int, height h: Int, color: RGB) {
-            tiles.forEach { tile in
-                let y = tile.dy
-                let lo = min(ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
-                let hi = max(ink.upperBound, (y + tile.height - 1) / h)
-                ink = lo...hi
-                glyphs.append((column, .glyph(tile, at: x, 0, color: color)))
+        mutating func text(_ tiles: GlyphPage.Glyphs, at column: Int, x: Int, height: Int, color: RGB, drawn: Bool = false) {
+            for tile in tiles { text(.glyph(tile), at: column, x: x, height: height, color: color, drawn: drawn) }
+        }
+
+        /// `drawn` text is a shape that fills its cell, so it keeps its color.
+        mutating func text(_ glyph: GlyphQuad, at column: Int, x: Int, height: Int, color: RGB, drawn: Bool) {
+            ink = glyph.ink(Int32(height), with: ink)
+            var quad = glyph
+            quad.rect.x += Int32(x)
+            (quad.color.x, quad.color.y, quad.color.z) = (color.r, color.g, color.b)
+            put(quad, at: column, drawn: drawn)
+        }
+
+        /// The plain run that the reader found, without a decoration and on the pane's own background.
+        mutating func plain(_ tiles: GlyphPage.TileReader, width: Int, height: Int, color: RGB) throws {
+            let color = SIMD4(color.r, color.g, color.b, 0), opacity = opacity, paper = paper
+            let reached = try tiles.readPlain(width: width, height: Int32(height), into: &glyphs) { quad in
+                quad.color |= color
+                if !quad.isIntrinsic { (quad.opacity, quad.paper) = (opacity, paper) }
             }
+            ink = min(ink.lowerBound, reached.lowerBound)...max(ink.upperBound, reached.upperBound)
         }
 
         mutating func compose(_ composed: ComposedText, in frame: FrameModel, page: GlyphPage) throws {
@@ -142,7 +185,7 @@ struct GlyphLayout {
                                     Int32(patterns.pitch + strip.spill), Int32(strip.rows.count))
             let quad = GlyphQuad(rect: rect, origin: .init(0, Int32(strip.rows.lowerBound)),
                                  color: .init(color.r, color.g, color.b, GlyphQuad.pattern))
-            glyphs.append((column, quad))
+            put(quad, at: column)
             include(top: strip.top, rows: strip.rows.count, height: height)
         }
 
@@ -150,7 +193,7 @@ struct GlyphLayout {
             let rows = wave.coverage.count / wave.pitch
             let rect = SIMD4<Int32>(Int32(x - wave.padding), Int32(wave.top), Int32(wave.pitch), Int32(rows))
             let quad = GlyphQuad(rect: rect, origin: .zero, color: .init(color.r, color.g, color.b, GlyphQuad.curl))
-            glyphs.append((column, quad))
+            put(quad, at: column)
             include(top: wave.top, rows: rows, height: height)
         }
 
@@ -183,133 +226,144 @@ struct GlyphLayout {
         let canReuse =
             old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
             && old?.paint == frame.paint && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
-        var positions = [[UInt64]: Int]()
-        if canReuse, let old {
-            for (index, line) in old.lines.enumerated() { positions[line.id] = index }
+        // A look into `prior` for each row would copy its frame each time.
+        let oldLines = canReuse ? old?.lines ?? [] : [], oldRows = prior?.layout ?? [], oldComposed = prior?.composed?.row
+        let oldSplit = old?.cursor.flatMap { cursor in
+            old.flatMap { $0.lines.indices.contains(cursor.y) ? GlyphRun.split($0, row: cursor.y) : nil }.map { (cursor.y, $0) }
         }
-        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
-                             physical: page.physical)
+        let sameColors = old?.selectionColors == frame.selectionColors, full = frame.dirty == "full"
+        var positions = RowFinder(oldLines)
+        let font = page.physical
+        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont, physical: font)
         let composed = ComposedText(frame)
         self.composed = composed
         var shaped = 0
         var built = [Row]()
+        built.reserveCapacity(frame.lines.count)
         var patterns = prior?.patterns
         var curl = prior?.curl
         for (row, line) in frame.lines.enumerated() {
             // The viewport cursor breaks runs even when terminal visibility or blinking hides its paint.
             let split = GlyphRun.split(frame, row: row)
-            if let prior, let index = positions[line.id], composed?.row != row, prior.composed?.row != index,
-               split == GlyphRun.split(prior.frame, row: index) {
-                let before = prior.frame.lines[index]
-                let samePaint = line.selection == nil || prior.frame.selectionColors == frame.selectionColors
-                if samePaint, before.selection == line.selection,
-                   before.highlights == line.highlights, Self.sameCells(before, line, full: frame.dirty == "full") {
-                    built.append(prior.layout[index])
-                    continue
-                }
+            if let index = positions.index(of: line.id), composed?.row != row, oldComposed != index,
+               split == (oldSplit?.0 == index ? oldSplit?.1 : nil), sameColors || line.selection == nil,
+               oldLines[index].selection == line.selection, oldLines[index].highlights == line.highlights,
+               Self.sameCells(oldLines[index], line, full: full) {
+                built.append(oldRows[index])
+                continue
             }
             shaped += 1
-            built.append(try Self.shape(frame, row, page, cursor: split, composed: composed?.row == row ? composed : nil,
+            built.append(try Self.shape(frame, row, page, font: font, cursor: split, composed: composed?.row == row ? composed : nil,
                                         patterns: &patterns, curl: &curl))
         }
         self.patterns = patterns
         self.curl = curl
         shapedRows = shaped
         layout = built
+        let oldCursor = prior?.cursor
         rows = frame.rowsToDraw(after: old) { [cursor] _, row in
             let now = built[row].damage(at: row, height: h, cursor: cursor)
-            guard let prior else { return now }
-            let then = prior.layout[row].damage(at: row, height: h, cursor: prior.cursor)
+            guard oldRows.indices.contains(row) else { return now }
+            let then = oldRows[row].damage(at: row, height: h, cursor: oldCursor)
             return min(now.lowerBound, then.lowerBound)...max(now.upperBound, then.upperBound)
         }
     }
 
     private static func sameCells(_ lhs: RowModel, _ rhs: RowModel, full: Bool) -> Bool {
         if !full && lhs.revision == rhs.revision { return true }
-        // Scrolling can refresh every revision. Canonically equivalent strings can shape differently.
-        return lhs.cells.elementsEqual(rhs.cells) { a, b in
-            a == b && a.text.utf8.elementsEqual(b.text.utf8)
-        }
+        // Scrolling can refresh every revision.
+        return lhs.cells.elementsEqual(rhs.cells) { $0.looksLike($1) }
     }
 
-    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?, composed: ComposedText?,
+    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, font physical: PhysicalFont?,
+                              cursor: Int?, composed: ComposedText?,
                               patterns: inout UnderlinePatterns?, curl: inout CurlyUnderline?) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
-        var result = Row()
-        let line = frame.lines[row]
-        let substitutions = page.substitutions(line, cursor: cursor)
-        let physical = page.physical
+        let line = frame.lines[row], cells = line.cells, paint = frame.paint
+        let shaped = page.substitutions(line, cursor: cursor)
+        var tiles = page.glyphs(of: shaped)
+        let paper = paint.paper(frame.background, alpha: 0, over: frame.background)
+        var result = Row(paint)
+        result.glyphs.reserveCapacity(tiles.count)
         // The reference keeps text steady under SGR 5. Only the cursor blinks.
         let decorations: UInt16 = physical == nil ? 0
             : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink | StyleBit.faint
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
-        for (col, cell) in line.cells.enumerated() where composed?.columns.contains(col) != true {
-            let underline = StyleBit.underline(cell.flags)
-            guard cell.flags & ~supported == 0, underline <= 5 else {
+        let marked = line.selection != nil || !line.highlights.isEmpty, faint = paint.faintAlpha
+        let quick = StyleBit.bold | StyleBit.italic | StyleBit.faint | StyleBit.blink
+        let looksAtEach = physical == nil || marked || composed != nil || result.contrast != nil
+        var next = 0
+        while next < cells.count {
+            let col = next
+            next += 1
+            if composed?.columns.contains(col) == true { continue }
+            let flags = cells[col].flags, underline = StyleBit.underline(flags)
+            guard flags & ~supported == 0, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
             }
             // A late presentation selector can give the spacer its own background and decorations.
-            let tail = cell.wide == 2
-            let owner = cell.leadingColumn(col)
-            let x = col * w
-            let mark = line.mark(owner)
-            let (fg, bg) = cell.colors(in: frame, mark: mark)
-            let cover = frame.paint.alpha(of: cell, mark: mark)
-            // A later frame can place an image behind this cached row, even under a cell matching the backdrop.
-            if cover > 0 {
-                var fill = GlyphQuad.fill(x, 0, w, h, bg)
-                fill.opacity = cover
-                result.backgrounds.append(fill)
+            let owner = cells[col].leadingColumn(col), x = col * w
+            let mark = marked ? line.mark(owner) : nil
+            var fg = cells[col].foreground ?? frame.foreground
+            result.paper = paper
+            result.opacity = flags & StyleBit.faint != 0 ? faint : 255
+            // All cells of a run have one ink, so a plain one needs no look at each cell.
+            let plain = !looksAtEach && flags & ~quick == 0 ? tiles.plainCells(from: col) : 0
+            if plain > 0, cells[col..<col + plain].allSatisfy({ $0.background == nil }) {
+                try result.plain(tiles, width: w, height: h, color: fg)
+                next = col + plain
+                continue
             }
-            if cell.flags & StyleBit.invisible != 0 { continue }
-            let firstInk = result.glyphs.count
-            let paper = frame.paint.paper(bg, alpha: cover, over: frame.background)
-            let color = cell.underlineColor ?? fg
-            if underline == 1, let physical {
-                result.line(physical.underline, at: owner, x: x, font: physical, color: color)
-            } else if underline == 2, let physical {
-                result.doubleUnderline(at: owner, x: x, font: physical, color: color)
-            } else if underline == 3, let physical {
-                let wave = try curl ?? CurlyUnderline(physical)
-                curl = wave
-                result.curly(wave, at: owner, x: x, height: h, color: color)
-            } else if underline == 4 || underline == 5, let physical {
-                let strips = try patterns ?? UnderlinePatterns(physical)
-                patterns = strips
-                result.segmented(underline == 4 ? strips.dots : strips.dashes, in: strips,
-                                 at: owner, x: x, height: h, color: color)
+            if mark != nil || cells[col].background != nil || flags & StyleBit.inverse != 0 {
+                let colors = cells[col].colors(in: frame, mark: mark), cover = paint.alpha(of: cells[col], mark: mark)
+                fg = colors.foreground
+                // A later frame can place an image behind this cached row, even under a cell matching the backdrop.
+                if cover > 0 {
+                    var fill = GlyphQuad.fill(x, 0, w, h, colors.background)
+                    fill.opacity = cover
+                    result.backgrounds.append(fill)
+                }
+                result.paper = paint.paper(colors.background, alpha: cover, over: frame.background)
             }
-            if cell.flags & StyleBit.overline != 0, let physical {
+            if flags & StyleBit.invisible != 0 { continue }
+            if underline != 0, let physical {
+                let color = cells[col].underlineColor ?? fg
+                switch underline {
+                case 1: result.line(physical.underline, at: owner, x: x, font: physical, color: color)
+                case 2: result.doubleUnderline(at: owner, x: x, font: physical, color: color)
+                case 3:
+                    let wave = try curl ?? CurlyUnderline(physical)
+                    curl = wave
+                    result.curly(wave, at: owner, x: x, height: h, color: color)
+                default:
+                    let strips = try patterns ?? UnderlinePatterns(physical)
+                    patterns = strips
+                    result.segmented(underline == 4 ? strips.dots : strips.dashes, in: strips,
+                                     at: owner, x: x, height: h, color: color)
+                }
+            }
+            if flags & StyleBit.overline != 0, let physical {
                 result.line(physical.overline, at: owner, x: x, font: physical, color: fg)
             }
-            let text = result.glyphs.count
+            let content = cells[col].content
             // The library places the parts of an image that placeholder cells ask for.
-            let placeholder = cell.text.unicodeScalars.first == "\u{10EEEE}"
-            if !tail && !placeholder && !cell.text.isEmpty && cell.text != " " {
-                let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
-                                             wide: cell.wide == 1)
-                result.text(glyphs, at: col, x: x, height: h, color: fg)
+            if cells[col].wide != 2, !content.isBlank, content.scalar != RunSplitter.placeholder {
+                let drawn = PaintSettings.isDrawn(content.scalar)
+                if shaped.decided?.contains(col) ?? true {
+                    try tiles.read(col) { result.text($0, at: col, x: x, height: h, color: fg, drawn: drawn) }
+                } else {
+                    result.text(try page.glyphs(cells[col].text, flags: flags, wide: cells[col].wide == 1), at: col, x: x,
+                                height: h, color: fg, drawn: drawn)
+                }
             }
-            let drawn = PaintSettings.isDrawn(cell.text) ? text..<result.glyphs.count : text..<text
-            if cell.flags & StyleBit.strikethrough != 0, let physical {
+            if flags & StyleBit.strikethrough != 0, let physical {
                 result.line(physical.strike, at: owner, x: x, font: physical, color: fg)
-            }
-            let alpha = cell.flags & StyleBit.faint != 0 ? frame.paint.faintAlpha : 255
-            for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
-                result.glyphs[index].quad.opacity = alpha
-                result.glyphs[index].quad.paper = paper
-                if !drawn.contains(index) { result.glyphs[index].quad.contrast(with: paper, by: frame.paint) }
             }
         }
         if let composed {
-            let first = result.glyphs.count
-            let paper = frame.paint.paper(frame.background, alpha: 0, over: frame.background)
+            (result.paper, result.opacity) = (paper, 255)
             try result.compose(composed, in: frame, page: page)
-            for index in first..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
-                result.glyphs[index].quad.paper = paper
-                result.glyphs[index].quad.contrast(with: paper, by: frame.paint)
-            }
         }
         return result
     }
@@ -370,6 +424,7 @@ struct GlyphLayout {
 
     func batches() -> [GlyphQuad] {
         var result = [GlyphQuad]()
+        result.reserveCapacity(rows.reduce(8) { $0 + layout[$1].backgrounds.count + layout[$1].glyphs.count })
         var index = 0
         while index < rows.count {
             let first = rows[index]

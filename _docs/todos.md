@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 12 slices, and this table is the only count of it.
+The work left is these 11 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 2 through 8 before starting another fix.
@@ -58,7 +58,6 @@ Close a line only after review, verification and integration on `rebuild`.
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
 | 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
 | 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
@@ -136,10 +135,12 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 - [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
   - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
-    The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
-  - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
+    A screen of ordinary words, each row new, costs 30.6 million instructions for an update against 30.0 in the engine (`update-words` in `142-pane-compare.ts`).
+    25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and the pane's Metal layer are part of it.
+    Mixed text costs 57.7 against 56.0, and rows of one repeated character 4.0 against 5.6.
   - [ ] Slice 2: keep less than 36 MB for the [search of the rows in view](16-rebuild.md#terminal-backend) when every cell matches, without a second read of the newest page in each frame.
-  - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
+  - [ ] Slice 2: a hidden pane must come near the engine's memory: five hidden panes hold 180 MB after much changing text, against 92 MB in the engine.
+    Find what holds the difference with one and five panes, hidden for 3 and for 30 seconds.
   - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
@@ -152,8 +153,14 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
     Keep the original untagged records separate from the new comparison.
+  - [ ] Slice 9: on a quiet Mac, find out if a person gains from a pane that asks for a display refresh only when it wants another frame within one refresh.
+    Until then the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it stay.
+    One changed row 120 times a second costs 1.49 million instructions for each update against 1.33 in the engine; at 25 updates a second both cost 2.8.
+    The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
   - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
     In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
+    Measure the time of a frame, a picture and a shader, which slice 2 compared only by instructions:
+    `caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <folder> --engine .security-audit/takeover-1227/render-kept/engine-1.313`
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
@@ -168,10 +175,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`.
-  - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
-    Compare the path that Open Config opens with the engine's.
-    This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
-  - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
@@ -199,21 +202,18 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
-  - [ ] Slice 2: memory returns after the last frame that uses a picture, and a 1 MB picture costs no more time than before that change.
-    Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
-    Keep a new allocator only if a quiet Mac shows a gain over the library's own.
-  - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
+  - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
+    It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
+    `caffeinate -di .security-audit/fleet-1229/reports/slice-2-allocator/run.sh <checkout> 5`
+  - [ ] Find what keeps 155 to 200 MB in the process after a shader of 40,000 terms, or accept it as a limit.
+    A normal shader leaves about 24 MB, and more shaders add nothing (`manyShadersInARowDoNotKeepMemory`).
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
-  - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
-  - [ ] Slice 7: remove each `import YENKit` from the app with slice 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
-    The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
-    `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
+  - [ ] Slice 7: start the app that `54 --without-engine` builds, with the engine tree absent ([Build without the engine](16-rebuild.md#build-without-the-engine)).
   - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
     The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
     The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
@@ -223,6 +223,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The operator's answer for `2.000` is under [The build that ships](#the-build-that-ships).
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
+    Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.

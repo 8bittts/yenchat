@@ -1,16 +1,10 @@
 import AppIntents
 import AppKit
 import Testing
-import YENKit
 @testable import YEN
 
 private func makeAutomationCommand(_ action: String) -> YEN.Command {
-    let key = String(action.prefix { $0 != ":" })
-    return key.withCString { key in
-        action.withCString { action in
-            YEN.Command(cValue: .init(action_key: key, action: action, title: action, description: action))
-        }
-    }
+    YEN.Command(title: action, description: action, action: action, actionKey: String(action.prefix { $0 != ":" }))
 }
 
 /// A window that reports itself as on the screen without appearing there.
@@ -51,10 +45,8 @@ struct IntentPermissionTests {
         _ body: (YEN.SurfaceView) async throws -> Void
     ) async throws {
         let delegate = try #require(NSApp.delegate as? AppDelegate, "Expected AppDelegate-backed test host.")
-        let config = delegate.yen.config
-        let current = try #require(config.config)
-        let original = try #require(yen_config_clone(current))
-        defer { config.clone(config: original) }
+        let original = delegate.yen.config
+        defer { delegate.yen.configDidChange(original) }
         let key = IntentPermissionScope.read.permissionKey
         let storedPermission = UserDefaults.yen.data(forKey: key)
         defer { UserDefaults.yen.set(storedPermission, forKey: key) }
@@ -76,10 +68,8 @@ struct IntentPermissionTests {
         try #require(surface.title == "secret-title")
         surface.pwd = "/secret-folder"
 
-        let policyConfig = try TemporaryConfig("macos-shortcuts = \(policy)")
-        let policyHandle = try #require(policyConfig.config)
-        config.clone(config: try #require(yen_config_clone(policyHandle)))
-        try #require(config.macosShortcuts.rawValue == policy)
+        delegate.yen.configDidChange(try TemporaryConfig("macos-shortcuts = \(policy)"))
+        try #require(delegate.yen.config.macosShortcuts.rawValue == policy)
         try await body(surface)
     }
 

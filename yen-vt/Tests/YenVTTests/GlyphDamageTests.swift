@@ -239,7 +239,7 @@ extension GlyphDamageTests {
                                          flags: decorated ? 0x100 : 0, wide: 0,
                                          underlineColor: decorated ? RGB(255, 0, 0) : nil)
                     }
-                    return RowModel(id: [UInt64(row)], revision: UInt64(row == 1 ? 2 + step : 1),
+                    return RowModel(id: UInt128(row), revision: UInt64(row == 1 ? 2 + step : 1),
                                     cells: cells, selection: nil)
                 }
                 let frame = FrameModel(cols: 8, rows: 3, cellWidth: w, cellHeight: h, background: RGB(0, 0, 0),

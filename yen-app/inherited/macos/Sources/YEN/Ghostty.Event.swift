@@ -1,5 +1,4 @@
 import Cocoa
-import YENKit
 
 extension YEN {
     /// A comparable event.

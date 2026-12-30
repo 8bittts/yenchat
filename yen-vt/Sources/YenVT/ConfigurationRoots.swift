@@ -79,11 +79,35 @@ struct ConfigurationRoots: Sendable {
         }
     }
 
-    static func writeTemplate(to path: String) {
+    /// The file that Open Config opens (src/config/edit.zig openPath). The first one is made when there is none.
+    /// Empty when a file cannot be read and none before it has text, because the user's own file can be that one.
+    func fileToOpen() -> String {
+        switch selection {
+        case .file(let path): return String(decoding: path, as: UTF8.self)
+        case .defaults(let xdg, let support):
+            let files = [support, xdg].flatMap { [$0 + "/config.yen", $0 + "/config"] }
+            var empty: String?
+            for file in files {
+                switch ConfigurationInput.size(Array(file.utf8)) {
+                case .success(0): empty = empty ?? file
+                case .success: return file
+                case .failure(.missing): continue
+                case .failure: return ""
+                }
+            }
+            if let empty { return empty }
+            Self.write("", to: files[0])
+            return files[0]
+        }
+    }
+
+    static func writeTemplate(to path: String) { write(ConfigurationTemplate.text(path: path), to: path) }
+
+    private static func write(_ text: String, to path: String) {
         let file = URL(filePath: path, directoryHint: .notDirectory)
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(ConfigurationTemplate.text(path: path).utf8).write(to: file, options: .withoutOverwriting)
+            try Data(text.utf8).write(to: file, options: .withoutOverwriting)
         } catch {
             NSLog("The first config file was not written: %@", "\(error)")
         }

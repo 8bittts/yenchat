@@ -21,4 +21,32 @@ enum TestChild {
         child.environment = env
         return child
     }
+
+    /// Run the check of one test in a process of its own, because other tests change the memory of a shared one.
+    static func alone(_ test: String, _ check: () async throws -> Void) async throws {
+        let marker = "YEN_VT_ALONE", receipt = "Verified \(test)"
+        if ProcessInfo.processInfo.environment[marker] == test {
+            try await check()
+            return print(receipt)
+        }
+        let child = try process(test, [marker: test]), output = Pipe()
+        child.standardOutput = output
+        child.standardError = output
+        try child.run()
+        let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        child.waitUntilExit()
+        try #require(child.terminationReason == .exit && child.terminationStatus == 0, "\(log)")
+        try #require(!log.contains("WARNING: ThreadSanitizer"), "\(log)")
+        try #require(log.split(separator: "\n").contains(Substring(receipt)), "\(log)")
+        print(log.split(separator: "\n").filter { $0.hasPrefix("Pictures:") }.joined(separator: "\n"))
+    }
+
+    static func footprint() -> UInt64 {
+        var usage = rusage_info_current()
+        let status = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_CURRENT, $0) }
+        }
+        precondition(status == 0)
+        return usage.ri_phys_footprint
+    }
 }

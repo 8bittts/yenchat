@@ -1,3 +1,4 @@
+#if !YEN_WITHOUT_ENGINE
 import SwiftUI
 import YENKit
 
@@ -12,3 +13,4 @@ extension YEN {
         }
     }
 }
+#endif

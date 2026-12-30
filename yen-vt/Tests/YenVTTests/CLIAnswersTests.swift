@@ -12,7 +12,6 @@ struct CLIAnswersTests {
         let env: [String: String]?
         let files: [String: String]?
         /// How many seconds ago a file changed.
-        let ages: [String: Double]?
         /// The width of the terminal, for a case that runs on one.
         let columns: UInt16?
         /// How many lines the terminal got, when `out` has only the first and last 8.
@@ -106,7 +105,6 @@ struct CLIAnswersTests {
     @Test(arguments: plainCases) func vtCLIActionAnswersAsTheEngine(_ sample: Case) throws {
         let home = try CLIHome(sample.files ?? [:])
         defer { home.remove() }
-        for (name, age) in sample.ages ?? [:] { try home.age(name, age) }
         let found = home.run(sample.args, sample.env ?? [:])
         #expect(found.status == sample.status)
         #expect(found.err == sample.err)
@@ -161,20 +159,17 @@ struct CLIAnswersTests {
     }
 
     @Test func crashReportsShowNoControlBytesAndNameAFolderThatDoesNotOpen() throws {
-        let support = ["YEN_CLI_SUPPORT_ACTIONS": "1"], own = ".local/state/yen/crash"
-        let system = "Library/Logs/DiagnosticReports"
-        let home = try CLIHome(["\(own)/a\u{1b}[2Jb.yencrash": "x", "\(system)/yen-1.ips": "x"])
+        let support = ["YEN_CLI_SUPPORT_ACTIONS": "1"], folder = "Library/Logs/DiagnosticReports"
+        let home = try CLIHome(["\(folder)/yen-a\u{1b}[2Jb.ips": "x"])
         defer { home.remove() }
-        #expect(try home.run(["+crash-report"], support, columns: 80).out.contains("a[2Jb.yencrash ("))
-        #expect(home.run(["+crash-report"], support).out.contains("a\u{1b}[2Jb.yencrash ("))
-        // The first folder does not open, and the parent of the second one does not.
-        for (closed, folder) in [(system, system), (".local/state/yen", own)] {
+        #expect(try home.run(["+crash-report"], support, columns: 80).out.contains("yen-a[2Jb.ips ("))
+        #expect(home.run(["+crash-report"], support).out.contains("yen-a\u{1b}[2Jb.ips ("))
+        for closed in [folder, "Library/Logs"] {
             chmod("\(home.path)/\(closed)", 0)
             let found = try home.run(["+crash-report"], support, columns: 80)
             chmod("\(home.path)/\(closed)", 0o755)
             #expect(found.status == 1)
             #expect(found.err.hasPrefix("Unable to read $HOME/\(folder): "), "\(found.err)")
-            #expect(found.out.contains(folder == own ? "yen-1.ips (" : "b.yencrash ("))
             #expect(!found.out.contains("No crash reports!"))
         }
     }
@@ -222,25 +217,25 @@ struct CLIAnswersTests {
         }
     }
 
-    /// Without the engine's handler, macOS writes the reports. The records of earlier versions stay listed.
+    /// macOS writes the reports. The ages read as the engine writes them (cli/crash_report.zig).
     @Test func vtCLICrashReportListsTheReportsOfTheSystem() throws {
-        let reports = "Library/Logs/DiagnosticReports", old = ".local/state/yen/crash/a.yencrash"
-        let ages = ["\(reports)/yen-2026-12-22-171433.ips": 7230.0, old: 90, "\(reports)/yen-2026-12-27-010203.ips": 3630]
-        let others = ["Safari-2026-12-27-010203.ips", "yenverify-2026-12-27-010203.ips", "zmx-2026-12-27-010203.ips",
-                      "yen-2026-12-27-010203.diag", "yen-2026-12-27-010204.ips/inner"].map { "\(reports)/\($0)" }
-        let home = try CLIHome(Dictionary(uniqueKeysWithValues: (ages.keys + others).map { ($0, "x") }))
+        let reports = "Library/Logs/DiagnosticReports"
+        let ages = ["yen-b.ips": 40_000_030.0, "yen-a.ips": 700_030, "yen-minute.ips": 90, "yen-later.ips": -9000]
+        let others = ["\(reports)/Safari-1.ips", "\(reports)/yenverify-1.ips", "\(reports)/zmx-1.ips",
+                      "\(reports)/yen-1.diag", "\(reports)/yen-2.ips/inner", ".local/state/yen/crash/old.yencrash"]
+        let home = try CLIHome(Dictionary(uniqueKeysWithValues: (ages.keys.map { "\(reports)/\($0)" } + others).map { ($0, "x") }))
         defer { home.remove() }
-        for (name, age) in ages { try home.age(name, age) }
+        for (name, age) in ages { try home.age("\(reports)/\(name)", age) }
         let found = home.run(["+crash-report"], ["YEN_CLI_SUPPORT_ACTIONS": "1"])
         #expect(found.out == """
-            a.yencrash (1m $S ago)
-            yen-2026-12-27-010203.ips (1h $S ago)
-            yen-2026-12-22-171433.ips (2h $S ago)
+            yen-later.ips (now)
+            yen-minute.ips (1m $S ago)
+            yen-a.ips (1w 1d 2h 27m $S ago)
+            yen-b.ips (1y 13w 6d 23h 7m $S ago)
 
             """)
-        #expect(home.text(old) == "x")
         let help = home.run(["+crash-report", "--help"], ["YEN_CLI_SUPPORT_ACTIONS": "1"]).out
-        #expect(help.contains("~/Library/Logs/DiagnosticReports") && help.contains("~/.local/state/yen/crash"))
+        #expect(help.contains("~/Library/Logs/DiagnosticReports") && !help.contains(".local/state"))
         #expect(!help.contains("send"))
     }
 

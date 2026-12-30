@@ -120,12 +120,27 @@ extension CLIConfiguration {
         for file in first..<(last ?? inputs.count) {
             result += included(before: file - themes)
             let start = file == 0 ? 0 : inputs[file - 1].tokenEnd
-            for origin in tokens[start..<inputs[file].tokenEnd].map(\.origin) {
-                guard let text = texts[origin.place] else { continue }
-                result.append((located ? Shown.latin(origin.place.utf8) + ":" : "") + text)
+            var lines = tokens[start..<inputs[file].tokenEnd].map(\.origin).compactMap { origin in
+                texts[origin.place].map { (origin: origin, text: $0) }
+            }
+            let words = wordErrors.filter { $0.file == file - themes && (located || !$0.isCommand) }.map { ($0.origin, $0.text) }
+            if !words.isEmpty { lines = (lines + words).sorted { $0.origin.line < $1.origin.line } }
+            result += lines.map { (located ? Shown.latin($0.origin.place.utf8) + ":" : "") + $0.text }
+        }
+        result += included(before: inputs.count - themes)
+        // The engine keeps -e after every line that it reads again.
+        return result + (located ? [] : wordErrors.filter(\.isCommand).map { String($0.text.dropFirst()) })
+    }
+
+    /// The words of the command line that are no settings, and the file that the command line counts as.
+    private var wordErrors: [(file: Int, origin: ConfigurationFile.Origin, isCommand: Bool, text: String)] {
+        zip(files.diagnostics, files.diagnosticPlaces).compactMap { error, end in
+            switch error.issue {
+            case .invalidArgument(let word): (end - 1, error.origin, false, Shown.latin(word) + ": invalid field")
+            case .missingCommand: (end - 1, error.origin, true, " missing command after -e")
+            default: nil
             }
         }
-        return result + included(before: inputs.count - themes)
     }
 
     /// The errors of single lines, by place.
@@ -161,10 +176,8 @@ extension CLIConfiguration {
             "error opening config-file \(Shown.latin(path.utf8)): error.\(failure.engineName)"
         case .resolve(let path, let failure):
             "error resolving file path \(Shown.latin(path.utf8)): error.\(failure.engineName)"
-        case .invalidArgument(let word): "\(error.origin.place):\(Shown.latin(word)): invalid field"
-        case .missingCommand: "\(error.origin.place): missing command after -e"
-        case .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL, .homeUnavailable, .homePathTooLong,
-             .tooLarge: nil
+        case .invalidArgument, .missingCommand, .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL,
+             .homeUnavailable, .homePathTooLong, .tooLarge: nil
         }
     }
 

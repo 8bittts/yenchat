@@ -52,7 +52,7 @@ struct RestoreHoldTests {
                 errors += 1
             }
             do {
-                try view.showSurface(device: device, scale: 2) { _ in
+                try view.showSurface(device: device, scale: 2) { _ -> MetalPaneOutput.Acquire in
                     attempts += 1
                     throw failure
                 }

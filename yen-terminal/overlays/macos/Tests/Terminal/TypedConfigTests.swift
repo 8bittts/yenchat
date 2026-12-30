@@ -14,7 +14,7 @@ struct TypedConfigTests {
         let typedBackground: YenVT.RGBColor
 
         @MainActor init(_ path: String) {
-            let settings = HostSettings.load(fallbacks: .none, resources: nil, bundleIdentifier: nil,
+            let settings = HostSettings.load(arguments: [], fallbacks: .none, resources: nil, bundleIdentifier: nil,
                                              environment: ["YEN_CONFIG_PATH": path, "HOME": NSHomeDirectory()])
             typed = settings.values(.light)
             typedBackground = settings.background(.light)
@@ -125,6 +125,110 @@ struct TypedConfigTests {
         }
     }
 
+    private enum Found: CaseIterable { case nothing, empty, text, brokenLink, closed, folder }
+
+    /// Each of the 4 default files is missing, empty, with text, a link without its target, closed to the user, or a folder.
+    @Test func openConfigNamesTheFileOfTheEngine() throws {
+        #expect(YEN.Config.fileToOpen(at: "/tmp/named.yen") == "/tmp/named.yen")
+        let files = FileManager.default, environment = ProcessInfo.processInfo.environment
+        let home = try #require(environment["CFFIXED_USER_HOME"]), release = "com.yenchat.yen"
+        try #require(URL.applicationSupportDirectory.path.hasPrefix(home + "/") && environment["XDG_CONFIG_HOME"] == nil)
+        let support = home + "/Library/Application Support/", own = try #require(Bundle.main.bundleIdentifier)
+
+        /// What opens, and what is there afterwards. The engine's folder has the name of this tool.
+        func answer(_ bundle: String, _ found: [Found], _ open: () -> String) throws -> [String] {
+            let folders = [support + bundle, home + "/.config/yen"]
+            defer { folders.forEach { try? files.removeItem(atPath: $0) } }
+            let paths = folders.flatMap { [$0 + "/config.yen", $0 + "/config"] }
+            for (path, found) in zip(paths, found) where found != .nothing {
+                try files.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                switch found {
+                case .brokenLink: try files.createSymbolicLink(atPath: path, withDestinationPath: home + "/nowhere")
+                case .text: try Data("title = mine\n".utf8).write(to: URL(fileURLWithPath: path))
+                case .closed: try #require(files.createFile(atPath: path, contents: Data("title = mine\n".utf8), attributes: [.posixPermissions: 0]))
+                case .folder: try files.createDirectory(atPath: path, withIntermediateDirectories: false)
+                default: try Data().write(to: URL(fileURLWithPath: path))
+                }
+            }
+            let path = open()
+            return [path.replacing(bundle, with: "BUNDLE")] + paths.map { files.fileExists(atPath: $0) ? "file" : "none" }
+        }
+
+        var named = environment
+        named["YEN_CONFIG_PATH"] = nil
+        var opened: Set<String> = []
+        let kinds = Found.allCases
+        for index in 0..<(kinds.count * kinds.count * kinds.count * kinds.count) {
+            var rest = index
+            let found = (0..<4).map { _ in
+                defer { rest /= kinds.count }
+                return kinds[rest % kinds.count]
+            }
+            let engine = try answer(own, found) { YEN.AllocatedString(yen_config_open_path()).string }
+            let typed = try answer(release, found) { HostSettings.fileToOpen(bundleIdentifier: release, environment: named) }
+            #expect(typed == engine, "\(found)")
+            opened.insert(engine[0])
+        }
+        // One of the 4 files, or none when the engine cannot read one that comes first.
+        #expect(opened.count == 5 && opened.contains(""))
+    }
+
+    /// What both readers answer after the engine took the words of a command line, which it takes once in a process.
+    static func answers() -> [String: [String]] {
+        let config = YEN.Config(at: ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"]), typed = Typed(config)
+        var answers = Dictionary(uniqueKeysWithValues: reads.map { ($0.name, [words($0.engine(config)), words($0.typed(typed))]) })
+        answers["errors"] = [config.errors, config.settings.errors(config.scheme)].map { $0.joined(separator: "\n") }
+        if case .direct(let words) = config.settings.values(config.scheme).initialCommand {
+            answers["command"] = [words.map(\.string).joined(separator: " ")]
+        }
+        return answers
+    }
+
+    /// The file has a title. Each case names the words and what the app must read after them.
+    private static let commandLines: [(words: [String], expected: [String: String])] = [
+        (["--title=words", "--quick-terminal-position=left"], ["title": "words", "quickTerminalPosition": "left", "errors": ""]),
+        // src/config/Config.zig loadRecursiveFiles: included files come last, and theirs is relative to the start folder.
+        (["--title=words", "--config-file=more"], ["title": "more", "errors": ""]),
+        (["--theme=FOLDER/day"], ["backgroundColor": "#1.0000 1.0000 1.0000 1.0000", "title": "file"]),
+        (["--config-default-files=false"], ["title": "nil", "errors": ""]),
+        (["--title=words", "-e", "/bin/echo", "--title=no"],
+         ["title": "words", "command": "/bin/echo --title=no", "shouldQuitAfterLastWindowClosed": "true"]),
+        (["--font-size=big", "stray", "--nothing=1", "--config-file=missing", "-e"], ["title": "file"]),
+        // After a theme the engine reads the words again, without their places and with -e last.
+        (["--theme=FOLDER/day", "stray", "--nothing=1", "--config-file=missing", "-e"], ["title": "file"]),
+        (["--theme=FOLDER/none", "stray", "--nothing=1", "-x=1", "--"], ["title": "file"]),
+    ]
+
+    @Test(arguments: commandLines) func theCommandLineReachesBothReaders(_ words: [String], _ expected: [String: String]) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("words-\(UUID().uuidString)")
+        let start = folder.appendingPathComponent("start")
+        try FileManager.default.createDirectory(at: start, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("title = file\n".utf8).write(to: folder.appendingPathComponent("config"))
+        try Data("title = more\n".utf8).write(to: start.appendingPathComponent("more"))
+        try Data("background = #ffffff\n".utf8).write(to: folder.appendingPathComponent("day"))
+
+        let child = Process(), output = Pipe()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = ["--read-config"] + words.map { $0.replacingOccurrences(of: "FOLDER", with: folder.path) }
+        child.currentDirectoryURL = start
+        child.environment = ProcessInfo.processInfo.environment.merging(
+            ["YEN_CONFIG_PATH": folder.appendingPathComponent("config").path]) { $1 }
+        child.standardOutput = output
+        try child.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        child.waitUntilExit()
+        #expect(child.terminationStatus == 0)
+        let answers = try JSONDecoder().decode([String: [String]].self, from: data)
+        #expect(answers.count >= Self.reads.count + 1)
+        for (name, both) in answers { #expect(both.first == both.last, "\(name)") }
+        for (name, value) in expected {
+            let read = try #require(answers[name]?.last, "\(name)")
+            #expect(read == value || read == "Optional(\"\(value)\")", "\(name)")
+        }
+        #expect(answers["errors"]?.first?.isEmpty == !words.contains("stray"))
+    }
+
     @Test func theDefaultsAreTheEngineDefaults() throws {
         #expect(try differences("") == [])
     }
@@ -143,6 +247,48 @@ struct TypedConfigTests {
         #expect(Self.words(light.backgroundColor) == Self.words(Color(red: 1, green: 1, blue: 1)))
         #expect(Self.words(dark.backgroundColor) == Self.words(Color(red: 16 / 255, green: 16 / 255, blue: 16 / 255)))
         #expect(dark.splitDividerColor != light.splitDividerColor)
+    }
+
+    /// `chain=` on the first line can hang the engine or end it, so an app with YEN's own reader must start and reload without it.
+    @Test func onlyAnEnginePaneOfADirectBuildMakesTheEngineReadTheFiles() throws {
+        let path = NSTemporaryDirectory() + "typed-\(UUID().uuidString).yen"
+        defer { unlink(path) }
+        func write(_ title: String, chain: Bool = true) throws {
+            let lines = (chain ? "keybind = chain=new_tab\nfont-size = big\n" : "") + "title = \(title)\n"
+            try Data(lines.utf8).write(to: URL(fileURLWithPath: path))
+        }
+        try write("first")
+        #if YEN_DIRECT_PANES
+        let shared = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        // The reload below also reaches everything that listens to the shared app.
+        defer { shared.reloadConfig() }
+        /// The engine reads the file when a pane asks for its copy, so it has the text of that time.
+        func engineTitle(_ config: YEN.Config) throws -> String {
+            var title: UnsafePointer<Int8>?
+            let copy = try #require(config.config)
+            #expect(yen_config_get(copy, &title, "title", 5) && config.config == copy)
+            return try String(cString: #require(title))
+        }
+        let app = YEN.App(configPath: path)
+        #expect(app.readiness == .ready && app.config.title == "first")
+        try write("second", chain: false)
+        #expect(try engineTitle(app.config) == "second" && app.config.title == "first")
+
+        try write("third")
+        app.reloadConfig()
+        #expect(app.app == nil && app.config.title == "third")
+        #expect(app.config.allErrors.count == 1 && app.config.allErrors == app.config.settings.errors(.light))
+        try write("fourth", chain: false)
+        #expect(try engineTitle(app.config) == "fourth" && app.config.title == "third")
+
+        // A window with one background asks this before it gives its panes a file of its own.
+        let own = YEN.Config(at: path)
+        #expect(own.canApply)
+        try write("fifth", chain: false)
+        #expect(try engineTitle(own) == "fifth" && own.title == "fourth")
+        #else
+        #expect(Typed(path).title == "first")
+        #endif
     }
 
     /// Each value of the settings differs from its default, so a getter of the wrong key shows.
@@ -364,7 +510,7 @@ struct TypedConfigTests {
         "bell-audio-path = relative.aiff", "bell-features = false", "bell-features = true", "title =",
         "quick-terminal-size = 300px", "quick-terminal-screen = mouse", "macos-custom-icon =",
         "undo-timeout = 100d", "command-palette-entry =", "window-theme = ghostty", "window-decoration = client",
-        "macos-titlebar-style =", "maximize", "auto-update = off", "window-position-x = 99999",
+        "macos-icon-screen-color = red\nmacos-icon-screen-color = false", "macos-titlebar-style =", "maximize", "auto-update = off", "window-position-x = 99999",
     ])
     func edgesAreTheEngineValues(_ line: String) throws {
         #expect(try differences(line) == [])
@@ -394,7 +540,10 @@ struct TypedConfigTests {
             #expect(config.allErrors == config.errors && config.errors.isEmpty == text.isEmpty)
         }
         let large = try load("font-size = big\n" + String(repeating: "# a comment that fills the file\n", count: 140_000))
-        #expect(large.errors.count == 1 && large.allErrors.count == 2)
+        #if !YEN_TYPED_CONFIG
+        #expect(large.errors.count == 1)
+        #endif
+        #expect(large.allErrors.count == 2)
         #expect(large.allErrors.last?.hasSuffix("the rest of it is not read") == true)
     }
 
@@ -424,29 +573,43 @@ struct TypedConfigTests {
         try Data(text.replacing("PATH", with: theme).utf8).write(to: URL(fileURLWithPath: path))
         app.reloadConfig()
         try #require(app.config.scheme == .dark && app.config.errors.count == count)
+        #if !YEN_TYPED_CONFIG
         try #require(app.config.settings.errors(.dark) != app.config.errors)
-        #if YEN_DIRECT_PANES
-        #expect(app.config.allErrors == app.config.settings.errors(.dark) && app.config.allErrors.count == count)
-        #else
-        #expect(app.config.allErrors == app.config.errors)
         #endif
+        #expect(app.config.allErrors == app.config.errors && app.config.allErrors.count == count)
     }
 
     /// A build with `--direct-panes` changes only what a missing preference means.
     @Test func thePreferenceSelectsTheEngineOfANewPane() {
-        let key = YEN.DirectSurface.settingKey
-        let before = UserDefaults.yen.object(forKey: key)
-        defer { UserDefaults.yen.set(before, forKey: key) }
         for direct in [true, false] {
-            UserDefaults.yen.set(direct, forKey: key)
+            YEN.DirectSurface.choose(direct)
             #expect(YEN.DirectSurface.isEnabled == direct)
         }
-        UserDefaults.yen.removeObject(forKey: key)
+        YEN.DirectSurface.choose(nil)
         #if YEN_DIRECT_PANES
         #expect(YEN.DirectSurface.isEnabled)
         #else
         #expect(!YEN.DirectSurface.isEnabled)
         #endif
+    }
+
+    /// The other tests choose in memory. Here the preferences file is there before a new process asks for it.
+    @Test(arguments: [true, false]) func aStoredPreferenceSelectsTheEngine(_ direct: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stored-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try PropertyListSerialization.data(fromPropertyList: ["YENDirectPanes": direct], format: .xml, options: 0)
+            .write(to: folder.appendingPathComponent("choice.plist"))
+        let child = Process(), output = Pipe()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = ["--pane-choice"]
+        child.environment = ProcessInfo.processInfo.environment.merging(
+            ["YEN_USER_DEFAULTS_SUITE": folder.appendingPathComponent("choice").path]) { $1 }
+        child.standardOutput = output
+        try child.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        child.waitUntilExit()
+        #expect(String(decoding: data, as: UTF8.self) == (direct ? "direct\n" : "engine\n"))
     }
 }
 #endif

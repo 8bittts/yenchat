@@ -1,6 +1,5 @@
 import Foundation
 @testable import YEN
-@testable import YENKit
 
 class TemporaryConfig: YEN.Config {
     let temporaryFile: URL
@@ -11,7 +10,7 @@ class TemporaryConfig: YEN.Config {
             .appendingPathExtension("yen")
         try configText.write(to: temporaryFile, atomically: true, encoding: .utf8)
         self.temporaryFile = temporaryFile
-        super.init(config: Self.loadConfig(at: temporaryFile.path(), finalize: true))
+        super.init(at: temporaryFile.path())
     }
 
     deinit {
