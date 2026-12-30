@@ -1419,10 +1419,15 @@ struct DirectSurfaceTests: DirectAppTests {
             #expect(cell > 0 && found[0].minX - view.window!.convertToScreen(view.convert(view.bounds, to: nil)).minX > 5 * cell)
             #expect(view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
             #expect(await pane.until { view.title == "edge" })
-            view.mark("かな")
-            ask()
-            view.mark("")
-            ask()
+            let columns = CGFloat(try #require(view.surfaceSize).columns)
+            let bounds = try #require(view.window).convertToScreen(view.convert(view.bounds, to: nil))
+            let lastColumn = bounds.minX + 2 + (columns - 0.5) * cell
+            for text in ["かな", ""] {
+                view.mark(text)
+                let first = found.count
+                ask()
+                #expect(found[first].minX == lastColumn)
+            }
             answers.append(found)
         }
         #expect(answers[1] == answers[0])
