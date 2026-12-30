@@ -666,8 +666,6 @@ describe("53 --write", () => {
 	function files(dir: string): string[] {
 		const out: string[] = [];
 		for (const e of readdirSync(dir, { withFileTypes: true })) {
-			// lib/app-share.ts of another build works in this ignored folder.
-			if (e.name.startsWith(".share-")) continue;
 			const p = join(dir, e.name);
 			if (e.isDirectory()) out.push(...files(p));
 			else out.push(p);
