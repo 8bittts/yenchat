@@ -82,6 +82,7 @@ export function steps(inputs: Inputs, runs: number): SessionStep[] {
 		minutes: 60,
 		command: tool("142-pane-compare.ts", ["--release", release, ...args]),
 		receipt: /^RAN\|pane-compare\|label=measured /m,
+		measurement: { kind: "pane", runs, subjects: 2 },
 		files: ["pane.json"],
 		keep,
 	});
@@ -97,6 +98,7 @@ export function steps(inputs: Inputs, runs: number): SessionStep[] {
 				"--allow",
 			]),
 			receipt: /^RAN\|app-runtime\|label=measured /m,
+			measurement: { kind: "runtime", runs, subjects: 3 },
 			files: ["runtime.json"],
 			keep,
 			// The first round of each side has started every kind of window once.
@@ -107,7 +109,9 @@ export function steps(inputs: Inputs, runs: number): SessionStep[] {
 			title: "from a key to the screen in the three panes",
 			minutes: 15,
 			command: tool("146-key-screen.ts", shown),
-			receipt: /^RAN\|key-screen\|label=measured /m,
+			receipt:
+				/^CONTROL\|held\|one frame [^\n]*\n[\s\S]*?^RAN\|key-screen\|label=measured /m,
+			measurement: { kind: "keys", runs, subjects: 4 },
 			files: ["keys.json", "control.json"],
 			keep,
 			leave: { line: /^RAN\|key-screen-run\|/, count: 4 },
@@ -145,9 +149,10 @@ export function steps(inputs: Inputs, runs: number): SessionStep[] {
 
 /** The same step with a program that starts nothing and says so. */
 function standIn(step: SessionStep): SessionStep {
+	const { measurement: _measurement, ...dry } = step;
 	const text = `printf 'DRY|%s\\n' "$2"; shift 2; for name; do echo '{}' > "$name"; done; echo 'LABEL|not a measurement|a dry run'`;
 	return {
-		...step,
+		...dry,
 		command: (dir) => [
 			...["/bin/sh", "-c", text, "sh", dir, step.command(dir).join(" ")],
 			...step.files.map((name) => join(dir, name)),

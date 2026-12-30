@@ -11,11 +11,13 @@ import {
 	renameSync,
 	writeFileSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
+import { isDeepStrictEqual } from "node:util";
 import { sha256 } from "../../lib/rebuild-data";
 import { freshDir } from "./host";
 import { throwIfInterrupted } from "./interrupt";
+import { type MeasuredRun, summaryOf } from "./measure";
 import type { QuietReading } from "./quiet-mac";
 import { LEAVE_S, type Watch } from "./quiet-watch";
 
@@ -31,6 +33,11 @@ export interface SessionStep {
 	receipt: RegExp;
 	/** The result files in the step's folder. */
 	files: string[];
+	measurement?: {
+		kind: "keys" | "runtime" | "pane";
+		runs: number;
+		subjects: number;
+	};
 	/** The lines of the log that go into the summary. */
 	keep: RegExp;
 	/** The lines after which nothing can ask for the person any more. */
@@ -67,7 +74,36 @@ export interface Session {
 
 const AGAIN = "Paste the same command again; it keeps what is done.";
 
-function readState(work: string, identity: Record<string, string>): State {
+function verifyFinished(work: string, step: SessionStep, done: DoneStep) {
+	const log = Object.keys(done.files).find((file) => file.endsWith("/log.txt"));
+	if (
+		!log ||
+		dirname(dirname(log)) !== "." ||
+		!dirname(log).startsWith(`${step.name}-`)
+	) {
+		throw new Error(`No result log for the finished step ${step.name}`);
+	}
+	const dir = dirname(log);
+	const expected = [...step.files, "log.txt"].map((file) => join(dir, file));
+	for (const file of expected) {
+		const kept = join(work, file);
+		if (!existsSync(kept) || sha256(readFileSync(kept)) !== done.files[file])
+			throw new Error(
+				`${file} of the finished step ${step.name} was changed or lost`,
+			);
+	}
+	if (expected.length !== Object.keys(done.files).length)
+		throw new Error(`Unexpected files for the finished step ${step.name}`);
+	const why = missingResult(
+		step,
+		join(work, dir),
+		0,
+		readFileSync(join(work, log), "utf8"),
+	);
+	if (why) throw new Error(`Cannot use the finished step ${step.name}: ${why}`);
+}
+
+function readState({ work, identity, steps }: Session): State {
 	const path = join(work, "session.json");
 	if (!existsSync(path)) return { identity, steps: {} };
 	const state: State = JSON.parse(readFileSync(path, "utf8"));
@@ -80,12 +116,10 @@ function readState(work: string, identity: Record<string, string>): State {
 		throw new Error(
 			`${changed.join(", ")} changed since this session began; give --work a new folder`,
 		);
-	for (const [name, { files }] of Object.entries(state.steps))
-		for (const [file, digest] of Object.entries(files)) {
-			const kept = join(work, file);
-			if (!existsSync(kept) || sha256(readFileSync(kept)) !== digest)
-				throw new Error(`${file} of the finished step ${name} was changed`);
-		}
+	for (const step of steps) {
+		const done = state.steps[step.name];
+		if (done) verifyFinished(work, step, done);
+	}
 	return state;
 }
 
@@ -129,12 +163,75 @@ function missingResult(
 			log.match(/^FAIL.*$/gm)?.at(-1) ??
 			`it ended with ${status}; see ${join(dir, "log.txt")}`
 		);
-	const absent = /^ABSENT\|.*$/m.exec(log);
+	const absent = /^(?:ABSENT|CONTROL\|not held)\|.*$/m.exec(log);
 	if (absent) return absent[0];
 	if (!step.receipt.test(log))
 		return `it printed no receipt of a measurement: ${/^LABEL\|.*$/m.exec(log)?.[0] ?? "no label"}`;
-	const file = step.files.find((name) => !existsSync(join(dir, name)));
-	return file ? `it wrote no ${file}` : "";
+	const file = step.files.find((name) => !validResult(step, dir, name, log));
+	return file ? `it wrote no complete ${file}` : "";
+}
+
+function validSubject(
+	subject: { runs: MeasuredRun[]; summary: unknown },
+	count: number,
+) {
+	const reported = subject.runs.filter((r) => r.reported === true);
+	return (
+		reported.length === count &&
+		reported.every(
+			(r) =>
+				typeof r.receipt === "string" &&
+				r.receipt.length > 0 &&
+				Object.keys(r.values).length > 0,
+		) &&
+		isDeepStrictEqual(summaryOf(reported), subject.summary)
+	);
+}
+
+function matchesControl(
+	value: Record<string, unknown>,
+	log: string,
+	runs: number,
+) {
+	const matches = [
+		...log.matchAll(/^CONTROL\|held\|one frame of (\S+) Hz (.*)$/gm),
+	];
+	const first = matches[0];
+	return (
+		matches.length === 1 &&
+		first &&
+		value.verdict === "slower" &&
+		value.runsPerSide === runs &&
+		value.hz === Number(first[1]) &&
+		isDeepStrictEqual(JSON.parse(first[2] ?? ""), value)
+	);
+}
+
+function validResult(
+	{ measurement }: SessionStep,
+	dir: string,
+	name: string,
+	log: string,
+): boolean {
+	try {
+		const value = JSON.parse(readFileSync(join(dir, name), "utf8"));
+		if (typeof value !== "object" || value === null || Array.isArray(value))
+			return false;
+		if (!measurement) return true;
+		if (name === "control.json")
+			return !!matchesControl(value, log, measurement.runs);
+		if (value.kind !== measurement.kind || value.label !== "measured")
+			return false;
+		const subjects = Object.values<{ runs: MeasuredRun[]; summary: unknown }>(
+			value.subjects,
+		);
+		return (
+			subjects.length === measurement.subjects &&
+			subjects.every((s) => validSubject(s, measurement.runs))
+		);
+	} catch {
+		return false;
+	}
 }
 
 function writeSummary({ work, steps }: Session, state: State): void {
@@ -190,7 +287,7 @@ function guarded(watch: Watch, left: () => number | undefined) {
 
 /** Run every step that is not done and return why each open one has no result. */
 export async function runSession(session: Session): Promise<string[]> {
-	const state = readState(session.work, session.identity);
+	const state = readState(session);
 	const { watcher, left } = leaving(session.say);
 	const guard = guarded(session.watch, left);
 	try {
@@ -237,6 +334,7 @@ async function runSteps(
 			continue;
 		}
 		const after = await check(state.display);
+		guard.throwIfDisturbed();
 		state.steps[step.name] = {
 			started,
 			ended: new Date().toISOString(),
