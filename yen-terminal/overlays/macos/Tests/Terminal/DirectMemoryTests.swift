@@ -66,9 +66,11 @@ struct DirectMemoryTests: DirectAppTests {
         while tool.isRunning { try await Task.sleep(for: .milliseconds(50)) }
         let text = try String(contentsOf: file, encoding: .utf8)
         let total = try #require(text.firstMatch(of: /(\d+) leaks? for (\d+) total leaked bytes/), "\(text.suffix(400))")
-        #expect(text.contains("KnownLeak"))
+        // An old pointer on a stack can hide one of the planted pairs from the first reading, so they do not count.
+        let planted = text.matches(of: /\((\d+) bytes\) ROOT CYCLE: <DirectMemoryTests\.KnownLeak /).compactMap { Int($0.1) }
+        #expect(!planted.isEmpty)
         let own = text.matches(of: /\b(?:YEN|YenVT)\.[A-Za-z0-9_.]+/).map { String($0.output) }
-        return (try #require(Int(total.2)), Set(own), text)
+        return (try #require(Int(total.2)) - planted.reduce(0, +), Set(own), text)
     }
 
     @Test(arguments: Part.allCases) func whatOpensAndClosesLeavesNoMemoryBehind(_ part: Part) async throws {
