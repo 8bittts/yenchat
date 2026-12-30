@@ -115,16 +115,17 @@ struct HostFontReloadTests {
         }
     }
 
-    /// Fails after 30 s in which no frame moved on. A total time would fail a slow Mac that still draws.
+    /// Fails after 30 s in which no frame moved on, and after 5 minutes when old frames go on and the new one never comes.
     private struct Patience {
         private var seen = -1
         private var limit = ContinuousClock.now
+        private let end = ContinuousClock.now + .seconds(300)
 
         @MainActor
         mutating func check(_ view: PaneView, _ shots: Shots, _ note: String = "") throws {
             let moved = shots.moved
             if moved != seen { (seen, limit) = (moved, .now + .seconds(30)) }
-            try #require(ContinuousClock.now < limit, """
+            try #require(ContinuousClock.now < min(limit, end), """
                 \(note)\(shots.progress), worker \(view.surface?.status ?? "none"), \
                 held \(view.pane.renderHoldActive), layout waits \(view.deferredScale != nil)
                 """)
