@@ -131,6 +131,8 @@ struct NativeFullscreenTransitionTests {
         config.command = "/bin/sleep 600"
         let controller = TerminalController(app.yen, withBaseConfig: config)
         KeptWindows.keep(controller)
+        // The window that it replaces is never closed, and its view would keep the pane.
+        controller.window?.contentView = nil
         let window = FullscreenTestWindow()
         controller.window = window
         return (controller, window)
