@@ -346,6 +346,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
   Run `ur-fresh`, `ur-update`, `ur-controls` and `ur-old`.
 - [ ] `operator` Run `ur-click` and `ur-next` in steps 12 and 13 of the [guest session](16-rebuild.md#one-sitting-at-the-guests-screen).
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
+  On a Mac in another language, look at the window of Sparkle's Updater during an update from 2.000 to a later build: every word in English.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, opening Hosts once, and the menus, Settings, an open panel and an alert in English while the app language is Arabic.
 - [ ] `signed` Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.

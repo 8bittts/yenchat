@@ -234,6 +234,7 @@ function buildRelease() {
 verify_bundle_entries() { :; }
 `,
 	);
+	put("scripts/lib/bundle-english.sh", "verify_bundle_english() { :; }\n");
 	put(`${PHASES}/03-sign.sh`, ":\n");
 	put(
 		`${PHASES}/04-dmg.sh`,
