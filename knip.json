@@ -1,16 +1,31 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"ignoreDependencies": ["tailwindcss"],
-	"ignoreBinaries": ["infisical", "lua", "clang", "openssl", "zig"],
+	"ignoreBinaries": [
+		"bsdtar",
+		"clang",
+		"infisical",
+		"lipo",
+		"lua",
+		"minisign",
+		"perl",
+		"shasum",
+		"zig"
+	],
 	"ignoreExportsUsedInFile": true,
 	"entry": [
 		"app/**/*.tsx",
 		"app/**/*.ts",
 		"tests/*.policy.ts",
 		"tests/*.prod.ts",
-		"scripts/**/*.ts"
+		"scripts/**/*.ts",
+		"scripts/gen-blog-week-cards.tsx",
+		"scripts/verify-home-downloads.tsx",
+		"tests/fixtures/capture-cleanup-child.ts",
+		"tests/fixtures/capture-cleanup-supervisor.ts",
+		"tests/fixtures/capture-copy-standin.ts",
+		"_docs/_design/homepages/server.ts"
 	],
-	"project": ["**/*.{ts,tsx}"],
+	"project": ["**/*.{ts,tsx}", "app/**/*.css"],
 	"rules": {
 		"duplicates": "off",
 		"exports": "warn",
