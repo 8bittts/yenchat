@@ -1942,7 +1942,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 105 minutes for steps 1 to 11 and up to 25 each for steps 12 and 13, in this order, because later steps use what the earlier ones left.
+Allow about 107 minutes for steps 1 to 11 and up to 25 each for steps 12 and 13, in this order, because later steps use what the earlier ones left.
 The time is an estimate; nobody has done the whole list yet.
 
 Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit.
@@ -1979,7 +1979,7 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
 - See: the desktop with the Dock, and no Setup Assistant window.
 
-**2. Install and first launch (7 minutes).**
+**2. Install and first launch (9 minutes).**
 
 - Do: open `yen-2000.dmg` in the home folder, and look at its window; then close that window and open the image again.
 - See: both times the same window, with crisp art, YEN above Applications, and both labels readable.
@@ -2000,6 +2000,9 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: the prompt names YEN, `ls` prints `Operation not permitted`, and the pane still takes typing.
 - Do: turn on Documents for YEN in System Settings > Privacy & Security > Files & Folders, let macOS quit YEN if it asks, open YEN again, and type `ls ~/Documents`.
 - See: no prompt and no error.
+- Do: quit YEN, type `defaults write com.yenchat.yen AppleLanguages -array ar` in Terminal, open YEN, and look at the menu bar, the Edit menu and Settings.
+- See: every word in English, and the menus, the tabs and Settings run from left to right.
+- Do: quit YEN, type `defaults delete com.yenchat.yen AppleLanguages`, and open YEN again.
 
 **3. Links in the terminal (4 minutes).**
 

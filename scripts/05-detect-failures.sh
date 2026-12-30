@@ -524,6 +524,13 @@ else
         # Daily checks without a question; nothing downloads before Download.
         SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "$INFO_PLIST")" || fail "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"
 
+        # Any other answer mixes the user's language into YEN's English text.
+        if [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleDevelopmentRegion" "$INFO_PLIST" 2>/dev/null)" != "en" ] ||
+            /usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$INFO_PLIST" >/dev/null 2>&1 ||
+            /usr/libexec/PlistBuddy -c "Print :CFBundleAllowMixedLocalizations" "$INFO_PLIST" >/dev/null 2>&1; then
+            fail "The app is not English alone: CFBundleDevelopmentRegion must be en, without CFBundleLocalizations and CFBundleAllowMixedLocalizations"
+        fi
+
         # The privacy prompts must carry YEN's own text. A project build setting
         # for the same key overrides YEN-Info.plist and ships upstream's generic
         # "A program running within YEN" text instead.

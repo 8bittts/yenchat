@@ -165,6 +165,30 @@ describe("05-detect-failures.sh", () => {
 		expect(r.status).toBe(1);
 	});
 
+	test("fails on an app that macOS would show in more than English", () => {
+		const issue = "The app is not English alone";
+		const verdict = (keys: string) => {
+			const { out } = withHostApp(
+				{
+					"Contents/Info.plist": `<?xml version="1.0"?><plist version="1.0"><dict>${keys}</dict></plist>\n`,
+				},
+				detect,
+			);
+			expect(out).toContain("Bundle ID incorrect");
+			return out.includes(issue);
+		};
+		const region = (code: string) =>
+			`<key>CFBundleDevelopmentRegion</key><string>${code}</string>`;
+		expect(verdict(region("en"))).toBe(false);
+		for (const keys of [
+			"",
+			region("de"),
+			`${region("en")}<key>CFBundleLocalizations</key><array><string>de</string></array>`,
+			`${region("en")}<key>CFBundleAllowMixedLocalizations</key><true/>`,
+		])
+			expect(verdict(keys), keys).toBe(true);
+	});
+
 	test("accepts YEN's icon, and fails on a bundle check that passes without a count", () => {
 		const silent = [
 			[
