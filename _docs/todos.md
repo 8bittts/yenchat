@@ -231,6 +231,12 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   A closing pane could give its terminal's number to the next one too early, which is the likely cause but was not seen in that run.
 - [ ] Find why two panes in a row neither closed nor showed text for 10 seconds, once, in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot` on a loaded Mac.
   A terminal that another pane takes away does not explain it: 53 forced losses during the start all closed within 4 seconds.
+- [ ] Decide whether a closing pane should end the input of a program that ignores the hangup before it kills it.
+  Such a program once finished in 0.46 seconds when it saved at the end of its input; now it sees no end and gets SIGKILL after 2 seconds.
+  Ghostty gives it no end either, but waits without limit.
+  `revoke` on the terminal keeps its number and ends the input, but it hung while a program was still writing.
+- [ ] Slice 9: run `sudo` with a program as a pane's own command, close the pane, and check that the program ends and the next pane keeps its terminal.
+  YEN may not kill a child of another user, and no test can start one without a password.
 - [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.
