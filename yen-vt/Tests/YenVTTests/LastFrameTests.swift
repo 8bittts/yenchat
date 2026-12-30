@@ -244,6 +244,54 @@ final class LastFrameTests {
         #expect(pictures[0] == pictures[1])
     }
 
+    /// A resize that fails leaves the pane without a worker, so only its last frame can show.
+    @Test(arguments: [true, false])
+    func aPaneThatCannotFitWhenItShowsKeepsItsLastFrame(theRetryFits: Bool) async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice()), failures = Mutex(0)
+        var switches = PaneTestSwitches()
+        switches.resizeError = { _ in
+            failures.withLock { left in
+                guard left > 0 else { return nil }
+                left -= 1
+                return EIO
+            }
+        }
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), switches: switches)
+        defer { pane.close(grace: 0) }
+        let view = try await shown(pane, device)
+        var errors = 0
+        view.onError = { _ in errors += 1 }
+        func wait(errors count: Int) async throws {
+            let deadline = ContinuousClock.now + .seconds(5)
+            while errors < count && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            #expect(errors == count)
+        }
+
+        // The resize fails, and then its one retry.
+        view.isHidden = true
+        failures.withLock { $0 = 2 }
+        view.setFrameSize(CGSize(width: 184, height: 133))
+        #expect(isGiven())
+        try await wait(errors: 2)
+        #expect(isGiven())
+
+        failures.withLock { $0 = theRetryFits ? 1 : 2 }
+        let count = draws.withLock { $0 }
+        view.isHidden = false
+        #expect(errors == 3 && view.surface == nil)
+        #expect(isKept())
+        if !theRetryFits {
+            try await wait(errors: 4)
+            #expect(isKept() && view.surface == nil)
+            view.setFrameSize(CGSize(width: 194, height: 133))
+        }
+        try await draw(view, after: count)
+        #expect(pane.geometry.cols == (theRetryFits ? 18 : 19) && pane.geometry.rows == 6)
+        #expect(isKept())
+        view.isHidden = true
+        #expect(isGiven())
+    }
+
     /// Each hide meets a frame at another point: waiting for a drawable, at the GPU, or on its way to the layer.
     @Test func fastHidesAndShowsLoseNoFrame() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
