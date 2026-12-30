@@ -50,6 +50,12 @@ struct MarkerReplay {
     }
 
     mutating func replay(_ name: String) -> String {
+        if name.hasPrefix("pixels ") {
+            let config = captureConfig(CGSize(width: 964, height: 656),
+                                       scale: name == "pixels standard" ? 1 : 2, numbered: name != "pixels legacy")
+            guard config.sourceRect == CGRect(x: 14, y: 44, width: 936, height: 596) else { return "wrong crop" }
+            return "\(config.width)x\(config.height)"
+        }
         if name.hasPrefix("focus ") { return focusReplay(name) }
         if CommandLine.arguments.count == 7 { return ObserverReplay.run(name) }
         let first = Band(), next = Band(index: 1)

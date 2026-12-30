@@ -226,6 +226,20 @@ private func focusedWindow(_ app: AXUIElement) -> AXUIElement? {
     return (window as! AXUIElement)
 }
 
+func captureConfig(_ size: CGSize, scale: Float, numbered: Bool) -> SCStreamConfiguration {
+    let config = SCStreamConfiguration()
+    // The text area only, at one pixel per point: the title bar and the animated border stay out.
+    let area = CGRect(x: 14, y: 44, width: size.width - 28, height: size.height - 60)
+    config.sourceRect = area
+    config.width = Int(area.width)
+    config.height = Int(area.height)
+    config.pixelFormat = kCVPixelFormatType_32BGRA
+    config.minimumFrameInterval = CMTime(value: 1, timescale: 240)
+    config.queueDepth = 8
+    config.showsCursor = false
+    return config
+}
+
 @main
 struct Latency {
     static func main() async {
@@ -273,18 +287,10 @@ struct Latency {
             guard let window = content.windows.first(where: { $0.windowID == windowID && $0.owningApplication?.processID == pid }) else {
                 print("ERROR window \(windowID) of pid \(pid) not found"); exit(1)
             }
-            let config = SCStreamConfiguration()
-            // The text area only, at one pixel per point: the title bar and the animated border stay out.
-            let area = CGRect(x: 14, y: 44, width: window.frame.width - 28, height: window.frame.height - 60)
-            config.sourceRect = area
-            config.width = Int(area.width)
-            config.height = Int(area.height)
-            config.pixelFormat = kCVPixelFormatType_32BGRA
-            config.minimumFrameInterval = CMTime(value: 1, timescale: 240)
-            config.queueDepth = 8
-            config.showsCursor = false
+            let filter = SCContentFilter(desktopIndependentWindow: window)
+            let config = captureConfig(window.frame.size, scale: filter.pointPixelScale, numbered: screen)
             let frames = Frames(trial: trial)
-            let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: frames)
+            let stream = SCStream(filter: filter, configuration: config, delegate: frames)
             try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames", qos: .userInteractive))
             let app = AXUIElementCreateApplication(pid)
             func exactTarget() -> Bool {
@@ -306,7 +312,7 @@ struct Latency {
             if !screen { sleepMs(800) }
 
             func frontmost() -> Bool {
-                targetInFront(visibleWindows(), pid: pid, id: windowID, titleHeight: screen ? area.minY : 0) {
+                targetInFront(visibleWindows(), pid: pid, id: windowID, titleHeight: screen ? config.sourceRect.minY : 0) {
                     guard let verified, let current = focusedWindow(app) else { return false }
                     return CFEqual(verified, current)
                 }

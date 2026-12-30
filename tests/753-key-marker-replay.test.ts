@@ -68,6 +68,9 @@ const observerChecks = [
 ] as const;
 
 const cases = {
+	"pixels standard": "936x596",
+	"pixels retina": "1872x1192",
+	"pixels legacy": "936x596",
 	"focus terminal": "front",
 	"focus title": "front",
 	"focus changed": "blocked",
