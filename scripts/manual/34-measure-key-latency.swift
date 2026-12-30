@@ -192,10 +192,38 @@ func measureScreen(pid: pid_t, count: Int, frames: Frames, frontmost: () -> Bool
     return result
 }
 
+private func visibleWindows() -> [[String: Any]] {
+    CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+}
+
 func targetInFront(_ list: [[String: Any]], pid: pid_t, id: UInt32, titleHeight: CGFloat, sameFocus: () -> Bool) -> Bool {
-    let front = list.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
-    return (front?[kCGWindowOwnerPID as String] as? pid_t) == pid &&
-        (front?[kCGWindowNumber as String] as? UInt32) == id
+    func bounds(_ row: [String: Any]) -> CGRect? {
+        guard let values = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
+        return CGRect(dictionaryRepresentation: values as CFDictionary)
+    }
+    var normal = list.lazy.filter { ($0[kCGWindowLayer as String] as? Int) == 0 }.makeIterator()
+    guard let first = normal.next(), first[kCGWindowOwnerPID as String] as? pid_t == pid,
+          let number = first[kCGWindowNumber as String] as? UInt32 else { return false }
+    if number == id { return true }
+
+    // Screen capture can add a normal-level window over the title bar while the terminal keeps focus.
+    guard titleHeight > 0, let target = normal.next(),
+          target[kCGWindowOwnerPID as String] as? pid_t == pid,
+          target[kCGWindowNumber as String] as? UInt32 == id,
+          let frame = bounds(target), let overlay = bounds(first),
+          !overlay.isEmpty, frame.height > titleHeight else { return false }
+    let title = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: titleHeight)
+    return title.contains(overlay) && sameFocus()
+}
+
+private func focusedWindow(_ app: AXUIElement) -> AXUIElement? {
+    var front: CFTypeRef?
+    var window: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(app, kAXFrontmostAttribute as CFString, &front) == .success,
+          front as? Bool == true,
+          AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) == .success,
+          let window, CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
+    return (window as! AXUIElement)
 }
 
 @main
@@ -258,14 +286,30 @@ struct Latency {
             let frames = Frames(trial: trial)
             let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: frames)
             try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames", qos: .userInteractive))
+            let app = AXUIElementCreateApplication(pid)
+            func exactTarget() -> Bool {
+                targetInFront(visibleWindows(), pid: pid, id: windowID, titleHeight: 0, sameFocus: { false })
+            }
+            // Bind the Accessibility window to the unobstructed window ID before capture adds any chrome.
+            var verified: AXUIElement?
+            if screen && AXIsProcessTrusted() {
+                let start = mach_absolute_time()
+                repeat {
+                    if exactTarget(), let original = focusedWindow(app), exactTarget() {
+                        verified = original
+                        break
+                    }
+                    sleepMs(20)
+                } while milliseconds(mach_absolute_time() - start) < 2_000
+            }
             try await stream.startCapture()
             if !screen { sleepMs(800) }
 
-            // The frontmost app owns the first normal-level window in front-to-back order. A tool
-            // without a run loop cannot trust NSWorkspace's cached answer.
             func frontmost() -> Bool {
-                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-                return targetInFront(list, pid: pid, id: windowID, titleHeight: area.minY, sameFocus: { false })
+                targetInFront(visibleWindows(), pid: pid, id: windowID, titleHeight: screen ? area.minY : 0) {
+                    guard let verified, let current = focusedWindow(app) else { return false }
+                    return CFEqual(verified, current)
+                }
             }
             if screen {
                 do {
@@ -276,6 +320,9 @@ struct Latency {
                     try bytes.write(to: URL(fileURLWithPath: args[5]), options: .withoutOverwriting)
                     print("Verified marker responses", run.samples.count)
                 } catch {
+                    if case KeyMarker.Failure.focus = error {
+                        print("Focus at capture start verified by Accessibility:", verified != nil)
+                    }
                     try? await stream.stopCapture()
                     throw error
                 }

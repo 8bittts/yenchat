@@ -150,6 +150,11 @@ Use `access` to read both permissions without a question, `probe` to check captu
 The legacy `run` command counts unrelated redraws and cannot supply this measurement.
 
 Use a disposable window with one tab, one pane, at least 52 columns and six rows, an English keyboard layout and opaque true color.
+The numbered observer checks the process and window IDs before each key and after its response.
+Capture can put a second window over the title bar.
+Accept it only when it belongs to the same process, stays within the excluded title bar and leaves the original window immediately behind it.
+Accessibility must confirm the same focused window in the frontmost app as before capture.
+Without that proof, the selected window must be first.
 The window check cannot tell which split or text field has focus.
 Close overlays, leave no other input field open and keep hands off during sampling.
 Use a fresh target for each run and leave visible space on all sides of the marker inside the capture crop.
