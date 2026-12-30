@@ -71,6 +71,36 @@ describe("trial IDs", () => {
 			expect(id.toString(2).replaceAll("0", "")).toHaveLength(12);
 		}
 	});
+	test("concurrent sessions never receive the same marker", async () => {
+		const file = join(dir, "concurrent");
+		const worker = `
+            import {trialIds} from "./scripts/rebuild/lib/key-screen-runs";
+            const ids=[];
+            for(let i=0;i<100;i++) ids.push(...trialIds(process.argv[1],1));
+            console.log(JSON.stringify(ids));
+        `;
+		const jobs = Array.from({ length: 4 }, () =>
+			Bun.spawn([process.execPath, "-e", worker, file], {
+				stdout: "pipe",
+				stderr: "pipe",
+			}),
+		);
+		const results = await Promise.all(
+			jobs.map(async (job) => {
+				const [status, output, reason] = await Promise.all([
+					job.exited,
+					new Response(job.stdout).text(),
+					new Response(job.stderr).text(),
+				]);
+				return { status, output, reason };
+			}),
+		);
+		for (const r of results) expect(r.status, r.reason).toBe(0);
+		const ids = results.flatMap((r) => JSON.parse(r.output));
+		expect(ids).toHaveLength(400);
+		expect(new Set(ids).size).toBe(400);
+		expect(trialIds(file, 1)).toEqual([(400 << 12) | (4095 - 400)]);
+	}, 20000);
 	test("end when the numbers are used up, and an unreadable record gives none", () => {
 		const ledger = join(dir, "full");
 		writeFileSync(ledger, "4090\n");
@@ -92,14 +122,40 @@ test("the pane runs the target, keeps its exit code and stays open for the last 
 	expect(config).toContain("cursor-style-blink = false\n");
 });
 
+const plan = { trial: 1, delay: 0, keys: 150 };
+test("each measured pane has the requested markers and both processes succeeded", () => {
+	const r = receipt(1, 0, 8);
+	for (const bad of [
+		{ ...r, trialID: 2 },
+		{ ...r, delayMicroseconds: 1 },
+		{ ...r, denom: 0 },
+		{ ...r, samples: r.samples.slice(1) },
+	])
+		expect(() => keyValuesOf(bad, plan, "0")).toThrow();
+	for (const code of ["", "1", "  ", "interrupted"])
+		expect(() => keyValuesOf(r, plan, code)).toThrow();
+	const shorter = { ...r, samples: r.samples.slice(0, 10) };
+	expect(keyValuesOf(shorter, { ...plan, keys: 10 }, "0\n")).toEqual(
+		keyValuesOf(r, plan, "0"),
+	);
+});
+test("every pane rejects an out-of-order or repeated response", () => {
+	for (const change of [{ displayed: 1 }, { index: 3 }, { posted: 0 }]) {
+		const r = receipt(1, 0, 8);
+		const second = r.samples[1];
+		if (!second) throw new Error("missing sample");
+		Object.assign(second, change);
+		expect(() => keyValuesOf(r, plan, "0")).toThrow();
+	}
+});
 test("the number of a run is the mean of its answers in milliseconds", () => {
-	expect(keyValuesOf(receipt(1, 0, 8))).toEqual({
+	expect(keyValuesOf(receipt(1, 0, 8), plan, "0")).toEqual({
 		"key-to-screen-ms": 12.5,
 		"key-to-screen-p90-ms": 17,
 	});
-	expect(() => keyValuesOf({ ...receipt(1, 0, 8), samples: [] })).toThrow(
-		"no answer",
-	);
+	expect(() =>
+		keyValuesOf({ ...receipt(1, 0, 8), samples: [] }, plan, "0"),
+	).toThrow("no answer");
 });
 
 describe("the delay control", () => {
