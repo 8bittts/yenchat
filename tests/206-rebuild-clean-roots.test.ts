@@ -23,6 +23,7 @@ import {
 	absolutePathFindings,
 	buildDescriptions,
 	categoryOf,
+	emptyPathCheck,
 	foreignHeaderFindings,
 	linkFindings,
 	type MachoFacts,
@@ -730,10 +731,41 @@ describe("the build audit on synthetic roots", () => {
 		expect(categoryOf("x/.yen-zig-global-cache/h/abc", [])).toBe(
 			"zig-manifest",
 		);
+		for (const cache of ["decoder-cache", "decoder-global"])
+			expect(categoryOf(`host/${cache}/h/abc`, [])).toBe("zig-manifest");
+		expect(categoryOf("host/decoder-global/z/abc", [])).toBeNull();
 		expect(
 			categoryOf("x/build/XCBuildData/a.xcbuilddata/manifest.json", []),
 		).toBe("build-description");
 		expect(categoryOf("src/a.swift", [])).toBeNull();
+	});
+});
+
+describe("the empty scan set of the path checks", () => {
+	const manifest = `host/decoder-global/h/${"ab".repeat(16)}`;
+	const counts = {
+		"lines_task-store.msgpack": 1,
+		lines_scan: 1,
+		path_args: 1,
+		zig_inputs: 1,
+	};
+
+	test("names each check that read nothing, with and without the engine", () => {
+		for (const engine of [true, false]) {
+			expect(emptyPathCheck(counts, [manifest], engine)).toBeUndefined();
+			for (const key of ["lines_task-store.msgpack", "lines_scan", "path_args"])
+				expect(
+					emptyPathCheck({ ...counts, [key]: 0 }, [manifest], engine),
+				).toBe(key);
+			for (const files of [[], ["host/decoder-global/h/timestamp"]])
+				expect(emptyPathCheck(counts, files, engine)).toBe("zig_manifests");
+		}
+	});
+
+	test("wants an absolute Zig input only of a root that builds the engine", () => {
+		const relativeOnly = { ...counts, zig_inputs: 0 };
+		expect(emptyPathCheck(relativeOnly, [manifest], true)).toBe("zig_inputs");
+		expect(emptyPathCheck(relativeOnly, [manifest], false)).toBeUndefined();
 	});
 });
 
