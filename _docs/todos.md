@@ -160,7 +160,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
-    Decide first whether YEN mixes translucent colors and keeps emoji in Display P3 as Ghostty does; [the known differences](16-rebuild.md#text-against-stock-ghostty) depend on it.
+    The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
     Include ink outside the cell, selection across styled, inverse and wide cells, a block cursor on emoji, mixed direction, and text under SGR 5.
   - [ ] Slice 9: change font size, styles, families and a selection color in a running pane, also during synchronized output, and check the grid, the shell size and the restored colors.
 - [ ] **Decide after slice 9 by the measurements.**
@@ -223,11 +223,16 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
-- [ ] Land the fix for a session test's program that once ended with 31, because its terminal was gone before it read.
-  A closing pane could give its terminal's number to the next one too early, which is the likely cause but was not seen in that run.
 - [ ] Find why two panes in a row neither closed nor showed text for 10 seconds, once, in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot` on a loaded Mac.
   The programs ran: `login`, or the program that it started, was held until the close, which no test forced yet; a lost terminal, fork, exit event and reader are ruled out.
   The next failure names the child, its state and the bytes it wrote.
+  A terminal that another pane takes away does not explain it: 53 forced losses during the start all closed within 4 seconds.
+- [ ] Decide whether a closing pane should end the input of a program that ignores the hangup before it kills it.
+  Such a program once finished in 0.46 seconds when it saved at the end of its input; now it sees no end and gets SIGKILL after 2 seconds.
+  Ghostty gives it no end either, but waits without limit.
+  `revoke` on the terminal is no way to do it: with a program that was still writing it hung, and no new terminal of the whole Mac worked for 9 minutes.
+- [ ] Slice 9: run `sudo` with a program as a pane's own command, close the pane, and check that the program ends and the next pane keeps its terminal.
+  YEN may not kill a child of another user, and no test can start one without a password.
 - [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.

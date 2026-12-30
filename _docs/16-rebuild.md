@@ -754,6 +754,10 @@ A pane that closes keeps its own end of the terminal until its child is reaped, 
 An ending session leader takes away every terminal with its number, so a pane that got the number too early lost its terminal.
 `terminate` hangs up the child's group and throws unread output away, so a child's end never waits for the parser.
 After its grace it sends SIGKILL, so a stopped child or one that ignores the hangup cannot keep a terminal.
+Never call `revoke` on a terminal: a trial that did so to end a program's input blocked every new terminal of the Mac for almost 10 minutes.
+A revoke waits in the kernel until no program is inside a call on that terminal, and it does not wake a program that waits to write.
+`ttyname` looks at the entries of `/dev` in turn, so each new shell then waits at the blocked one.
+The kernel makes the same call when a session leader exits, so a pane goes on reading in small steps while its shell exits, and it flushes until the child is gone when it closes.
 If the child belongs to another user and refuses the signal, the pane closes its end first, which hangs it up.
 As in the engine, a reader that itself does not run in those 0.6 seconds can lose at most the last 1 KiB.
 The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
@@ -1675,6 +1679,9 @@ With the default color space, a full color is equal on the screen, and `129` mus
 
 - A translucent edge in a strong color differs by up to 27 steps, because Ghostty mixes the colors in Display P3 and YEN in sRGB.
 - An image is less saturated on a Display P3 screen, because Ghostty shows its sRGB values as Display P3.
+
+The operator chose these colors for `2.000`: an image shows the colors that its file names.
+`window-colorspace = display-p3` gives a person Ghostty's edges.
 
 The Ghostty installed on a Mac is another commit, so build the reference in a scratch folder from the archive that the pin names.
 
