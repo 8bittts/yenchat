@@ -169,7 +169,11 @@ describe("the direct pane runner", () => {
 	].join("\n");
 
 	/** The runner with a stand-in tool that prints `last`, or the log of the suite it must run, and ends with 0. */
-	function run(last: string | Record<string, string[]>, filter?: string) {
+	function run(
+		last: string | Record<string, string[]>,
+		filter?: string,
+		end = "Open terminals: 0",
+	) {
 		const root = mkdtempSync(join(tmpdir(), "app-tests-"));
 		const tool = join(root, "tool");
 		for (const name of Object.keys(complete)) {
@@ -179,7 +183,7 @@ describe("the direct pane runner", () => {
 		// The third argument is the pattern of one suite.
 		writeFileSync(
 			tool,
-			`#!/bin/sh\necho "◇ Test run started."\nname=\${3#*AppTests??}\ncat "${root}/\${name%%/*}"\n`,
+			`#!/bin/sh\necho "◇ Test run started."\nname=\${3#*AppTests??}\ncat "${root}/\${name%%/*}"\necho "${end}"\n`,
 		);
 		chmodSync(tool, 0o755);
 		try {
@@ -209,6 +213,34 @@ describe("the direct pane runner", () => {
 			expect(() =>
 				run({ ...complete, [name]: complete[others[0] ?? ""] ?? [] }),
 			).toThrow();
+		}
+	});
+
+	test("a suite that leaves a terminal open fails, and so does one that does not say", () => {
+		expect(() => run(complete, undefined, "Open terminals: 2")).toThrow(
+			"DirectSessionTests left 2 terminals open",
+		);
+		expect(() => run(complete, undefined, "")).toThrow("Open terminals");
+	});
+
+	test("a suite without a test fails, and so does one that is listed twice", () => {
+		const dir = mkdtempSync(join(tmpdir(), "app-suite-"));
+		const empty = join(dir, "NoTests.swift");
+		writeFileSync(empty, "struct NoTests {}\n");
+		try {
+			for (const [file, why] of [
+				[empty, "NoTests has no test"],
+				[SUITES[0] ?? "", "A suite is listed twice"],
+			] as const) {
+				SUITES.push(file);
+				try {
+					expect(() => run(complete)).toThrow(why);
+				} finally {
+					SUITES.pop();
+				}
+			}
+		} finally {
+			rmSync(dir, { force: true, recursive: true });
 		}
 	});
 

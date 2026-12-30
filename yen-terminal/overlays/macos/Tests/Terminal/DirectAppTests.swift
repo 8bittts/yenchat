@@ -8,6 +8,11 @@ import YenVT
 // A closed window that is gone can end the tool, as in the app's own test host.
 @MainActor private var retained: [NSWindowController] = []
 
+/// All processes of a Mac share 511 terminals, and `retained` holds the closed windows with their panes.
+@MainActor func dropKeptPanes(except controller: NSWindowController? = nil) {
+    for case let old as BaseTerminalController in retained where old !== controller { old.surfaceTree = .init() }
+}
+
 /// The delegate takes these only when the app launches.
 @MainActor private let requests: Void = {
     for (name, selector) in [(YEN.Notification.yenNewTab, "yenNewTab:"), (YEN.Notification.yenNewWindow, "yenNewWindow:"),
@@ -36,6 +41,19 @@ import YenVT
     try await body()
 }
 
+/// The masters of the pseudo terminals that this process holds.
+func openTerminals() -> Int {
+    // The process may open 245760 files, so asking for each number takes a third of a second.
+    let stride = MemoryLayout<proc_fdinfo>.stride
+    let count = Int(proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, nil, 0)) / stride
+    var open = [proc_fdinfo](repeating: .init(), count: count + 64)
+    let bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, &open, Int32(open.count * stride))
+    return open.prefix(Int(bytes) / stride).count { file in
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return fcntl(file.proc_fd, F_GETPATH, &path) == 0 && String(cString: path) == "/dev/ptmx"
+    }
+}
+
 /// What a suite needs to drive the app's own windows with panes on YEN's own engine.
 @MainActor
 protocol DirectAppTests {
@@ -55,15 +73,11 @@ extension YEN.DirectSurface {
 extension DirectAppTests {
     static func testedApp() throws -> YEN.App {
         requests
+        dropKeptPanes()
         return try #require((NSApp.delegate as? AppDelegate)?.yen)
     }
 
     func keep(_ controller: NSWindowController) { retained.append(controller) }
-
-    /// The windows of the tests before are closed, but `retained` holds them and their panes.
-    func dropPanes(except controller: NSWindowController? = nil) {
-        for case let old as TerminalController in retained where old !== controller { old.surfaceTree = .init() }
-    }
 
     /// The panes that `body` makes run on YEN's own engine.
     func directly<Result>(_ body: () throws -> Result) rethrows -> Result {
@@ -94,9 +108,9 @@ extension DirectAppTests {
         return true
     }
 
-    func open() async throws -> TerminalController {
+    func open(kept: Bool = true) async throws -> TerminalController {
         let controller = directly { TerminalController.newWindow(app) }
-        keep(controller)
+        if kept { keep(controller) }
         let window = try #require(controller.window)
         try #require(await until { window.isVisible && controller.focusedSurface?.window != nil })
         return controller
@@ -120,7 +134,10 @@ extension DirectAppTests {
     }
 
     func close(_ controller: TerminalController) {
-        controller.window?.tabGroup?.windows.forEach { ($0.windowController as? TerminalController)?.window?.close() }
+        let tabs = (controller.window?.tabGroup?.windows ?? []).compactMap { $0.windowController as? TerminalController }
+        // The app covers such a pane with its error, which a test can take for what it looks for.
+        #expect(([controller] + tabs).allSatisfy { $0.surfaceTree.allSatisfy { $0.error == nil } }, "A pane did not start")
+        tabs.forEach { $0.window?.close() }
         controller.window?.close()
         #expect(NSApp.windows.allSatisfy { $0.alphaValue == 0 && !$0.isKeyWindow } && !NSApp.isActive)
     }
@@ -144,12 +161,12 @@ extension DirectAppTests {
         return try #require(color?.usingColorSpace(.sRGB))
     }
 
-    func tab(_ controller: TerminalController) async throws -> TerminalController {
+    func tab(_ controller: TerminalController, kept: Bool = true) async throws -> TerminalController {
         let window = try #require(controller.window), before = window.tabGroup?.windows ?? [window]
         try act(.newTab, in: controller.focusedSurface)
         try #require(await until { (window.tabGroup?.windows.count ?? 1) == before.count + 1 })
         let new = try #require(window.tabGroup?.windows.first { !before.contains($0) }?.windowController as? TerminalController)
-        keep(new)
+        if kept { keep(new) }
         try #require(await until { new.focusedSurface?.window === new.window })
         return new
     }

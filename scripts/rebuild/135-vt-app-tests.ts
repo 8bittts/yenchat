@@ -221,20 +221,28 @@ type Suite = { name: string; tests: string[] };
 /** Each suite with the tests that the filter selects. */
 function selectSuites(filter?: string): Suite[] {
 	const pattern = filter ? new RegExp(filter) : undefined;
+	assert.equal(new Set(SUITES).size, SUITES.length, "A suite is listed twice");
 	const suites = SUITES.map((file) => {
 		const name = basename(file, ".swift");
 		const tests = appTestSignatures(readFileSync(file, "utf8")).filter(
 			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
 		);
+		assert(filter || tests.length, `${name} has no test`);
 		return { name, tests };
 	}).filter((suite) => suite.tests.length > 0);
 	assert(suites.length, `No app test matches ${filter}`);
 	return suites;
 }
 
-/** A tool can exit with 0 after skipping a test or before printing its final summary. */
+/**
+ * A tool can exit with 0 after skipping a test or before printing its final summary.
+ * All processes of a Mac share 511 terminals, so a suite must also leave none open.
+ */
 function verifyAppTests(log: string, suite: Suite) {
 	const lines = log.trimEnd().split(/\r?\n/);
+	const open = /^Open terminals: (\d+)$/.exec(lines.pop() ?? "")?.[1];
+	assert(open, `${suite.name} did not print "Open terminals"`);
+	assert.equal(open, "0", `${suite.name} left ${open} terminals open`);
 	const total =
 		/^✔ Test run with ([1-9]\d*) tests? in 1 suite passed after \d+(?:\.\d+)? seconds?\.$/.exec(
 			lines.pop() ?? "",
