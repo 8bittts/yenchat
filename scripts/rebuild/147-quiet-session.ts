@@ -276,6 +276,10 @@ async function measure(opts: Options): Promise<string[]> {
 }
 
 async function main(): Promise<number> {
+	if (process.argv.includes("--smoke"))
+		throw new Error(
+			"This session has no --smoke mode. Use --dry to preview the commands.",
+		);
 	const work = argValue("--work");
 	if (work) mkdirSync(work, { recursive: true });
 	const opts = parseOptions(process.argv, checkWorkDir(work));
