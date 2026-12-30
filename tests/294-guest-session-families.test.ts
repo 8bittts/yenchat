@@ -66,6 +66,7 @@ import {
 	SURVIVE,
 } from "../scripts/rebuild/lib/guest-sessions-plan";
 import { CliBundle } from "./fixtures/cli-bundle";
+import { ownPs } from "./fixtures/own-ps";
 import {
 	type Change,
 	type Edit,
@@ -455,7 +456,11 @@ describe("the listings of a dead session's socket", () => {
 		app.script(exe, "exit 1");
 		const run = spawnSync("/bin/sh", ["-s"], {
 			encoding: "utf8",
-			env: { NODE_ENV: "test", HOME: dir, PATH: "/usr/bin:/bin" },
+			env: {
+				NODE_ENV: "test",
+				HOME: dir,
+				PATH: `${ownPs(dir)}:/usr/bin:/bin`,
+			},
 			input: steady(control)
 				.replaceAll("/Users/Shared/yen-run", dir)
 				.replaceAll("/Applications/YEN.app", dirname(app.contents)),

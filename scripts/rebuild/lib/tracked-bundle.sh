@@ -12,8 +12,8 @@
 # declaration cannot drift. Then it runs the reference driver,
 # yen-terminal/customizations/bundle-yen-resources.sh, unchanged and through
 # the view, with a cleared environment, so a read of a path the view does
-# not hold fails. The driver edits Info.plist, YEN.icns and the yen
-# folder in place, as it does in the reference build.
+# not hold fails. The driver edits Info.plist, YEN.icns, the yen folder and
+# Sparkle.framework in place.
 
 set -euo pipefail
 

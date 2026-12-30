@@ -59,6 +59,8 @@ The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas
 The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
 One [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) serves a visible pane, and a resize only fits its layer again.
 Hiding the pane or covering the window stops the worker and frees the glyphs, and the layer keeps its last frame.
+The surfaces of a [hidden layer](../yen-vt/Sources/YenVT/PaneLayer.swift) are volatile, so they leave the footprint, and the system can take the last frame when it needs memory.
+A pane whose surface was taken is clear until its next frame, as every hidden pane of the engine is.
 A view too small for one cell removes the layer.
 The layer keeps its last frame until the next one is complete, also after a new font or size.
 All surfaces of one layer send their frames through one Metal command queue, because Metal keeps the order only within a queue.
@@ -286,6 +288,8 @@ The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 2
 - The search of the rows in view keeps its own matches for as long as the find bar is open: those of the newest page and those of each page in view.
   That is 4 MB for a letter that stands 8 times in each row, and 36 MB when every cell matches.
   A view across the border of 2 such pages adds another 19 MB.
+  The library has no search of the view alone, and to free this one after each frame would read the newest page again in each frame.
+  In the pane comparison, finding a letter that fills 10,000 rows adds 59 MB to the pane's process and 567 MB to the engine's.
 - Measured on 10,000 rows of 79 matching cells, the scan held 88,000 matches in 38 MB, and 74 MB with the first frame.
   Closing the find bar gives all of it back to the heap of the app.
 - A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
@@ -1150,7 +1154,8 @@ Xcode still records the built app in the user's LaunchServices database, so `54`
 
 The project copies the folders of `yen-app/share` into the app of both backends, and nothing of it comes from the engine tree.
 `54` makes and checks the folder before each build; `bun scripts/rebuild/143-app-share.ts` does the same alone.
-YEN ships no translation and no `man` folder, and gate `05` refuses either, a second theme folder and a shell file that is not one of the seven.
+YEN ships English alone and no `man` folder.
+Gate `05` refuses another language in the app or in a bundle inside it, a `man` folder, a second theme folder and a shell file that is not one of the seven.
 Git holds the completions and editor files.
 The generator uses the archive in `yen-app/share.json` for 1,243 themes, the signed VT source for seven shell files and `CLITerminfo.swift` for both terminfo entries.
 It reads `YEN_VENDOR_CACHE` or `~/.cache/yen-vendor` and fetches missing archives.
@@ -1200,6 +1205,13 @@ One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle 
 - The phase runs on every build, because Xcode refuses a second producer of one output.
 - `54` puts only the pinned host tools on `PATH` and passes `CLANG_COVERAGE_MAPPING=NO`, because the scheme's test plan otherwise turns coverage on in a plain build.
 - Xcode signs ad hoc; the Developer ID signature, notarization and the DMG belong to the release scripts.
+- The driver's last phase, `06-sparkle-english.sh`, keeps `Base.lproj` alone of Sparkle's languages and names `en` alone in its Updater's `Info.plist`.
+  Sparkle's windows and AppKit's words in them are then English on every Mac, from 2.000 on.
+  The update from 1.313 is the one exception: the running app's own Updater shows it, and that of 1.313 can use the Mac's language.
+  Xcode signs its copy of the framework before the phase, which declares that signature as an input; without it both could sign at the same time.
+  The phase then signs the Updater and the framework again ad hoc, because Xcode signs only the app after it.
+  After each build `54` runs `codesign --verify --deep --strict` on the app, because Xcode does not check the bundles inside it.
+  The package's own files, their pin and the code of the executables do not change.
 
 ## Upstream tracking for the tracked host
 
@@ -1990,7 +2002,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 105 minutes for steps 1 to 11 and up to 25 each for steps 12 and 13, in this order, because later steps use what the earlier ones left.
+Allow about 108 minutes for steps 1 to 11 and up to 25 each for steps 12 and 13, in this order, because later steps use what the earlier ones left.
 The time is an estimate; nobody has done the whole list yet.
 
 Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit.
@@ -2027,7 +2039,7 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: choose Set Up Later for the Apple Account, then the least choice on each pane until the desktop shows.
 - See: the desktop with the Dock, and no Setup Assistant window.
 
-**2. Install and first launch (7 minutes).**
+**2. Install and first launch (10 minutes).**
 
 - Do: open `yen-2000.dmg` in the home folder, and look at its window; then close that window and open the image again.
 - See: both times the same window, with crisp art, YEN above Applications, and both labels readable.
@@ -2048,6 +2060,11 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: the prompt names YEN, `ls` prints `Operation not permitted`, and the pane still takes typing.
 - Do: turn on Documents for YEN in System Settings > Privacy & Security > Files & Folders, let macOS quit YEN if it asks, open YEN again, and type `ls ~/Documents`.
 - See: no prompt and no error.
+- Do: quit YEN, type `defaults write com.yenchat.yen AppleLanguages -array ar` in Terminal, open YEN, and look at the menu bar, the Edit menu and Settings.
+- See: every word in English, and the menus, the tabs and Settings run from left to right; a date, a size or a number may follow the Mac's region.
+- Do: in Settings > Appearance press Choose… beside Background Image, look at the panel, and press Cancel; in Settings > Shortcuts press Restore…, look at the question, and press Cancel.
+- See: every word and button of the panel and of the question in English.
+- Do: quit YEN, type `defaults delete com.yenchat.yen AppleLanguages`, and open YEN again.
 
 **3. Links in the terminal (4 minutes).**
 
@@ -2240,7 +2257,7 @@ This step has its own guest too, and the run prints what to do.
 - Do: click the capsule.
 - See: Settings opens on General with the Updates section first: it names 2.000, shows its notes and has a Download button.
 - Do: press Download, and then Restart to Update.
-- See: YEN asks nothing, because its sessions go on, opens again by itself as 2.000, and shows no capsule.
+- See: YEN asks nothing, because its sessions go on, opens again by itself as 2.000, and shows no capsule; if Sparkle's window appears meanwhile, its words are English.
 
 Delete the guest of steps 1 to 11 when the notes are complete:
 

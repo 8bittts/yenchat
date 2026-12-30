@@ -15,7 +15,7 @@ public final class PaneView: NSView {
     }
     private let output: MetalPaneOutput
     private(set) var surface: PaneSurface?
-    private let screenLayer = CAMetalLayer()
+    private let screenLayer = PaneLayer()
     private let pipelines = MetalDrawable.Pipelines()
     private var display: PaneScreen?
     /// Every surface of the layer uses it, because Metal keeps the order of frames only in one queue.
@@ -30,7 +30,7 @@ public final class PaneView: NSView {
                                balance: PhysicalViewGeometry.Balance)
     private(set) var physical: PhysicalFace?
     private(set) var projection: PhysicalViewGeometry?
-    private var deferredScale: Int?
+    private(set) var deferredScale: Int?
     /// The surface on screen still draws the face before the last change.
     private var newFace = false
     private var releaseWorker: (id: UUID, worker: RenderWorker)?
@@ -266,6 +266,8 @@ public final class PaneView: NSView {
     }
 
     private func updateFit() throws {
+        // A fit that fails leaves no worker, so the last frame is all that a visible pane has.
+        if display != nil, bounds.width > 0, bounds.height > 0, !isHiddenOrHasHiddenAncestor { screenLayer.show(true) }
         do {
             if let physical { try fitPhysical(scale: display?.scale ?? deferredScale ?? physical.font.displayScale) }
             try installSurface()
@@ -355,6 +357,7 @@ public final class PaneView: NSView {
         stopWaiting()
         surface?.stop()
         surface = nil
+        screenLayer.show(false)
     }
 
     /// `shaders` is the result of `CustomShaders.load`.

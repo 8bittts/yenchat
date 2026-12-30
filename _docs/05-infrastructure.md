@@ -56,7 +56,7 @@ The host build keeps its DerivedData in its own work folder (`YEN_HOST_WORK` in 
 `finalize-build.sh` sources seven ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
 With `--publish` it sources only the publish, services and upload phases.
 Its staging cleanup preserves failure and interrupt status while releasing the workflow lock.
-`bundle-yen-resources.sh` sources five ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi and shell integration.
+`bundle-yen-resources.sh` sources six ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi, shell integration and Sparkle's language.
 Missing bundling phases fail before sourcing, including after theme cleanup installs its exit trap.
 `--without-engine` builds the app on the released `libghostty-vt` and reads no engine tree ([Build without the engine](16-rebuild.md#build-without-the-engine)).
 `--local` keeps caches and never ships; `--build-only` cleans but skips packaging.

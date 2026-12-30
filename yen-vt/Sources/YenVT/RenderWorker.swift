@@ -175,6 +175,11 @@ final class RenderWorker: Sendable {
         if wake { requestDisplay() }
     }
 
+    /// For the text of a failed test.
+    var status: String {
+        "\(state.withLock { $0 }), alarm \(alarm.withLock { $0 != nil }), retries \(retries.withLock { $0 })"
+    }
+
     func stop() {
         state.withLock { $0 = .stopped }
     }

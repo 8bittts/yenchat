@@ -150,7 +150,7 @@ struct PaneSurfaceTests {
         }
     }
 
-    // One command writes this texture. Only its completion handler reads it.
+    // One command writes this texture. Nothing reads it before that command has ended.
     struct Rendered: @unchecked Sendable {
         let texture: any MTLTexture
 
