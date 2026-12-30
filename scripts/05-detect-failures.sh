@@ -60,6 +60,7 @@ source "$REPO_ROOT/scripts/lib/required-app-bins.sh"
 source "$REPO_ROOT/scripts/lib/signing-constants.sh"
 source "$REPO_ROOT/scripts/lib/signature-utils.sh"
 source "$REPO_ROOT/scripts/lib/bundle-arch-policy.sh"
+source "$REPO_ROOT/scripts/lib/bundle-english.sh"
 source "$REPO_ROOT/scripts/lib/bundle-entries.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/bundled-script-tools.sh"
@@ -524,13 +525,6 @@ else
         # Daily checks without a question; nothing downloads before Download.
         SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "$INFO_PLIST")" || fail "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"
 
-        # Any other answer mixes the user's language into YEN's English text.
-        if [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleDevelopmentRegion" "$INFO_PLIST" 2>/dev/null)" != "en" ] ||
-            /usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$INFO_PLIST" >/dev/null 2>&1 ||
-            /usr/libexec/PlistBuddy -c "Print :CFBundleAllowMixedLocalizations" "$INFO_PLIST" >/dev/null 2>&1; then
-            fail "The app is not English alone: CFBundleDevelopmentRegion must be en, without CFBundleLocalizations and CFBundleAllowMixedLocalizations"
-        fi
-
         # The privacy prompts must carry YEN's own text. A project build setting
         # for the same key overrides YEN-Info.plist and ships upstream's generic
         # "A program running within YEN" text instead.
@@ -853,6 +847,15 @@ NESTED_IDS
         BUNDLE_MODES_RECEIPT=$(sed -n 's/^Verified bundle modes: \([0-9][0-9]*\) files\.$/bundle_modes=\1/p' <<< "$BUNDLE_MODES_OUT")
         [ -n "$BUNDLE_MODES_RECEIPT" ] || fail "Bundle mode check passed but printed no count"
     fi
+    if ! BUNDLE_ENGLISH_OUT=$(verify_bundle_english "$BUILT_APP" 2>&1); then
+        fail "The app is not English alone"
+        while IFS= read -r english_line; do
+            fail "${english_line#ERROR: }"
+        done <<< "$BUNDLE_ENGLISH_OUT"
+    else
+        BUNDLE_ENGLISH_RECEIPT=$(sed -n 's/^Verified English alone: \([0-9][0-9]*\) bundles\.$/english_bundles=\1/p' <<< "$BUNDLE_ENGLISH_OUT")
+        [ -n "$BUNDLE_ENGLISH_RECEIPT" ] || fail "English check passed but printed no count"
+    fi
     # Shell integration: the scripts of yen-app/share, byte for byte, beside
     # YEN's addenda for zsh and bash.
     if SHELL_INTEGRATION_OUT=$(shell_integration_issues "$REPO_ROOT/yen-app/share/yen/shell-integration" "$RESOURCES/yen/shell-integration"); then
@@ -1042,7 +1045,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${DMG_LAYOUT_RECEIPT:-dmg_layout=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${BUNDLE_ENGLISH_RECEIPT:-english_bundles=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${DMG_LAYOUT_RECEIPT:-dmg_layout=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================

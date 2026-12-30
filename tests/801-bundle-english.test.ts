@@ -212,11 +212,15 @@ describe("the bundle phase for Sparkle", () => {
 		]);
 	});
 
-	test("stops the build without Sparkle, and when Sparkle holds no valid bundle to sign", () => {
+	test("stops the build without Sparkle, and when a nested signature is not valid", () => {
 		const app = packaged();
 		const broken = join(scratch, "broken/YEN.app");
 		cpSync(app, broken, { recursive: true, verbatimSymlinks: true });
-		rmSync(join(broken, UPDATER, "Contents/MacOS/Updater"));
+		put(
+			broken,
+			`${B}/XPCServices/Installer.xpc/Contents/Info.plist`,
+			plist(EN),
+		);
 		rmSync(join(app, FRAMEWORK), { recursive: true });
 		for (const path of [app, broken]) {
 			const r = phase(path);
