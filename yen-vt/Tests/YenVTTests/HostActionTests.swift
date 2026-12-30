@@ -253,6 +253,18 @@ struct HostActionTests {
         #expect(try pane.selectionText() == "red <b>")
     }
 
+    /// The formatter escapes neither of these, so text on the screen can look like a color of the style around it.
+    @Test(arguments: [1, 999]) func aCopyKeepsTextThatLooksLikeAColorName(index: Int) throws {
+        let text = "x: var(--vt-palette-\(index));"
+        let (host, pane) = try quiet(colors + "\(esc)[31m" + text)
+        defer { host.pane.close() }
+        try select(pane, (0, 0), (UInt16(text.count) - 1, 0))
+        #expect(host.pane.perform(action: "copy_to_clipboard"))
+        let copy = try #require(copied(host)[.standard])
+        #expect(copy["text/plain"] == text)
+        #expect(copy["text/html"]?.hasSuffix(#"<div style="display: inline;color: rgb(10, 11, 12);">"# + text + "</div></div>") == true)
+    }
+
     /// Surface.zig copySelectionToClipboards gives the map to each format, and terminal/formatter.zig
     /// writeCodepointWithReplacement reads it from its end. A trimmed copy counts spaces as blank, which nothing replaces.
     @Test func aCopyReplacesItsCodepointsInEachFormat() throws {
