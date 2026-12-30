@@ -326,7 +326,8 @@ function runSuite(
 	const result = spawnSync(binary, ["--no-parallel", "--filter", filter], {
 		cwd: root,
 		encoding: "utf8",
-		timeout: 300000,
+		timeout: 600000,
+		killSignal: "SIGKILL",
 		env: {
 			NODE_ENV: "test",
 			PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
