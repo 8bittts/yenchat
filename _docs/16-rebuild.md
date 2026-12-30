@@ -1161,6 +1161,7 @@ Xcode still records the built app in the user's LaunchServices database, so `54`
 
 The project copies the folders of `yen-app/share` into the app of both backends, and nothing of it comes from the engine tree.
 `54` makes and checks the folder before each build; `bun scripts/rebuild/143-app-share.ts` does the same alone.
+It works in `tmp/app-share`, so another process can copy `yen-app` meanwhile, and then renames the finished folders into place.
 YEN ships English alone and no `man` folder.
 Gate `05` refuses another language in the app or in a bundle inside it, a `man` folder, a second theme folder and a shell file that is not one of the seven.
 Git holds the completions and editor files.
@@ -1220,6 +1221,7 @@ One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle 
   Sparkle's windows and AppKit's words in them are then English on every Mac, from 2.000 on.
   The update from 1.313 is the one exception: the running app's own Updater shows it, and that of 1.313 can use the Mac's language.
   Xcode signs its copy of the framework before the phase, which declares that signature as an input; without it both could sign at the same time.
+  `tests/219` holds that input, but a new Xcode needs a look at its build graph, because the name of the signature step's output is Xcode's own.
   The phase then signs the Updater and the framework again ad hoc, because Xcode signs only the app after it.
   After each build `54` runs `codesign --verify --deep --strict` on the app, because Xcode does not check the bundles inside it.
   The package's own files, their pin and the code of the executables do not change.

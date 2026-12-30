@@ -21,7 +21,6 @@ import { mustRun, REPO_ROOT } from "./host";
 import {
 	type EngineDecl,
 	engineFindings,
-	HOST_DIR,
 	SHARE,
 	SHARE_FILE,
 } from "./tracked-host";
@@ -33,6 +32,11 @@ const TERMINFO = "yen-vt/Sources/YenVT/CLITerminfo.swift";
 const cache = () =>
 	process.env.YEN_VENDOR_CACHE || join(homedir(), ".cache/yen-vendor");
 const PATCHES = "scripts/lib/engine-prep/patches";
+/**
+ * Where a maker works: outside yen-app, which other processes copy and compare,
+ * and in the checkout, because the finished folders move into place by a rename.
+ */
+const WORK = "tmp/app-share";
 /** Another project's file, whose notice pins its bytes. */
 const UNBRANDED = "bash/bash-preexec.sh";
 /** Each shell file of the release, and the name YEN ships it under. */
@@ -249,7 +253,10 @@ function install(root: string, work: string, out: string, decl: Share) {
 }
 
 function makeShare(root: string, decl: Share, themes: Buffer) {
-	const work = mkdtempSync(join(root, HOST_DIR, ".share-"));
+	const work = join(root, WORK);
+	// The caller holds the lock, so a folder that is here is a killed maker's.
+	rmSync(work, { recursive: true, force: true });
+	mkdirSync(work, { recursive: true });
 	try {
 		const out = join(work, "share");
 		cpSync(join(root, SHARE), out, {

@@ -175,6 +175,10 @@ describe("the completions and editor files", () => {
 	});
 });
 
+/** The program of a maker in a process of its own. */
+const MAKE =
+	'import { provideShare } from "./scripts/rebuild/lib/app-share"; console.log(await provideShare(process.argv[1]))';
+
 describe("the maker", () => {
 	let root = "";
 	let template = "";
@@ -238,10 +242,8 @@ describe("the maker", () => {
 		rmSync(join(made(), "terminfo"), { recursive: true });
 		expect(existsSync(join(root, "yen-terminal/ghostty"))).toBe(false);
 		expect(existsSync(join(made(), "yen"))).toBe(false);
-		const code =
-			'import { provideShare } from "./scripts/rebuild/lib/app-share"; console.log(await provideShare(process.argv[1]))';
 		const jobs = Array.from({ length: 8 }, () =>
-			Bun.spawn([process.execPath, "--no-env-file", "-e", code, root], {
+			Bun.spawn([process.execPath, "--no-env-file", "-e", MAKE, root], {
 				cwd: REPO_ROOT,
 				stdout: "pipe",
 				stderr: "pipe",
@@ -281,6 +283,44 @@ describe("the maker", () => {
 			"share",
 			"share.json",
 		]);
+	}, 120_000);
+
+	test("leaves the tracked folder alone while it works, so another process can copy it", async () => {
+		const maker = Bun.spawn(
+			[process.execPath, "--no-env-file", "-e", MAKE, root],
+			{ cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" },
+		);
+		const seen = new Set<string>();
+		const copy = join(root, "copy");
+		let copies = 0;
+		try {
+			while (maker.exitCode === null) {
+				for (const name of readdirSync(join(root, "yen-app"))) seen.add(name);
+				const cp = Bun.spawn(["/bin/cp", "-cRp", join(root, "yen-app"), copy], {
+					stderr: "pipe",
+				});
+				expect([await cp.exited, await new Response(cp.stderr).text()]).toEqual(
+					[0, ""],
+				);
+				rmSync(copy, { recursive: true });
+				copies += 1;
+			}
+		} finally {
+			await maker.exited;
+		}
+		expect(maker.exitCode).toBe(0);
+		expect(copies).toBeGreaterThan(1);
+		expect([...seen].sort()).toEqual(["share", "share.json"]);
+	}, 120_000);
+
+	test("removes what a killed maker left", async () => {
+		const work = join(root, "tmp/app-share");
+		mkdirSync(join(work, "share/yen/themes"), { recursive: true });
+		writeFileSync(join(work, "share/yen/themes/Old"), "x\n");
+		rmSync(join(made(), "terminfo"), { recursive: true });
+		await provideShare(root);
+		expect(existsSync(work)).toBe(false);
+		expect(engineFindings(root, share)).toEqual([]);
 	}, 120_000);
 
 	test("gives each file and folder one mode under any umask, and repairs a wrong one", async () => {
