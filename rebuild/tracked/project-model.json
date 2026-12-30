@@ -94,7 +94,7 @@
 			{
 				"after": "Resources",
 				"edits": [
-					"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/Sparkle.framework",
+					"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/Sparkle.framework/Versions/B/_CodeSignature",
 					"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YEN.icns",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yen"

@@ -1192,7 +1192,8 @@ One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle 
 - Xcode signs ad hoc; the Developer ID signature, notarization and the DMG belong to the release scripts.
 - The driver's last phase, `06-sparkle-english.sh`, keeps `Base.lproj` alone of Sparkle's languages and names `en` alone in its Updater's `Info.plist`.
   Sparkle's windows and AppKit's words in them are then English on every Mac.
-  The phase signs the Updater and the framework again ad hoc, because Xcode signs only the app after it.
+  Xcode signs its copy of the framework before the phase, which declares that signature as an input; without it both could sign at the same time.
+  The phase then signs the Updater and the framework again ad hoc, because Xcode signs only the app after it.
   The package's own files, their pin and the code of the executables do not change.
 
 ## Upstream tracking for the tracked host
