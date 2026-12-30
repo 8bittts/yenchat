@@ -260,8 +260,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Before direct panes become the default, finish the planned rewrites with a gap: `ConfigTests`, `KeyboardShortcutTranslationTests`, the inspector's window, the 15 shortcuts of the app's own menu commands and the 3 palette rows.
 - [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only its own suites on them.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
-- [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
-  Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
+- [ ] Before direct panes become the default, adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.

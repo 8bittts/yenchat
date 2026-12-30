@@ -39,6 +39,43 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    /// The person checks take for a pane each text area with this help below a window (`terminals` in
+    /// `scripts/rebuild/lib/person-copy.ts`), and AppKit answers their requests with these methods.
+    @Test func aPersonCheckFindsAndReadsThePanes() async throws {
+        func ask(_ element: Any, _ selector: Selector) -> Any? {
+            guard let element = element as? NSObject, element.responds(to: selector) else { return nil }
+            return element.perform(selector)?.takeUnretainedValue()
+        }
+        func below(_ element: Any, _ depth: Int = 0) -> [Any] {
+            let children = ask(element, #selector(NSAccessibilityProtocol.accessibilityChildren)) as? [Any] ?? []
+            // `walk` in `person-ax.swift` stops there.
+            return [element] + (depth < 45 ? children.flatMap { below($0, depth + 1) } : [])
+        }
+        try configure(#"command = /bin/sh -c 'printf "\e[H\e[2J\e[3Jfirst line\nlast line"; sleep 600'"#)
+        let controller = try await open()
+        defer { close(controller) }
+        let left = try #require(controller.focusedSurface), right = try await split(controller)
+        for pane in [left, right] {
+            try #require(await until { pane.surfaceModel?.contents(visibleOnly: false).contains("last line") == true })
+        }
+        try #require(right.surfaceModel?.perform(action: "select_all") == true)
+
+        try await asAccessibilityClient {
+            let window = try #require(controller.window)
+            let found = below(window).filter {
+                ask($0, #selector(NSAccessibilityProtocol.accessibilityRole)) as? String == NSAccessibility.Role.textArea.rawValue
+                    && ask($0, #selector(NSAccessibilityProtocol.accessibilityHelp)) as? String == "Terminal content area"
+            }.compactMap { $0 as? NSView }.sorted { $0.accessibilityFrame().minX < $1.accessibilityFrame().minX }
+            #expect(found == [left, right])
+            #expect(found.map { $0.accessibilityValue() as? String } == ["first line\nlast line", "first line\nlast line"])
+            #expect(found.map { $0.accessibilitySelectedText() ?? "" } == ["", "first line\nlast line"])
+            for pane in found {
+                #expect(pane.accessibilityFrame() == window.convertToScreen(pane.convert(pane.bounds, to: nil)))
+                #expect(pane.accessibilityFrame().height > 0)
+            }
+        }
+    }
+
     @Test func goToSplitMovesTheKeys() async throws {
         try configure()
         let controller = try await open()
