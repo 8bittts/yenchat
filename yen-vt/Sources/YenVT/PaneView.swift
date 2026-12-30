@@ -15,7 +15,7 @@ public final class PaneView: NSView {
     }
     private let output: MetalPaneOutput
     private(set) var surface: PaneSurface?
-    private let screenLayer = CAMetalLayer()
+    private let screenLayer = PaneLayer()
     private let pipelines = MetalDrawable.Pipelines()
     private var display: PaneScreen?
     /// Every surface of the layer uses it, because Metal keeps the order of frames only in one queue.
@@ -316,6 +316,7 @@ public final class PaneView: NSView {
     private func installSurface() throws {
         guard bounds.width > 0, bounds.height > 0 else { return collapseSurface() }
         guard let layer, let display, !isHiddenOrHasHiddenAncestor else { return hideSurface() }
+        screenLayer.show(true)
         guard deferredScale == nil else { return waitForRelease() }
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
@@ -355,6 +356,7 @@ public final class PaneView: NSView {
         stopWaiting()
         surface?.stop()
         surface = nil
+        screenLayer.show(false)
     }
 
     /// `shaders` is the result of `CustomShaders.load`.

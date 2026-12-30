@@ -59,6 +59,8 @@ The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas
 The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
 One [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) serves a visible pane, and a resize only fits its layer again.
 Hiding the pane or covering the window stops the worker and frees the glyphs, and the layer keeps its last frame.
+The surfaces of a [hidden layer](../yen-vt/Sources/YenVT/PaneLayer.swift) are volatile, so they leave the footprint, and the system can take the last frame when it needs memory.
+A pane whose surface was taken is clear until its next frame, as every hidden pane of the engine is.
 A view too small for one cell removes the layer.
 The layer keeps its last frame until the next one is complete, also after a new font or size.
 All surfaces of one layer send their frames through one Metal command queue, because Metal keeps the order only within a queue.

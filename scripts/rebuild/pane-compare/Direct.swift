@@ -12,7 +12,7 @@ final class SidePane: HostPaneDelegate {
 
     static func setUp(config: String, fonts: URL) throws {
         let fallbacks = try FallbackFonts(fonts) { throw Failure("no font \($0)") }
-        settings = .load(fallbacks: fallbacks, resources: nil, bundleIdentifier: nil)
+        settings = .load(arguments: [], fallbacks: fallbacks, resources: nil, bundleIdentifier: nil)
     }
 
     init(command: String, size: CGSize, in parent: NSView) {

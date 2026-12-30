@@ -1,4 +1,5 @@
 import AppKit
+import IOSurface
 import Metal
 import QuartzCore
 import Synchronization
@@ -53,6 +54,16 @@ final class LastFrameTests {
     private let green = RGB(0, 200, 0)
 
     private let withheld = Mutex(false)
+    private let surfaces = Mutex<[IOSurface]>([])
+
+    /// The state of each surface that a frame was drawn to.
+    private func states() -> [IOSurfacePurgeabilityState] {
+        surfaces.withLock { $0 }.map { surface in
+            var state = IOSurfacePurgeabilityState()
+            #expect(surface.setPurgeable(.purgeableKeepCurrent, oldState: &state) == KERN_SUCCESS)
+            return state
+        }
+    }
 
     private func shown(_ pane: Pane, _ device: any MTLDevice) async throws -> PaneView {
         let view = try physicalTestView(pane, scale: 1), drawn = Mutex(false)
@@ -61,6 +72,7 @@ final class LastFrameTests {
             let drawable = try MetalDrawable(device: device, layer: layer)
             return { [self] in
                 guard !withheld.withLock({ $0 }), let screen = drawable.acquire() else { return nil }
+                if let surface = screen.screen?.iosurface { surfaces.withLock { $0.append(surface as IOSurface) } }
                 return { source, commands in
                     try screen.show(source, commands)
                     commands.addCompletedHandler { _ in drawn.withLock { $0 = true } }
@@ -99,6 +111,36 @@ final class LastFrameTests {
         pane.writeOutput("\u{1b}[?2026h")
         view.isHidden = false
         #expect(try Compositor(view, device: device).pixel(12, 13) == green)
+    }
+
+    // The engine empties the surfaces of a hidden pane (pkg/macos/iosurface/iosurface.zig deinit). A volatile one also
+    // leaves the footprint, and the last frame stays in it unless the system needs the memory.
+    @Test func aHiddenPaneLetsTheSystemTakeItsSurfaces() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
+        defer { pane.close(grace: 0) }
+        let view = try await shown(pane, device)
+        try #require(!states().isEmpty)
+        #expect(states().allSatisfy { $0 == [] })
+        view.isHidden = true
+        #expect(states().allSatisfy { $0 == .purgeableVolatile })
+        pane.writeOutput("\u{1b}[?2026h")
+        view.isHidden = false
+        #expect(states().allSatisfy { $0 == [] })
+        view.setFrameSize(.zero)
+        #expect(states().allSatisfy { $0 == .purgeableVolatile })
+    }
+
+    @Test func aSurfaceThatArrivesAfterTheHideGoesToo() throws {
+        let layer = PaneLayer()
+        layer.device = try #require(MTLCreateSystemDefaultDevice())
+        layer.drawableSize = CGSize(width: 32, height: 32)
+        layer.show(false)
+        let late = try #require(layer.nextDrawable()?.texture.iosurface)
+        surfaces.withLock { $0 = [late as IOSurface] }
+        #expect(states() == [.purgeableVolatile])
+        layer.show(true)
+        #expect(states() == [[]])
     }
 
     // The engine's surface is the whole view, so the renderer paints the padding too (renderer/generic.zig drawFrame).
