@@ -924,7 +924,7 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | 18 Synchronized output | `RenderHoldTests.holdKeepsThePreviousFrame`, `RenderHoldTests.holdTimesOut`, `RenderWorkerTests.heldFrameWakesAtDeadline` | `RenderHoldTests.negativeControlNoCallbackShowsHalfFrame` |
 | 19 Threads and teardown | `ThreadingTests.concurrentUseFromManyThreads`, `TeardownTests.forceClosingAFloodingPaneThenDroppingIt`, `DirectSurfaceTests.releasingTheViewEndsItsChild` | `ThreadingTests.negativeControlBypassingTheQueueRaces`, `TeardownTests.negativeControlClosingAMonitoredDescriptorTraps` |
 | 20 Configuration | `ConfigurationValuesTests.vtConfigurationValuesAgreeWithTheEngine`, `TypedConfigTests.changedSettingsAreTheEngineValues`, `755` | `ConfigurationValuesTests.vtConfigurationComparisonFindsOneChangedDefault` |
-| 21 Key bindings | Open: the keys that no pane takes. `HostKeyTests.theDefaultBindingsWork`, `HostKeyTests.aBrokenSequenceSendsItsLeadersThenTheKey`, `HostKeyTests.aKeyTableAppliesUntilItIsLeft`, `755` | None yet |
+| 21 Key bindings | `HostKeyTests.theDefaultBindingsWork`, `HostKeyTests.aBrokenSequenceSendsItsLeadersThenTheKey`, `HostKeyTests.aKeyTableAppliesUntilItIsLeft`, `AppKeysTests.theAppDoesTheWorkOfEachKeyAsTheEngineDoes`, `755` | `AppKeysTests.theComparisonFindsOneKeyThatDiffers` |
 | 23 Shell start | `HostShellTests.zshLoadsTheBundledIntegration`, `HostShellTests.theConfiguredFeaturesReachTheShell`, `DirectSessionTests.theShellGetsTheSameArgumentsAndEnvironment` | Without YEN's zsh start folder, `HostShellTests.zshLoadsTheBundledIntegration` fails |
 | 24 Password prompts | `HostEventTests.aPasswordPromptReportsItsStartAndEnd`, `HostSessionPasswordTests.theSessionsTerminalAnswersForThePane`, `DirectSurfaceTests.aPasswordPromptHoldsSecureInputWhileItsPaneHasTheFocus` | `HostSessionPasswordTests.withoutTheRecordNoPromptIsSeen` |
 | 26 Library pin | Open: one terminal library in a Release build, with its version. `LibraryTests.linkedLibraryIsThePinnedRelease`, `734`, `780` | `734` changes the library and a header |
@@ -981,7 +981,9 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectFrameTests` draws the page of `129` with both engines and compares the pictures that they hand to macOS.
 `DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
-Run these suites without launching the app or using the screen:
+`AppKeysTests` compares the work of each key that no pane takes with the engine's, and runs the app's own shortcuts from a pane.
+The other suites are native suites that open panes or read the settings, so both engines pass the same tests.
+Run them without launching the app or using the screen:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay

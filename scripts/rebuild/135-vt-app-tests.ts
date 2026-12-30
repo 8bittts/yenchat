@@ -1,5 +1,6 @@
-// Run the app's direct pane tests (`Direct*Tests`) and its typed
-// settings beside the engine's (`TypedConfigTests`) without launching the app.
+// Run the app's direct pane tests (`Direct*Tests`), its settings and keys beside the
+// engine's (`TypedConfigTests`, `AppKeysTests`) and the native suites that open panes,
+// without launching the app.
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
@@ -30,15 +31,41 @@ import { type DebugLink, vtConditions } from "./lib/vt-debug";
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 export const SUITES = [
+	"Tests/App/AppMenuShortcutControllerTests.swift",
+	"Tests/App/IntentPermissionTests.swift",
+	"Tests/Ghostty/ConfigTests.swift",
+	"Tests/Ghostty/KeyboardShortcutTranslationTests.swift",
+	"Tests/Sessions/RemoteCloseConfirmationTests.swift",
+	"Tests/Sessions/RemotePanesContractTests.swift",
+	"Tests/Sessions/RemotePanesTests.swift",
+	"Tests/Settings/RemoteHostsPaletteContractTests.swift",
+	"Tests/Settings/SettingsPaneTests.swift",
+	"Tests/Settings/TabSidebarBehaviorTests.swift",
+	"Tests/Settings/TabSidebarMetadataTests.swift",
+	"Tests/Settings/TerminalCommandPaletteJumpTargetsModelTests.swift",
+	"Tests/Settings/TerminalCommandPalettePresentationTests.swift",
+	"Tests/Splits/LayoutPresetTests.swift",
+	"Tests/Terminal/AppKeysTests.swift",
+	"Tests/Terminal/ClosedPaneReleaseTests.swift",
 	"Tests/Terminal/DirectFrameTests.swift",
 	"Tests/Terminal/DirectMemoryTests.swift",
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
 	"Tests/Terminal/DirectWindowTests.swift",
+	"Tests/Terminal/NativeFullscreenTransitionTests.swift",
+	"Tests/Terminal/ServiceNotificationResponseRoutingTests.swift",
+	"Tests/Terminal/TerminalChromeAppearanceTests.swift",
+	"Tests/Terminal/TerminalClipboardShortcutTests.swift",
+	"Tests/Terminal/TerminalRestorableVersionTests.swift",
 	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
 /** What the suites share. */
-export const HELPERS = join(OVERLAYS, "Tests/Terminal/DirectAppTests.swift");
+export const HELPERS = [
+	"Tests/Helpers/TemporaryConfig.swift",
+	"Tests/Sessions/RemoteContractFixtures.swift",
+	"Tests/Settings/SettingsTestSupport.swift",
+	"Tests/Terminal/DirectAppTests.swift",
+].map((path) => join(OVERLAYS, path));
 const FEATURES = [
 	"DisableOutwardActorInference",
 	"GlobalActorIsolatedTypesUsability",
@@ -54,6 +81,8 @@ export function appTestPlist() {
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>2.0.0</string>
 <key>LSUIElement</key><true/>
+<key>NSAppleScriptEnabled</key><true/>
+<key>OSAScriptingDefinition</key><string>YEN.sdef</string>
 </dict></plist>
 `;
 }
@@ -117,6 +146,7 @@ async function installResources(contents: string) {
 		[join(cli, "lib"), "lib"],
 		[join(custom, "vendor/zmx/zmx"), "bin/zmx"],
 		[join(custom, "fonts"), "fonts"],
+		[join(OVERLAYS, "YEN.sdef"), "YEN.sdef"],
 	] as const)
 		cpSync(from, join(resources, to), { recursive: true });
 	execFileSync("/bin/bash", ["-c", 'set -e; source "$PHASE"'], {
@@ -187,7 +217,7 @@ async function build(root: string, link: DebugLink) {
 			"Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
 		),
 		...SUITES,
-		HELPERS,
+		...HELPERS,
 		join(root, "main.swift"),
 		"objc.o",
 		join(root, "engine/macos-arm64/libyen-internal.a"),

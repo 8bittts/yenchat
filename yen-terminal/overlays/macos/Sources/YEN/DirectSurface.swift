@@ -80,12 +80,15 @@ extension YEN {
         }
         private(set) weak var view: SurfaceView?
         private var scale: Int
+        /// The folder it was asked to start in, for a new pane that comes before this one runs (src/termio/Exec.zig initTerminal).
+        private let startFolder: String?
 
         init(_ config: SurfaceConfiguration, in view: SurfaceView) throws {
             guard Self.fallbacks != nil, let app = (NSApp.delegate as? AppDelegate)?.yen else {
                 throw YEN.Error.apiFailed
             }
             scale = NSScreen.main.map { Int($0.backingScaleFactor) } ?? 1
+            startFolder = config.workingDirectory
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             var launch = HostLaunch(
                 inherited: ProcessInfo.processInfo.environment, overrides: config.environmentVariables,
@@ -173,7 +176,7 @@ extension YEN.DirectSurface: YEN.Surface {
             case .tab: settings.tabInheritWorkingDirectory
             case .split: settings.splitInheritWorkingDirectory
             }
-            if folder { config.workingDirectory = view?.pwd }
+            if folder { config.workingDirectory = view?.pwd ?? startFolder }
             if settings.windowInheritFontSize { config.fontSize = host.fontSize.map(Float32.init) }
         }
         config.context = context

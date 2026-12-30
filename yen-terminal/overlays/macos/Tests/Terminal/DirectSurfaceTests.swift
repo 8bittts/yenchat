@@ -975,6 +975,44 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(surface.perform(action: "inspector:toggle") && pane.view.inspectorVisible)
     }
 
+    /// Command-Option-I puts the inspector below the pane. It takes half of the room and gives it back, with the keys.
+    @Test(arguments: [true, false]) func theInspectorSharesTheWindowOfItsPane(direct: Bool) async throws {
+        YEN.DirectSurface.choose(direct)
+        defer { YEN.DirectSurface.choose(nil) }
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/cat"
+        let controller = TerminalController.newWindow(app, withBaseConfig: config)
+        keep(controller)
+        defer { close(controller) }
+        try #require(await until { controller.focusedSurface?.window != nil })
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        #expect((pane.surfaceModel is YEN.DirectSurface) == direct)
+        var content: [String] { spoken(in: window.contentView as Any) }
+        func inspects() -> Bool {
+            direct ? content.contains { $0.hasPrefix("Event Mode, ") } : views(window.contentView).contains { $0 is YEN.InspectorView }
+        }
+        try await asAccessibilityClient {
+            #expect(await until { window.firstResponder === pane && (pane.surfaceSize?.rows ?? 0) > 10 })
+            let whole = place(pane), rows = try #require(pane.surfaceSize?.rows)
+            #expect(!inspects())
+
+            let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 0x22, keyDown: true))
+            key.flags = [.maskCommand, .maskAlternate]
+            pane.focusDidChange(true)
+            #expect(pane.performKeyEquivalent(with: try #require(NSEvent(cgEvent: key))))
+            #expect(await until { inspects() })
+            #expect(await until { pane.surfaceSize.map { $0.rows <= rows / 2 } == true })
+            let shared = place(pane)
+            #expect(shared.maxY == whole.maxY && shared.width == whole.width && abs(shared.height - whole.height / 2) <= 5, "\(shared) of \(whole)")
+            #expect(await until { window.firstResponder !== pane })
+
+            controller.toggleTerminalInspector(nil)
+            #expect(await until { place(pane) == whole && pane.surfaceSize?.rows == rows })
+            #expect(await until { window.firstResponder === pane })
+            #expect(!inspects())
+        }
+    }
+
     /// Each row speaks its label and its value, so VoiceOver finds what the view shows.
     @Test(arguments: [
         (YEN.DirectInspectorView.Panel.terminal, "Event Mode", "button"), (.terminal, "?2004", "bracketed_paste, on"),

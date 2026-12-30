@@ -1,8 +1,6 @@
 import AppKit
-import SwiftUI
 import Testing
 @testable import YEN
-import YENKit
 
 /// Tests for `YEN.Input.KeyEvent.init(synthesizing:...)`, the derivation
 /// used for programmatic key input such as AppleScript's `send key`.
@@ -88,28 +86,5 @@ struct KeyEventSynthesizeTests {
             synthesizing: key, action: .press, mods: [], translationMods: [])
         #expect(event.text == nil)
         #expect(event.unshiftedCodepoint == 0)
-    }
-}
-
-/// The menu-shortcut path must translate the key equivalent with only the
-/// command modifier applied: command can select a distinct layout table, while
-/// the other modifiers live in the shortcut's modifier mask.
-@MainActor
-struct KeyboardShortcutTranslationTests {
-    @Test func keyEquivalentIgnoresNonCommandModifiers() throws {
-        var trigger = yen_input_trigger_s()
-        trigger.tag = YEN_TRIGGER_PHYSICAL
-        trigger.key.physical = YEN_KEY_BACKQUOTE
-        trigger.mods = yen_input_mods_e(
-            YEN_MODS_SUPER.rawValue | YEN_MODS_SHIFT.rawValue | YEN_MODS_ALT.rawValue)
-
-        let shortcut = try #require(YEN.keyboardShortcut(for: trigger))
-        let expected = try #require(KeyboardLayout.character(
-            for: 0x32, // W3C Backquote
-            modifiers: .command))
-        #expect(shortcut.key.character == expected)
-        #expect(shortcut.modifiers.contains(.shift))
-        #expect(shortcut.modifiers.contains(.option))
-        #expect(shortcut.modifiers.contains(.command))
     }
 }

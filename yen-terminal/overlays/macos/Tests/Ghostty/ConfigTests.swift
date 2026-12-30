@@ -2,7 +2,8 @@ import SwiftUI
 import Testing
 @testable import YEN
 
-/// The values that the app reads from the engine's configuration.
+/// The values that the app reads from its configuration file.
+@MainActor
 struct ConfigTests {
     @Test func eachValueReachesTheApp() throws {
         let config = try TemporaryConfig("""
@@ -79,7 +80,7 @@ struct ConfigTests {
         #expect(config.quickTerminalSize.calculate(position: position, screenDimensions: display) == expected)
     }
 
-    @MainActor @Test(arguments: [
+    @Test(arguments: [
         ("keybind=cmd+L=goto_split:left", "goto_split:left", KeyboardShortcut("l", modifiers: .command)),
         ("keybind=cmd+Ä=goto_split:left", "goto_split:left", KeyboardShortcut("ä", modifiers: .command)),
         ("", "new_window", KeyboardShortcut("n", modifiers: .command)),

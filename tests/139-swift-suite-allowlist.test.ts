@@ -130,10 +130,12 @@ describe("Swift suite allowlist drift", () => {
 			),
 		);
 		expect(direct.length).toBeGreaterThan(0);
-		expect(
-			[...SUITES, HELPERS].map((path) => path.split("/Tests/")[1]).sort(),
-		).toEqual(direct.sort());
-		expect(readFileSync(HELPERS, "utf8")).not.toMatch(/@Test\b/);
+		const taken = [...SUITES, ...HELPERS].map(
+			(path) => path.split("/Tests/")[1],
+		);
+		expect(direct.filter((path) => !taken.includes(path))).toEqual([]);
+		for (const file of HELPERS)
+			expect(readFileSync(file, "utf8")).not.toMatch(/@Test\b/);
 	});
 });
 
@@ -204,16 +206,24 @@ describe("the direct pane runner", () => {
 	test("each suite runs in its own process and must finish there", () => {
 		const names = Object.keys(complete);
 		expect(names).toHaveLength(SUITES.length);
+		const unfinished = (name: string) => ({
+			...complete,
+			[name]: (complete[name] ?? []).slice(0, -1),
+		});
+		// A run of one suite, so that the cost does not grow with the square of the list.
 		for (const name of names) {
-			const lines = complete[name] ?? [];
-			const others = names.filter((other) => other !== name);
-			expect(() => run({ ...complete, [name]: lines.slice(0, -1) })).toThrow(
-				name,
-			);
+			const only = `^AppTests\\.${name}/`;
+			const other = names.find((one) => one !== name) ?? "";
+			expect(run(complete, only).match(/^✔ Suite \w+/gm)).toEqual([
+				`✔ Suite ${name}`,
+			]);
+			expect(() => run(unfinished(name), only)).toThrow(name);
 			expect(() =>
-				run({ ...complete, [name]: complete[others[0] ?? ""] ?? [] }),
+				run({ ...complete, [name]: complete[other] ?? [] }, only),
 			).toThrow();
 		}
+		const last = names.at(-1) ?? "";
+		expect(() => run(unfinished(last))).toThrow(last);
 	});
 
 	test("a suite that leaves a terminal open fails, and so does one that does not say", () => {
@@ -306,6 +316,8 @@ describe("the direct pane runner", () => {
 	test("the total cannot hide a skip, missing test, duplicate or missing suite", () => {
 		const results = session.slice(0, -1);
 		const summary = session.slice(-1);
+		const only = String.raw`^AppTests\.DirectSessionTests/`;
+		expect(run(withSession(session), only)).toContain("Test run with");
 		for (const lines of [
 			["✘ Test releasingTheViewEndsItsChild() skipped."],
 			[...results, "✘ Test releasingTheViewEndsItsChild() skipped."],
@@ -315,7 +327,7 @@ describe("the direct pane runner", () => {
 			results.slice(0, -1),
 			[...results, ...summary],
 		]) {
-			expect(() => run(withSession([...lines, ...summary]))).toThrow();
+			expect(() => run(withSession([...lines, ...summary]), only)).toThrow();
 		}
 	});
 
