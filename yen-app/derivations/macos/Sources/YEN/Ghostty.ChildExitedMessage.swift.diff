@@ -1,11 +1,22 @@
 --- a/macos/Sources/Ghostty/Ghostty.ChildExitedMessage.swift
 +++ b/macos/Sources/YEN/Ghostty.ChildExitedMessage.swift
-@@ -2 +2 @@
+@@ -2 +1,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -5 +5 @@
+@@ -5 +4 @@
 -extension Ghostty {
 +extension YEN {
-@@ -13 +13 @@
+@@ -13 +12 @@
 -        init(_ message: ghostty_surface_message_childexited_s, threshold abnormalCommandExitRuntime: Duration) {
-+        init(_ message: yen_surface_message_childexited_s, threshold abnormalCommandExitRuntime: Duration) {
++        init(exitCode: UInt32, milliseconds: UInt64, threshold abnormalCommandExitRuntime: Duration) {
+@@ -15 +14 @@
+-            switch Int(message.exit_code) {
++            switch Int(exitCode) {
+@@ -24 +23 @@
+-            if abnormalCommandExitRuntime >= .milliseconds(message.timetime_ms) {
++            if abnormalCommandExitRuntime >= .milliseconds(milliseconds) {
+@@ -26 +25 @@
+-                let measure = Measurement.init(value: Double(message.timetime_ms), unit: UnitDuration.milliseconds)
++                let measure = Measurement.init(value: Double(milliseconds), unit: UnitDuration.milliseconds)
+@@ -28 +27 @@
+-                if message.timetime_ms > 1000 {
++                if milliseconds > 1000 {

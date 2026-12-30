@@ -29,7 +29,7 @@ struct DirectSessionTests {
                 let start = ["zsh", "bash"].contains(shell) ? #"exec -l /bin/\#(shell) "$@""# : "exec /bin/sleep 60"
                 let script = """
                 #!/bin/bash
-                { printf '%s\\0' "$@"; printf '\\n\\0'; /usr/bin/env -0; } > "$PANE_DUMP.part"
+                { printf '%s\\0' "$@"; printf '\\n\\0'; /usr/bin/env -0; printf 'FILE_LIMIT=%s\\0' "$(ulimit -n)"; } > "$PANE_DUMP.part"
                 private='\(root)/home'
                 # Shell setup names the account's own history file, and an interactive Bash writes it at exit.
                 export HOME="$private" HISTFILE="$private/.history" XDG_CONFIG_HOME="$private/config"
@@ -83,8 +83,8 @@ struct DirectSessionTests {
         init(_ command: String, direct: Bool, environment: [String: String]) throws {
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             // Before the view, so that both of its panes run on the same engine, as in the app.
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            YEN.DirectSurface.choose(direct)
+            defer { YEN.DirectSurface.choose(nil) }
             var idle = YEN.SurfaceConfiguration()
             idle.command = "/bin/sleep 600"
             view = YEN.SurfaceView(app, baseConfig: idle)
@@ -158,6 +158,30 @@ struct DirectSessionTests {
             engine.close()
             direct.close()
         }
+    }
+
+    /// The words of a language setting, and the region of the account when it is not the one of this Mac.
+    @Test(arguments: [
+        (["LANG": ""], "en_US"), (["LANG": ""], "de_DE"), (["LANG": ""], "en_DE"), (["LANG": ""], "zh_Hans_CN"),
+        (["LANG": "fr_FR.UTF-8"], "en_US"), (["LANG": "nonsense"], "de_DE"), (["LANG": "", "LC_ALL": "it_IT.UTF-8"], "en_DE"),
+        (["LANG": "", "LC_ALL": "nonsense"], "en_US")
+    ])
+    func theAppStartsItsProcessAsTheEngineDoes(_ language: [String: String], _ region: String) throws {
+        func start(_ by: String) throws -> String {
+            let child = Process(), output = Pipe()
+            child.executableURL = Bundle.main.executableURL
+            child.arguments = ["--start-process", by, "-AppleLocale", region]
+            child.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("LC_") }.merging(language) { $1 }
+            child.standardOutput = output
+            try child.run()
+            let data = try #require(try output.fileHandleForReading.readToEnd())
+            child.waitUntilExit()
+            #expect(child.terminationStatus == 0)
+            return String(decoding: data, as: UTF8.self)
+        }
+        let engine = try start("engine")
+        #expect(engine.contains("LANG=") && engine.contains("SIGPIPE=ignored"))
+        #expect(try start("app") == engine)
     }
 
     @Test(arguments: ["zsh", "bash"]) func theFirstPromptIsTheSame(_ shell: String) async throws {

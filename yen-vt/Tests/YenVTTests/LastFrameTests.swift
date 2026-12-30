@@ -60,9 +60,9 @@ final class LastFrameTests {
         try view.showSurface(device: device, scale: 1) { layer in
             let drawable = try MetalDrawable(device: device, layer: layer)
             return { [self] in
-                guard !withheld.withLock({ $0 }), let encode = drawable.acquire() else { return nil }
+                guard !withheld.withLock({ $0 }), let screen = drawable.acquire() else { return nil }
                 return { source, commands in
-                    try encode(source, commands)
+                    try screen.show(source, commands)
                     commands.addCompletedHandler { _ in drawn.withLock { $0 = true } }
                 }
             }

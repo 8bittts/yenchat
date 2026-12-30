@@ -16,7 +16,7 @@ public protocol HostPaneDelegate: AnyObject {
 public final class HostPane {
     public let view: NSView = HostPaneView()
     public weak var delegate: (any HostPaneDelegate)?
-    /// Only the app's first pane runs `initial-command`.
+    /// Only the app's first pane runs `initial-command`, also when its child then does not start (src/Surface.zig init).
     static var isFirst = true
 
     let launch: HostLaunch
@@ -41,6 +41,7 @@ public final class HostPane {
     var chosenSize, launchSize: CGFloat?
     private var layoutObserver: (any NSObjectProtocol)?
     private var deadline: Task<Void, Never>?
+    var testSwitches = PaneTestSwitches()
     var pointerHidden = false
     var effects = HostEffects()
     /// Where the app last put the pointer; negative outside the pane.
@@ -103,25 +104,8 @@ public final class HostPane {
         do {
             let resolved = settings.resolved(scheme)
             guard let layout = try layout(area, resolved) ?? layout(paddedCell(area, resolved), resolved) else { return nil }
-            let startup = Result { try launch.input(resolved.values) }
-            let input: [UInt8]
-            var configuration: PaneConfiguration
-            switch startup {
-            case .success(let bytes):
-                configuration = try launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst)
-                if let record = configuration.sessionRecord, !bytes.isEmpty {
-                    configuration.sessionInput = SessionInput(record: record, bytes: bytes)
-                    input = []
-                } else {
-                    input = bytes
-                }
-            case .failure(let error):
-                // A join never consumes startup input. If the daemon disappears, do not run the user's command.
-                configuration = try launch.configuration(resolved, scheme: scheme, reattachOnly: true)
-                guard let record = configuration.sessionRecord, SessionTerminal(record: record).isLive else { throw error }
-                input = []
-            }
-            try open(configuration, layout: layout, input: input)
+            let configuration = try launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst)
+            try open(configuration, layout: layout, prepare: prepare(configuration, resolved))
             Self.isFirst = false
             view.frame.size = area
         } catch {
@@ -129,6 +113,23 @@ public final class HostPane {
             delegate?.paneSent(.launchFailed(String(describing: error)))
         }
         return pane
+    }
+
+    /// The folder and the files of the `input` setting can be slow, so the start looks at them on its own queue.
+    private func prepare(_ configuration: PaneConfiguration, _ settings: HostSettings.Resolved) throws -> PaneStart.Prepare {
+        let record = configuration.sessionRecord, plan = configuration.launch
+        // A join never consumes startup input. If the daemon disappears, do not run the user's command.
+        let join = record == nil || !launch.readsFiles(settings.values) ? nil
+            : try launch.configuration(settings, scheme: scheme, reattachOnly: true).launch
+        return { [launch, values = settings.values, home = HostLaunch.accountHome] isCancelled in
+            let folder = launch.folder(values, home: home)
+            do {
+                return PaneStart(launch: plan.starting(in: folder), input: try launch.input(values, isCancelled: isCancelled))
+            } catch let error as VTError {
+                guard let record, let join, SessionTerminal(record: record).isLive else { throw error }
+                return PaneStart(launch: join.starting(in: folder))
+            }
+        }
     }
 
     private func layout(_ size: CGSize, _ settings: HostSettings.Resolved) throws -> PhysicalPaneLayout? {
@@ -146,21 +147,28 @@ public final class HostPane {
                       height: max(area.height, padding.top + padding.bottom + cell.height))
     }
 
-    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout, input: [UInt8]) throws {
-        let started = ContinuousClock.now
+    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout,
+                      prepare: @escaping PaneStart.Prepare) throws {
         let observe: @Sendable (PaneEvent) -> Void = { [weak self] event in
-            MainActor.assumeIsolated { self?.received(event, started: started) }
+            MainActor.assumeIsolated { self?.received(event) }
         }
         let closed = closed
         let finish: @Sendable (ProcessExit?) -> Void = { exit in
             MainActor.assumeIsolated { closed(exit != nil) }
+        }
+        let unstarted: @Sendable ((any Error)?) -> Void = { [weak self] error in
+            MainActor.assumeIsolated {
+                if let self { self.endUnstarted(error) } else { closed(true) }
+            }
         }
         let grid = layout.geometry.grid
         var configuration = configuration
         configuration.cols = grid.cols
         configuration.rows = grid.rows
         configuration.initialCellPixels = (grid.cellWidth, grid.cellHeight)
-        let (session, pane) = try PaneLifetime.open(configuration, everyEvent: true, observe: observe, finish: finish)
+        let (session, pane) = try PaneLifetime.open(configuration, everyEvent: true, switches: testSwitches,
+                                                    observe: observe, prepare: prepare, unstarted: unstarted,
+                                                    finish: finish)
         deadline?.cancel()
         self.session = session
         self.pane = pane
@@ -176,10 +184,20 @@ public final class HostPane {
         view.frame.size = layout.size
         view.addSubview(content)
         attempt { try pane.focus(focused) }
-        if !input.isEmpty { pane.write(input) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
         sendConfiguredTitle()
         watchPasswordPrompt()
+    }
+
+    private func endUnstarted(_ error: (any Error)?) {
+        pane = nil
+        session = nil
+        content?.removeFromSuperview()
+        content = nil
+        guard !ended else { return closed(true) }
+        end()
+        watchPasswordPrompt()
+        if let error { delegate?.paneSent(.launchFailed(String(describing: error))) }
     }
 
     /// No event tells that a program stopped the echo, so the engine also asks every 200 ms while the pane
@@ -213,6 +231,7 @@ public final class HostPane {
         content = nil
         keyLog = nil
         pane?.output.turnOff()
+        pane?.cancelStart()
         session.requestClose()
     }
 
@@ -222,7 +241,8 @@ public final class HostPane {
 
     // MARK: Process
 
-    public var hasStarted: Bool { pane != nil }
+    /// Whether the program runs or ran. A close cancels a start that is still on its way.
+    public var hasStarted: Bool { pane?.hasLaunched == true }
     public var processExited: Bool { pane?.exitStatus != nil }
 
     public var foregroundPID: pid_t? {

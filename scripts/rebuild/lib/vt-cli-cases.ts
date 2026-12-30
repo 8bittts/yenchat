@@ -12,8 +12,6 @@ export interface CliCase {
 	steps?: string[];
 	/** Files below the home, written before the run. */
 	files?: Record<string, string>;
-	/** How many seconds ago a file below the home changed. */
-	ages?: Record<string, number>;
 	/** Files below the home whose text after the run belongs to the answer. */
 	read?: string[];
 }
@@ -351,29 +349,10 @@ const terminals: CliCase[] = [
 	run("+list-keybinds", { columns: 80, files: { [CONFIG]: NO_KEY } }),
 ];
 
-const CRASHES = ".local/state/yen/crash";
-const crashes = [
-	...["", " --nope", " word"].map((options) =>
-		run(`+crash-report${options}`, {
-			env: support,
-			files: {
-				[`${CRASHES}/b.yencrash`]: "x",
-				[`${CRASHES}/a.yencrash`]: "x",
-				[`${CRASHES}/minute`]: "x",
-				[`${CRASHES}/later`]: "x",
-				[`${CRASHES}/folder/inner`]: "x",
-			},
-			ages: {
-				[`${CRASHES}/b.yencrash`]: 40_000_030,
-				[`${CRASHES}/a.yencrash`]: 700_030,
-				[`${CRASHES}/minute`]: 90,
-				[`${CRASHES}/later`]: -9000,
-			},
-		}),
-	),
-	run("+crash-report", { env: support }),
-	run("+crash-report", { env: support, files: { [CRASHES]: "a file" } }),
-];
+// The engine lists its own records, so the Swift tests hold the list of the system's reports.
+const crashes = ["", " --nope", " word"].map((options) =>
+	run(`+crash-report${options}`, { env: support }),
+);
 
 export const CLI_CASES: CliCase[] = [
 	...[...basics, ...tiers, ...help],

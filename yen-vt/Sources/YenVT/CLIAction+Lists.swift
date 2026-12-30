@@ -68,43 +68,39 @@ extension CLIAction {
         return 0
     }
 
-    /// macOS writes a report for each crash of an app without its own handler. Earlier versions had one, and only that
-    /// one writes to its folder, so every file there counts.
+    /// macOS writes a report for each crash of an app without its own handler.
     static func crashReport(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
         try arguments.parse([:])
+        let folder = system.home + "/Library/Logs/DiagnosticReports"
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
-        var isComplete = true
-        func files(_ folder: String) -> [URL] {
-            do {
-                return try FileManager.default.contentsOfDirectory(
-                    at: URL(filePath: folder), includingPropertiesForKeys: Array(keys))
-            } catch {
-                let cause = (error as NSError).underlyingErrors.first as? POSIXError
-                guard ![.ENOENT, .ENOTDIR].contains(cause?.code) else { return [] }
-                isComplete = false
+        var files: [URL] = []
+        do {
+            files = try FileManager.default.contentsOfDirectory(
+                at: URL(filePath: folder), includingPropertiesForKeys: Array(keys))
+        } catch {
+            let cause = (error as NSError).underlyingErrors.first as? POSIXError
+            guard [.ENOENT, .ENOTDIR].contains(cause?.code) else {
                 system.errorOutput("Unable to read \(folder): \(error.localizedDescription)\n")
-                return []
+                return 1
             }
         }
-        let written = files(system.home + "/Library/Logs/DiagnosticReports").filter { file in
-            file.lastPathComponent.hasPrefix("yen-") && file.pathExtension == "ips"
-        }
-        let reports = (files(system.state + "/yen/crash") + written).compactMap { file -> (name: String, time: Date)? in
-            guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
+        let reports = files.compactMap { file -> (name: String, time: Date)? in
+            guard file.lastPathComponent.hasPrefix("yen-"), file.pathExtension == "ips",
+                  let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
                   let time = values.contentModificationDate else { return nil }
             return (file.lastPathComponent, time)
         }.sorted { $0.time > $1.time }
         let isTerminal = system.isTerminal(system.output)
-        if reports.isEmpty && isComplete && isTerminal { system.output("No crash reports!\n") }
+        if reports.isEmpty && isTerminal { system.output("No crash reports!\n") }
         let now = Date()
         system.output(reports.map { report in
             let age = now.timeIntervalSince(report.time)
             let since = age > 0 ? Shown.duration(UInt64(age) * 1_000_000_000) + " ago" : "now"
             return "\(isTerminal ? CLISystem.printable(report.name) : report.name) (\(since))\n"
         }.joined())
-        return isComplete ? 0 : 1
+        return 0
     }
 
     private static func names(in folder: String) -> [String] {

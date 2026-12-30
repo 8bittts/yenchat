@@ -24,14 +24,14 @@ final class ConfigurationInput {
         regularFile(path).map { $0.input.read }
     }
 
-    static func contents(_ path: [UInt8], limit: Int) throws -> [UInt8]? {
-        guard !path.isEmpty else { return nil }
+    static func contents(_ path: [UInt8], limit: Int, isCancelled: () -> Bool = { false }) throws -> [UInt8]? {
+        guard !path.isEmpty, !isCancelled() else { return nil }
         let slash = UInt8(ascii: "/")
         let absolute = path.first == slash ? path : Array(FileManager.default.currentDirectoryPath.utf8) + [slash] + path
         guard case .success(let file) = regularFile(absolute), file.size <= limit else { return nil }
         var bytes = [UInt8]()
         while let chunk = try file.input.read() {
-            guard chunk.count <= limit - bytes.count else { return nil }
+            guard chunk.count <= limit - bytes.count, !isCancelled() else { return nil }
             bytes += chunk
         }
         return bytes
@@ -46,18 +46,26 @@ final class ConfigurationInput {
         return file.size > 0
     }
 
+    /// The size of a file or a folder that the user can read.
+    static func size(_ path: [UInt8]) -> Result<off_t, Failure> {
+        acquire(path).flatMap { $0.information() }.map(\.st_size)
+    }
+
     private static func regularFile(_ path: [UInt8]) -> Result<(input: ConfigurationInput, size: off_t), Failure> {
         acquire(path).flatMap { input in
-            var info = stat()
-            while Darwin.fstat(input.descriptor, &info) != 0 {
-                let code = errno
-                if code != EINTR { return .failure(failure(code)) }
+            input.information().flatMap { info in
+                info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) ? .success((input, info.st_size)) : .failure(.notFile)
             }
-            guard info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) else {
-                return .failure(.notFile)
-            }
-            return .success((input, info.st_size))
         }
+    }
+
+    private func information() -> Result<stat, Failure> {
+        var info = stat()
+        while Darwin.fstat(descriptor, &info) != 0 {
+            let code = errno
+            if code != EINTR { return .failure(Self.failure(code)) }
+        }
+        return .success(info)
     }
 
     private func read() throws -> [UInt8]? {

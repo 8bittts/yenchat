@@ -3,7 +3,9 @@ import Combine
 import SwiftUI
 import CoreText
 import UserNotifications
+#if !YEN_WITHOUT_ENGINE
 import YENKit
+#endif
 
 extension YEN {
     /// The NSView implementation for a terminal surface.
@@ -151,13 +153,20 @@ extension YEN {
             return surfaceModel?.processExited ?? true
         }
 
+        #if !YEN_WITHOUT_ENGINE
         // Returns the inspector instance for this surface, or nil if the
         // surface has been closed or no inspector is active.
         var inspector: YEN.Inspector? {
             engineSurface?.inspector
         }
 
+        private var engineSurface: YEN.EngineSurface? { pane as? YEN.EngineSurface }
+        #endif
+
         // True if the inspector should be visible
+        #if YEN_WITHOUT_ENGINE
+        @Published var inspectorVisible = false
+        #else
         @Published var inspectorVisible: Bool = false {
             didSet {
                 if oldValue && !inspectorVisible {
@@ -165,9 +174,9 @@ extension YEN {
                 }
             }
         }
+        #endif
 
         private var pane: (any YEN.Surface)?
-        private var engineSurface: YEN.EngineSurface? { pane as? YEN.EngineSurface }
 
         override var surfaceModel: (any YEN.Surface)? { pane }
 
@@ -464,56 +473,52 @@ extension YEN {
             }
         }
 
-        func setCursorShape(_ shape: yen_action_mouse_shape_e) {
+        func setCursorShape(_ shape: CursorShape) {
             switch shape {
-            case YEN_MOUSE_SHAPE_DEFAULT:
+            case .default:
                 pointerStyle = .default
 
-            case YEN_MOUSE_SHAPE_TEXT:
+            case .text:
                 pointerStyle = .horizontalText
 
-            case YEN_MOUSE_SHAPE_GRAB:
+            case .grab:
                 pointerStyle = .grabIdle
 
-            case YEN_MOUSE_SHAPE_GRABBING:
+            case .grabbing:
                 pointerStyle = .grabActive
 
-            case YEN_MOUSE_SHAPE_POINTER:
+            case .pointer:
                 pointerStyle = .link
 
-            case YEN_MOUSE_SHAPE_W_RESIZE:
+            case .resizeLeft:
                 pointerStyle = .resizeLeft
 
-            case YEN_MOUSE_SHAPE_E_RESIZE:
+            case .resizeRight:
                 pointerStyle = .resizeRight
 
-            case YEN_MOUSE_SHAPE_N_RESIZE:
+            case .resizeUp:
                 pointerStyle = .resizeUp
 
-            case YEN_MOUSE_SHAPE_S_RESIZE:
+            case .resizeDown:
                 pointerStyle = .resizeDown
 
-            case YEN_MOUSE_SHAPE_NS_RESIZE:
+            case .resizeUpDown:
                 pointerStyle = .resizeUpDown
 
-            case YEN_MOUSE_SHAPE_EW_RESIZE:
+            case .resizeLeftRight:
                 pointerStyle = .resizeLeftRight
 
-            case YEN_MOUSE_SHAPE_VERTICAL_TEXT:
+            case .verticalText:
                 pointerStyle = .verticalText
 
-            case YEN_MOUSE_SHAPE_CONTEXT_MENU:
+            case .contextMenu:
                 pointerStyle = .contextMenu
 
-            case YEN_MOUSE_SHAPE_CROSSHAIR:
+            case .crosshair:
                 pointerStyle = .crosshair
 
-            case YEN_MOUSE_SHAPE_NOT_ALLOWED:
+            case .notAllowed:
                 pointerStyle = .operationNotAllowed
-
-            default:
-                // We ignore unknown shapes.
-                return
             }
         }
 
@@ -695,10 +700,9 @@ extension YEN {
         // MARK: - Notifications
 
         @objc private func onUpdateRendererHealth(notification: SwiftUI.Notification) {
-            guard let healthAny = notification.userInfo?["health"] else { return }
-            guard let health = healthAny as? yen_action_renderer_health_e else { return }
+            guard let healthy = notification.userInfo?["health"] as? Bool else { return }
             DispatchQueue.main.async { [weak self] in
-                self?.healthy = health == YEN_RENDERER_HEALTH_HEALTHY
+                self?.healthy = healthy
             }
         }
 

@@ -8,7 +8,6 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
-	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { availableParallelism, tmpdir, userInfo } from "node:os";
@@ -142,10 +141,6 @@ export class CliOracle {
 			writeFileSync(join(home, name), aged(text.replaceAll("$HOME", home)), {
 				mode: text.startsWith("#!") ? 0o755 : 0o644,
 			});
-		}
-		for (const [name, age] of Object.entries(input.ages ?? {})) {
-			const time = Date.now() / 1000 - age;
-			utimesSync(join(home, name), time, time);
 		}
 		const expand = (text: string) => text.replaceAll("$HOME", home);
 		const account = userInfo().homedir;

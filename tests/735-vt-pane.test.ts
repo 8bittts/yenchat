@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	forkDeadlock,
 	paneGroups,
 	paneInventory,
 	paneTestNames,
@@ -425,7 +426,7 @@ describe("two finished runs in their folders", () => {
 
 const ptySource = join(import.meta.dir, "../yen-vt/Sources/YenVTPTY");
 
-function checkChild(...files: string[]) {
+function checkChild(files: string[], timeout = 10000) {
 	const dir = mkdtempSync(join(tmpdir(), "yen-pty-"));
 	try {
 		const program = join(dir, "probe");
@@ -446,7 +447,7 @@ function checkChild(...files: string[]) {
 		expect(build.status, build.stderr).toBe(0);
 		const result = spawnSync(program, [], {
 			encoding: "utf8",
-			timeout: 10000,
+			timeout,
 		});
 		expect(result.status, result.stdout + result.stderr).toBe(0);
 		return result.stdout;
@@ -455,25 +456,84 @@ function checkChild(...files: string[]) {
 	}
 }
 
-test.skipIf(process.platform !== "darwin")(
-	"PTY child keeps its terminal and inherits no files after a limit change",
-	() => {
-		const result = checkChild(
+// The sanitizer build forks in its own way, so the same child is checked in both.
+test.skipIf(process.platform !== "darwin").each([
+	["", []],
+	[" (sanitizer)", ["-fsanitize=thread"]],
+])(
+	"PTY child keeps its terminal and inherits no files after a limit change%s",
+	(_, flags) => {
+		const result = checkChild([
+			...flags,
 			join(ptySource, "yen_vt_pty.c"),
 			join(import.meta.dir, "735-vt-pty.c"),
-		);
+		]);
 		expect(result).toContain("PTY child status 0");
 	},
 	30000,
 );
 
 test.skipIf(process.platform !== "darwin")(
+	"PTY start in a sanitizer build does not wait for the locks of other libraries",
+	() => {
+		const result = checkChild(
+			[
+				"-fsanitize=thread",
+				join(ptySource, "yen_vt_pty.c"),
+				join(import.meta.dir, "735-vt-pty-fork.c"),
+				"-lobjc",
+				"-framework",
+				"Foundation",
+			],
+			60000,
+		);
+		expect(result).toContain("started 50 of 50 on a terminal");
+	},
+	90000,
+);
+
+test.skipIf(process.platform !== "darwin")(
 	"PTY setup failure closes the master and reaps the waiting child",
 	() => {
-		const result = checkChild(join(import.meta.dir, "735-vt-pty-failure.c"));
-		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(3);
+		const result = checkChild([join(import.meta.dir, "735-vt-pty-failure.c")]);
+		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(2);
 	},
 	30000,
+);
+
+test.skipIf(process.platform !== "darwin")(
+	"PTY start leaves a terminal that is not its own before grantpt can hang",
+	() => {
+		const result = checkChild([join(import.meta.dir, "735-vt-pty-node.c")]);
+		expect(result.match(/started 1,/g)).toHaveLength(6);
+		expect(result.match(/granted bad 0,/g)).toHaveLength(9);
+		expect(result.match(/private 1,/g)).toHaveLength(6);
+	},
+	30000,
+);
+
+// Both samples come from a stopped run. The fork waits for a lock of the system, and the
+// thread that holds it waits for the sanitizer: the main thread has the lock of the random
+// numbers, or the shader thread has the lock of the locale.
+test.each(["random", "locale"])(
+	"the sanitizer's deadlock in a fork needs both waits (%s)",
+	(lock) => {
+		const stacks = readFileSync(
+			join(import.meta.dir, `fixtures/fork-${lock}-deadlock.txt`),
+			"utf8",
+		);
+		expect(forkDeadlock(stacks)).toBe(true);
+		const without = (frame: string) => {
+			const lines = stacks.split("\n");
+			const left = lines.filter((line) => !line.includes(frame));
+			expect(left.length).toBeLessThan(lines.length);
+			return left.join("\n");
+		};
+		expect(forkDeadlock(without(" wrap_os_unfair_lock_lock "))).toBe(false);
+		expect(forkDeadlock(without(" __tsan::SlotLock("))).toBe(false);
+		// A lock that some other call waits for is not the fork's.
+		expect(forkDeadlock(without("_atfork_prepare "))).toBe(false);
+	},
 );
 
 describe("a command that the runner watches", () => {
@@ -493,47 +553,44 @@ describe("a command that the runner watches", () => {
 		return true;
 	};
 
-	test.each([
-		["the Objective-C runtime", ""],
-		["the C library's locale", " text"],
-	])(
-		"is stopped and named when the sanitizer deadlocks in a fork that waits for %s",
-		async (_, argument) => {
-			const program = join(folder, "deadlock");
-			const source = join(import.meta.dir, "fixtures/fork-deadlock.c");
-			const built = spawnSync(
-				"/usr/bin/xcrun",
-				["clang", "-fsanitize=thread", source, "-lobjc", "-framework"].concat(
-					"Foundation",
-					"-o",
-					program,
-				),
-				{ encoding: "utf8" },
-			);
-			expect(built.stderr).toBe("");
-			// The test process is a grandchild of the runner, as under swift test.
-			const cmd = ["/bin/sh", "-c", `${program}${argument}; exit 0`];
-			const beside = watched(["/bin/sleep", "8"], join(folder, "beside"), {
-				look: 500,
-				limit: 60000,
-			});
-			const end = await watched(cmd, join(folder, "log"), {
-				look: 1000,
-				limit: 60000,
-			});
-			expect(end).toBe("deadlock");
-			// A group that runs beside it goes on to its own end.
-			expect(await beside).toBe(0);
-			expect(await gone()).toBe(true);
-		},
-		60000,
-	);
+	test("is stopped and named when the sanitizer deadlocks in a fork", async () => {
+		const program = join(folder, "deadlock");
+		const source = join(import.meta.dir, "fixtures/fork-deadlock.c");
+		const built = spawnSync(
+			"/usr/bin/xcrun",
+			["clang", "-fsanitize=thread", source, "-lobjc", "-framework"].concat(
+				"Foundation",
+				"-o",
+				program,
+			),
+			{ encoding: "utf8" },
+		);
+		expect(built.stderr).toBe("");
+		// The test process is a grandchild of the runner, as under swift test.
+		const cmd = ["/bin/sh", "-c", `${program}; exit 0`];
+		const beside = watched(["/bin/sleep", "8"], join(folder, "beside"), {
+			look: 500,
+			limit: 60000,
+		});
+		const end = await watched(cmd, join(folder, "log"), {
+			look: 1000,
+			limit: 60000,
+		});
+		expect(end).toBe("deadlock");
+		// What it saw stays, so that a person can check the verdict.
+		const stall = readFileSync(join(folder, "log.stall.txt"), "utf8");
+		expect(forkDeadlock(stall)).toBe(true);
+		// A group that runs beside it goes on to its own end.
+		expect(await beside).toBe(0);
+		expect(await gone()).toBe(true);
+	}, 60000);
 
 	test("fails at its limit, and leaves no process, when it only waits", async () => {
 		const log = join(folder, "log");
 		const cmd = ["/bin/sh", "-c", `echo started; /usr/bin/tail -f ${log}; :`];
 		await expect(watched(cmd, log, limits)).rejects.toThrow(log);
 		expect(readFileSync(log, "utf8")).toStartWith("started\n");
+		expect(readFileSync(`${log}.stall.txt`, "utf8")).toContain("Call graph:");
 		expect(await gone()).toBe(true);
 	}, 30000);
 

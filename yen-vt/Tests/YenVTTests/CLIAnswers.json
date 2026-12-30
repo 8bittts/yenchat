@@ -390,7 +390,7 @@
 			"YEN_CLI_SUPPORT_ACTIONS": "1"
 		},
 		"status": 0,
-		"out": "The `crash-report` command lists the crash reports of YEN on this Mac.\n\nmacOS writes them to `~/Library/Logs/DiagnosticReports`. The records of\nearlier YEN versions are in `~/.local/state/yen/crash`.\n",
+		"out": "The `crash-report` command lists the crash reports of YEN on this Mac.\n\nmacOS writes them to `~/Library/Logs/DiagnosticReports`.\n",
 		"err": ""
 	},
 	{
@@ -5848,21 +5848,8 @@
 		"env": {
 			"YEN_CLI_SUPPORT_ACTIONS": "1"
 		},
-		"files": {
-			".local/state/yen/crash/b.yencrash": "x",
-			".local/state/yen/crash/a.yencrash": "x",
-			".local/state/yen/crash/minute": "x",
-			".local/state/yen/crash/later": "x",
-			".local/state/yen/crash/folder/inner": "x"
-		},
-		"ages": {
-			".local/state/yen/crash/b.yencrash": 40000030,
-			".local/state/yen/crash/a.yencrash": 700030,
-			".local/state/yen/crash/minute": 90,
-			".local/state/yen/crash/later": -9000
-		},
 		"status": 0,
-		"out": "later (now)\nminute (1m $S ago)\na.yencrash (1w 1d 2h 27m $S ago)\nb.yencrash (1y 13w 6d 23h 7m $S ago)\n",
+		"out": "",
 		"err": ""
 	},
 	{
@@ -5872,19 +5859,6 @@
 		],
 		"env": {
 			"YEN_CLI_SUPPORT_ACTIONS": "1"
-		},
-		"files": {
-			".local/state/yen/crash/b.yencrash": "x",
-			".local/state/yen/crash/a.yencrash": "x",
-			".local/state/yen/crash/minute": "x",
-			".local/state/yen/crash/later": "x",
-			".local/state/yen/crash/folder/inner": "x"
-		},
-		"ages": {
-			".local/state/yen/crash/b.yencrash": 40000030,
-			".local/state/yen/crash/a.yencrash": 700030,
-			".local/state/yen/crash/minute": 90,
-			".local/state/yen/crash/later": -9000
 		},
 		"status": 1,
 		"out": "",
@@ -5898,45 +5872,7 @@
 		"env": {
 			"YEN_CLI_SUPPORT_ACTIONS": "1"
 		},
-		"files": {
-			".local/state/yen/crash/b.yencrash": "x",
-			".local/state/yen/crash/a.yencrash": "x",
-			".local/state/yen/crash/minute": "x",
-			".local/state/yen/crash/later": "x",
-			".local/state/yen/crash/folder/inner": "x"
-		},
-		"ages": {
-			".local/state/yen/crash/b.yencrash": 40000030,
-			".local/state/yen/crash/a.yencrash": 700030,
-			".local/state/yen/crash/minute": 90,
-			".local/state/yen/crash/later": -9000
-		},
 		"status": 1,
-		"out": "",
-		"err": ""
-	},
-	{
-		"args": [
-			"+crash-report"
-		],
-		"env": {
-			"YEN_CLI_SUPPORT_ACTIONS": "1"
-		},
-		"status": 0,
-		"out": "",
-		"err": ""
-	},
-	{
-		"args": [
-			"+crash-report"
-		],
-		"env": {
-			"YEN_CLI_SUPPORT_ACTIONS": "1"
-		},
-		"files": {
-			".local/state/yen/crash": "a file"
-		},
-		"status": 0,
 		"out": "",
 		"err": ""
 	},

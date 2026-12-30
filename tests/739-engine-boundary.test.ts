@@ -8,7 +8,12 @@ const program = new SwiftProgram([], () => {
 		"yen-terminal/overlays/macos/Sources/YEN/EngineBoundary.swift",
 		"utf8",
 	);
-	const declaration = (head: string) => `${head} ${swiftBlock(source, head)}`;
+	const values = readFileSync(
+		"yen-terminal/overlays/macos/Sources/YEN/EngineValues.swift",
+		"utf8",
+	);
+	const declaration = (head: string, from = source) =>
+		`${head} ${swiftBlock(from, head)}`;
 	return `
 import Foundation
 struct yen_action_goto_tab_e: Equatable { let rawValue: Int32 }
@@ -20,7 +25,8 @@ let YEN_SPLIT_DIRECTION_LEFT = 40, YEN_SPLIT_DIRECTION_RIGHT = 10
 let YEN_SPLIT_DIRECTION_UP = 30, YEN_SPLIT_DIRECTION_DOWN = 20
 enum TerminalCommand { enum Direction { case left,right,up,down } }
 ${declaration("enum TabDestination")}
-${declaration("extension TerminalCommand.Direction")}
+${declaration("extension TabDestination", values)}
+${declaration("extension TerminalCommand.Direction", values)}
 struct NSEvent {
     let characters: String?
     func yenKeyEvent(_ action:Int) -> Key { Key() }

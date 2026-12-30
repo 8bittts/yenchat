@@ -60,6 +60,16 @@ protocol DirectAppTests {
     var app: YEN.App { get }
 }
 
+extension YEN.DirectSurface {
+    /// Which engine the next panes of this process run on; nil is the choice of the build.
+    /// The choice stays in this process: on a loaded Mac, a pane did not always follow a preference that was set just before.
+    static func choose(_ direct: Bool?) {
+        var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments[settingKey] = direct
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+    }
+}
+
 extension DirectAppTests {
     static func testedApp() throws -> YEN.App {
         requests
@@ -71,8 +81,8 @@ extension DirectAppTests {
 
     /// The panes that `body` makes run on YEN's own engine.
     func directly<Result>(_ body: () throws -> Result) rethrows -> Result {
-        UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)
-        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        YEN.DirectSurface.choose(true)
+        defer { YEN.DirectSurface.choose(nil) }
         return try body()
     }
 

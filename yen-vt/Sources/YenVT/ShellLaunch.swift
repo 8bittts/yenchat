@@ -41,11 +41,17 @@ extension LaunchSpec {
         login ? ("/bin/bash", ["--noprofile", "--norc", "-c", "exec -l " + text]) : ("/bin/sh", ["-c", text])
     }
 
+    func starting(in folder: String?) -> Self {
+        var spec = self
+        spec.workingDirectory = folder
+        if let folder { spec.environment["PWD"] = folder }
+        return spec
+    }
+
     /// Wrap the existing command so explicit environment settings survive login.
     func wrappingLocalLogin(loginName: String?, hushLogin: Bool) throws -> Self {
         try validate()
-        var spec = self
-        if let workingDirectory { spec.environment["PWD"] = workingDirectory }
+        var spec = starting(in: workingDirectory)
         guard let loginName else { return spec }
         guard !loginName.isEmpty, loginName.utf8.first != UInt8(ascii: "-"), !loginName.utf8.contains(0) else {
             throw VTError.host("Invalid local login name")

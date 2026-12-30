@@ -47,6 +47,8 @@ struct HostPolicySettingsTests {
         let host = try HostFixture("read line", settings: files.load("confirm-close-surface = false"))
         defer { host.pane.close() }
         let pane = try #require(host.pane.start())
+        // A pane whose child does not run yet closes without a question.
+        #expect(await host.until { host.pane.hasStarted })
         #expect(!host.pane.needsConfirmQuit)
         pane.readOnly = true
         #expect(host.pane.needsConfirmQuit)

@@ -19,13 +19,13 @@ static int fail_setup(int fd) {
 
 #define posix_spawnattr_init(attrs) \
     (fault == prepare_fault ? ENXIO : posix_spawnattr_init(attrs))
-#define forkpty(...) \
-    (++attempts, fault == fork_fault ? (errno = ENXIO, -1) : forkpty(__VA_ARGS__))
+#define fork() \
+    (++attempts, fault == fork_fault ? (errno = ENXIO, -1) : fork())
 #define fcntl(fd, command, ...) \
     ((command) == fault ? fail_setup(fd) : fcntl(fd, command, ##__VA_ARGS__))
 #include "../yen-vt/Sources/YenVTPTY/yen_vt_pty.c"
 #undef fcntl
-#undef forkpty
+#undef fork
 #undef posix_spawnattr_init
 
 static int check(int operation, yen_vt_pty_stage expected) {
@@ -65,11 +65,9 @@ static int check(int operation, yen_vt_pty_stage expected) {
 int main(void) {
     int failures = check(F_GETFL, YEN_VT_PTY_STAGE_NONE);
     failures += check(F_SETFL, YEN_VT_PTY_STAGE_NONE);
-    failures += check(F_SETFD, YEN_VT_PTY_STAGE_NONE);
     failures += check(prepare_fault, YEN_VT_PTY_STAGE_PREPARE);
     failures += check(fork_fault, YEN_VT_PTY_STAGE_FORKPTY);
     failures += check(F_GETFL, YEN_VT_PTY_STAGE_MASTER);
-    failures += check(F_GETFD, YEN_VT_PTY_STAGE_MASTER);
-    failures += check(F_SETFD, YEN_VT_PTY_STAGE_MASTER);
+    failures += check(F_SETFL, YEN_VT_PTY_STAGE_MASTER);
     return failures;
 }

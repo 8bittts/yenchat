@@ -1,7 +1,7 @@
-import YENKit
+import Foundation
 
 extension YEN {
-    /// `yen_command_s`
+    /// One line of the command palette.
     struct Command: Sendable {
         /// The title of the command.
         let title: String
@@ -35,12 +35,5 @@ extension YEN {
         static let unsupportedActions: [String] = [
             "open_config:new_window",
         ]
-
-        init(cValue: yen_command_s) {
-            self.title = String(cString: cValue.title)
-            self.description = String(cString: cValue.description)
-            self.action = String(cString: cValue.action)
-            self.actionKey = String(cString: cValue.action_key)
-        }
     }
 }

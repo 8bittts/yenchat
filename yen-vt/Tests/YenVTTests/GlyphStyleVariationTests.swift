@@ -42,7 +42,7 @@ struct GlyphStyleVariationTests {
 
     private func arrow(_ page: GlyphPage, _ flags: UInt16) throws -> [Int: CGGlyph] {
         let cells = "->".map { CellModel(text: String($0), foreground: nil, background: nil, flags: flags, wide: 0) }
-        return try page.ligatures(RowModel(id: [1], revision: 1, cells: cells, selection: nil), cursor: nil)
+        return try page.ligatures(RowModel(id: 1, revision: 1, cells: cells, selection: nil), cursor: nil)
     }
 
     @Test func physicalGlyphStylesDoNotInheritTheRegularWeight() throws {
