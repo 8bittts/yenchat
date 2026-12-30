@@ -27,6 +27,11 @@ private struct Compositor {
 
     /// `y` counts from the top. The renderer's texture starts at the bottom.
     func pixel(_ x: Int, _ y: Int) throws -> RGB {
+        let bytes = try picture(), at = ((target.height - 1 - y) * target.width + x) * 4
+        return RGB(bytes[at + 2], bytes[at + 1], bytes[at])
+    }
+
+    func picture() throws -> [UInt8] {
         CATransaction.flush()
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
@@ -42,10 +47,10 @@ private struct Compositor {
         let done = try #require(queue.makeCommandBuffer())
         done.commit()
         done.waitUntilCompleted()
-        var bytes = [UInt8](repeating: 0, count: 4)
+        var bytes = [UInt8](repeating: 0, count: target.width * target.height * 4)
         target.getBytes(&bytes, bytesPerRow: target.width * 4,
-                        from: MTLRegionMake2D(x, target.height - 1 - y, 1, 1), mipmapLevel: 0)
-        return RGB(bytes[2], bytes[1], bytes[0])
+                        from: MTLRegionMake2D(0, 0, target.width, target.height), mipmapLevel: 0)
+        return bytes
     }
 }
 
@@ -55,6 +60,7 @@ final class LastFrameTests {
 
     private let withheld = Mutex(false)
     private let surfaces = Mutex<[IOSurface]>([])
+    private let draws = Mutex(0)
 
     /// The state of each surface that a frame was drawn to.
     private func states() -> [IOSurfacePurgeabilityState] {
@@ -66,7 +72,7 @@ final class LastFrameTests {
     }
 
     private func shown(_ pane: Pane, _ device: any MTLDevice) async throws -> PaneView {
-        let view = try physicalTestView(pane, scale: 1), drawn = Mutex(false)
+        let view = try physicalTestView(pane, scale: 1)
         pane.writeOutput("\u{1b}[?25l\u{1b}[48;2;0;200;0m   \u{1b}[0m")
         try view.showSurface(device: device, scale: 1) { layer in
             let drawable = try MetalDrawable(device: device, layer: layer)
@@ -75,17 +81,31 @@ final class LastFrameTests {
                 if let surface = screen.screen?.iosurface { surfaces.withLock { $0.append(surface as IOSurface) } }
                 return { source, commands in
                     try screen.show(source, commands)
-                    commands.addCompletedHandler { _ in drawn.withLock { $0 = true } }
+                    commands.addCompletedHandler { [self] _ in draws.withLock { $0 += 1 } }
                 }
             }
         }
+        try await draw(view, after: 0)
+        return view
+    }
+
+    private func draw(_ view: PaneView, after count: Int) async throws {
         let deadline = ContinuousClock.now + .seconds(5)
-        while !drawn.withLock({ $0 }) && ContinuousClock.now < deadline {
+        while draws.withLock({ $0 }) <= count && ContinuousClock.now < deadline {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
-        try #require(drawn.withLock { $0 })
-        return view
+        try #require(draws.withLock { $0 } > count)
+    }
+
+    private func isKept() -> Bool { states().allSatisfy { $0 == [] } }
+    /// Volatile, or empty once the system took it.
+    private func isGiven() -> Bool { !states().contains([]) }
+
+    private func empty() {
+        for surface in surfaces.withLock({ $0 }) {
+            #expect(surface.setPurgeable(.purgeableEmpty, oldState: nil) == KERN_SUCCESS)
+        }
     }
 
     // Ghostty keeps one layer. Its contents stay at the top left until the next frame (metal/IOSurfaceLayer.zig init).
@@ -121,14 +141,14 @@ final class LastFrameTests {
         defer { pane.close(grace: 0) }
         let view = try await shown(pane, device)
         try #require(!states().isEmpty)
-        #expect(states().allSatisfy { $0 == [] })
+        #expect(isKept())
         view.isHidden = true
-        #expect(states().allSatisfy { $0 == .purgeableVolatile })
+        #expect(isGiven())
         pane.writeOutput("\u{1b}[?2026h")
         view.isHidden = false
-        #expect(states().allSatisfy { $0 == [] })
+        #expect(isKept())
         view.setFrameSize(.zero)
-        #expect(states().allSatisfy { $0 == .purgeableVolatile })
+        #expect(isGiven())
     }
 
     @Test func aSurfaceThatArrivesAfterTheHideGoesToo() throws {
@@ -141,6 +161,112 @@ final class LastFrameTests {
         #expect(states() == [.purgeableVolatile])
         layer.show(true)
         #expect(states() == [[]])
+    }
+
+    private static let inverse = "void mainImage(out vec4 c, in vec2 p) { "
+        + "c = vec4(vec3(1.0) - texture(iChannel0, p / iResolution.xy).rgb, 1.0); }"
+
+    /// The system took the surfaces of a hidden pane. Nothing in the terminal changed, so no row asks for a draw.
+    @Test(arguments: [false, true])
+    func aPaneWhoseSurfacesWereTakenDrawsTheWholeFrame(shaded: Bool) async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try await shown(pane, device)
+        pane.writeOutput("\r\none\r\ntwo")
+        pane.display.request()
+        try await draw(view, after: draws.withLock { $0 })
+        if shaded {
+            let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+            let path = "\(root)/\(UUID().uuidString).glsl"
+            try Data(Self.inverse.utf8).write(to: URL(fileURLWithPath: path))
+            view.setShaders(try await CustomShaders.load([.init(path: Array(path.utf8), optional: false)]), animation: .false)
+            let deadline = ContinuousClock.now + .seconds(10)
+            while try Compositor(view, device: device).pixel(12, 13) == green, ContinuousClock.now < deadline {
+                view.displayTick()
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        let whole = try Compositor(view, device: device).picture()
+        #expect(try (Compositor(view, device: device).pixel(12, 13) == green) == !shaded)
+        view.isHidden = true
+        empty()
+        view.isHidden = false
+        try await draw(view, after: draws.withLock { $0 })
+        #expect(try Compositor(view, device: device).picture() == whole)
+    }
+
+    /// Neither garbage nor black: every byte is 0 in a layer that is not opaque. CARenderer keeps the old picture,
+    /// so it cannot answer this.
+    @Test func aTakenSurfaceIsClear() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try await shown(pane, device)
+        func inked() -> Bool {
+            surfaces.withLock { $0 }.contains { surface in
+                surface.lock(options: .readOnly, seed: nil)
+                defer { surface.unlock(options: .readOnly, seed: nil) }
+                return UnsafeRawBufferPointer(start: surface.baseAddress, count: surface.allocationSize).contains { $0 != 0 }
+            }
+        }
+        try #require(inked())
+        view.isHidden = true
+        // The system cannot take a surface while the GPU holds it, and until then it has the last frame.
+        let deadline = ContinuousClock.now + .seconds(10)
+        repeat {
+            empty()
+            try await Task.sleep(for: .milliseconds(20))
+        } while inked() && ContinuousClock.now < deadline
+        withheld.withLock { $0 = true }
+        view.isHidden = false
+        #expect(!inked())
+        #expect(view.layer?.sublayers?.first?.isOpaque == false)
+    }
+
+    @Test func aPaneResizedWhileHiddenReturnsInItsNewSize() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        var pictures: [[UInt8]] = []
+        for hidden in [false, true] {
+            let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+            defer { pane.close(grace: 0) }
+            let view = try await shown(pane, device)
+            view.isHidden = hidden
+            if hidden { empty() }
+            let count = draws.withLock { $0 }
+            view.setFrameSize(CGSize(width: 184, height: 133))
+            view.isHidden = false
+            try await draw(view, after: count)
+            try #require(pane.geometry.cols == 18 && pane.geometry.rows == 6)
+            pictures.append(try Compositor(view, device: device).picture())
+            surfaces.withLock { $0 = [] }
+        }
+        #expect(pictures[0] == pictures[1])
+    }
+
+    /// Each hide meets a frame at another point: waiting for a drawable, at the GPU, or on its way to the layer.
+    @Test func fastHidesAndShowsLoseNoFrame() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try await shown(pane, device)
+        let whole = try Compositor(view, device: device).picture()
+        for round in 0..<200 {
+            pane.writeOutput("\r\(round % 2 == 0 ? "\u{1b}[48;2;200;0;0m" : "\u{1b}[48;2;0;200;0m")   \u{1b}[0m")
+            view.displayTick()
+            if round % 3 > 0 { try await Task.sleep(for: .microseconds(300 * (round % 7))) }
+            view.isHidden = true
+            if round % 5 == 0 { empty() }
+            view.isHidden = false
+            view.displayTick()
+        }
+        let count = draws.withLock { $0 }
+        pane.display.request()
+        try await draw(view, after: count + 1)
+        #expect(isKept())
+        #expect(try Compositor(view, device: device).picture() == whole)
+        view.isHidden = true
+        #expect(isGiven())
     }
 
     // The engine's surface is the whole view, so the renderer paints the padding too (renderer/generic.zig drawFrame).
