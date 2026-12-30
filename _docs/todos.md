@@ -229,7 +229,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Land the fix for a session test's program that once ended with 31, because its terminal was gone before it read.
   A closing pane could give its terminal's number to the next one too early, which is the likely cause but was not seen in that run.
 - [ ] Find why two panes in a row neither closed nor showed text for 10 seconds, once, in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot` on a loaded Mac.
-  A terminal that another pane takes away does not explain it: 53 forced losses during the start all closed within 4 seconds.
+  The programs ran: `login`, or the program that it started, was held until the close, which no test forced yet; a lost terminal, fork, exit event and reader are ruled out.
+  The next failure names the child, its state and the bytes it wrote.
 - [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.
