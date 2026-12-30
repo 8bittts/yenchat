@@ -249,8 +249,10 @@ export interface Subject {
 	limiters: Record<string, Limiter>;
 }
 
-export interface Measurement {
-	kind: "size" | "runtime" | "shell" | "pane" | "keys";
+export type Measurement = (
+	| { kind: "size" | "runtime" | "shell" | "pane" }
+	| { kind: "keys"; delayControlHeld: boolean }
+) & {
 	script: string;
 	smoke: boolean;
 	maxBusy: number;
@@ -262,7 +264,7 @@ export interface Measurement {
 	standIn?: (metric: string) => string;
 	/** Pairs of metrics to compare inside each app, as `[metric, against]`. */
 	within?: [string, string][];
-}
+};
 
 export type Verdict =
 	| "better"
@@ -324,12 +326,21 @@ interface Side {
 function comparison(
 	a: Side,
 	b: Side,
-	higher: boolean,
+	m: Measurement,
 	invalid: string,
 ): Comparison {
-	let result = compare(a.summary, b.summary, higher);
+	let result = compare(
+		a.summary,
+		b.summary,
+		m.higherIsBetter?.(a.metric) ?? false,
+	);
 	if (!a.limited || !b.limited)
 		result = { verdict: "inconclusive", reason: "no limiter is named" };
+	if (m.kind === "keys" && !m.delayControlHeld)
+		result = {
+			verdict: "inconclusive",
+			reason: "the one-frame delay did not measure slower",
+		};
 	if (invalid) result = { verdict: "not a measurement", reason: invalid };
 	return {
 		metric: a.metric,
@@ -367,9 +378,7 @@ export function runFile(m: Measurement) {
 			pairs.push([side(s, metric), side(s, against)]);
 	return {
 		comparisons: pairs.flatMap(([a, b]) =>
-			a && b
-				? [comparison(a, b, m.higherIsBetter?.(a.metric) ?? false, reason)]
-				: [],
+			a && b ? [comparison(a, b, m, reason)] : [],
 		),
 		cores: coreCount(),
 		harness: {

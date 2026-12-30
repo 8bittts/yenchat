@@ -290,8 +290,15 @@ async function main(): Promise<void> {
 		unregisterVerifyCopies(contexts);
 	}
 	const [first] = sides as [Side];
+	const control = opts.smoke
+		? undefined
+		: controlOf(
+				{ hz: mac.hz, cores: mac.cores, load: mac.load[0] as number },
+				result.control,
+			);
 	const measurement: Measurement = {
 		kind: "keys",
+		delayControlHeld: control?.held ?? false,
 		script: SCRIPT,
 		smoke: opts.smoke,
 		maxBusy: opts.maxBusy,
@@ -318,11 +325,8 @@ async function main(): Promise<void> {
 	writeRunFile(opts.work, measurement);
 	const lines = reportLines(measurement);
 	for (const line of lines) console.log(line);
-	if (!opts.smoke) {
-		const { held, answer } = controlOf(
-			{ hz: mac.hz, cores: mac.cores, load: mac.load[0] as number },
-			result.control,
-		);
+	if (control) {
+		const { held, answer } = control;
 		writeFileSync(
 			join(opts.work, "control.json"),
 			`${JSON.stringify(answer, null, "\t")}\n`,
