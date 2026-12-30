@@ -9,7 +9,12 @@ struct GlyphPresentation {
 }
 
 final class GlyphPass {
-    private let pipeline: any MTLRenderPipelineState
+    private let device: any MTLDevice
+    private let library: any MTLLibrary
+    /// Metal wants the formats of all textures of a pass, so a pass with a screen has its own pipelines.
+    private lazy var alone = Result { try pipeline(vertex: "glyphVertex", fragment: "glyphFragment", writes: [.all]) }
+    private lazy var beside = Result { try pipeline(vertex: "glyphVertex", fragment: "glyphFragment", writes: [.all, []]) }
+    private lazy var screen = Result { try pipeline(vertex: "screenVertex", fragment: "screenFragment", writes: [[], .all]) }
     // A draw takes the buffer and gives it back when the GPU is done with it.
     private final class Spare: Sendable {
         struct Buffer: @unchecked Sendable { let metal: any MTLBuffer }
@@ -20,15 +25,25 @@ final class GlyphPass {
 
     init(device: any MTLDevice) throws {
         guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28,
-              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29 else {
-            throw VTError.host("Unexpected Metal quad layout")
+              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29,
+              // Metal reads a whole stride, so a size below it would read past the value.
+              MemoryLayout<Blend>.size == 32, MemoryLayout<ImagePlace>.size == 32,
+              MemoryLayout<BackgroundImage.Placement.Uniforms>.size == 24 else {
+            throw VTError.host("Unexpected Metal struct layout")
         }
-        let library = try device.makeLibrary(source: Self.source, options: nil)
+        self.device = device
+        library = try device.makeLibrary(source: Self.source, options: nil)
+    }
+
+    private func pipeline(vertex: String, fragment: String, writes: [MTLColorWriteMask]) throws -> any MTLRenderPipelineState {
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "glyphVertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "glyphFragment")
-        descriptor.colorAttachments[0].pixelFormat = .rgba8Unorm
-        pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.vertexFunction = library.makeFunction(name: vertex)
+        descriptor.fragmentFunction = library.makeFunction(name: fragment)
+        for (index, mask) in writes.enumerated() {
+            descriptor.colorAttachments[index].pixelFormat = index == 0 ? .rgba8Unorm : .bgra8Unorm
+            descriptor.colorAttachments[index].writeMask = mask
+        }
+        return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
     private func texture(for mask: (any UnderlineMask)?, previous: (any UnderlineMask)?,
@@ -40,7 +55,7 @@ final class GlyphPass {
                                                                  mipmapped: false)
         descriptor.storageMode = .shared
         descriptor.usage = .shaderRead
-        guard let texture = pipeline.device.makeTexture(descriptor: descriptor) else {
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
             throw VTError.host("Cannot stage underline coverage")
         }
         texture.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0,
@@ -85,39 +100,61 @@ final class GlyphPass {
     }
 
     /// Supply only the last successful draw. A failed command invalidates the backing image and the atlas.
+    /// `target` gets the rows that changed, and `screen` the whole picture.
     @discardableResult
-    func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture,
+    func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture, screen: (any MTLTexture)? = nil,
                 commands: any MTLCommandBuffer, previous: GlyphPresentation? = nil) throws -> GlyphPresentation {
         guard target.pixelFormat == .rgba8Unorm,
               target.width == frame.pixels(atlas.page.scale).width,
               target.height == frame.pixels(atlas.page.scale).height else {
             throw VTError.host("Glyph target does not match frame")
         }
+        if let screen { try MetalDrawable.validate(source: target, destination: screen) }
         let prior = previous?.target === target ? previous?.layout : nil
         let layout = try atlas.layout(frame, previous: prior)
         let patterns = try texture(for: layout.patterns, previous: prior?.patterns, cached: previous?.patternTexture)
         let curl = try texture(for: layout.curl, previous: prior?.curl, cached: previous?.curlTexture)
         let presentation = GlyphPresentation(target: target, layout: layout, patternTexture: patterns, curlTexture: curl)
         let items = layout.batches()
-        guard !items.isEmpty else { return presentation }
+        guard !items.isEmpty || screen != nil else { return presentation }
         let pass = MTLRenderPassDescriptor()
         let attachment = pass.colorAttachments[0]!
         attachment.texture = target
         attachment.loadAction = layout.rows.count == frame.rows ? .dontCare : .load
         attachment.storeAction = .store
-        try atlas.encodeUploads(into: commands)
-        let images = try frame.imagePixels.mapValues { pixels in
-            guard let texture = pixels.texture(on: pipeline.device) else { throw VTError.host("Cannot stage an image") }
-            return texture
+        if let screen {
+            let shown = pass.colorAttachments[1]!
+            shown.texture = screen
+            shown.loadAction = .dontCare
+            shown.storeAction = .store
         }
+        try atlas.encodeUploads(into: commands)
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
             throw VTError.host("Cannot begin glyph pass")
         }
         defer { encoder.endEncoding() }
+        if !items.isEmpty {
+            encoder.setRenderPipelineState(try (screen == nil ? alone : beside).get())
+            try draw(items, of: frame, atlas: atlas, patterns: patterns, curl: curl, into: target, commands: commands,
+                     with: encoder)
+        }
+        if screen != nil {
+            encoder.setRenderPipelineState(try self.screen.get())
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        return presentation
+    }
+
+    private func draw(_ items: [GlyphQuad], of frame: FrameModel, atlas: MetalGlyphAtlas, patterns: (any MTLTexture)?,
+                      curl: (any MTLTexture)?, into target: any MTLTexture, commands: any MTLCommandBuffer,
+                      with encoder: any MTLRenderCommandEncoder) throws {
+        let images = try frame.imagePixels.mapValues { pixels in
+            guard let texture = pixels.texture(on: device) else { throw VTError.host("Cannot stage an image") }
+            return texture
+        }
         let buffer = try stage(items, for: commands)
         var place = SIMD4<Int32>(Int32(target.width), Int32(target.height),
                                  Int32(frame.margins.left), Int32(frame.margins.top))
-        encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)
         encoder.setVertexBytes(&place, length: MemoryLayout.size(ofValue: place), index: 1)
         var blend = Blend(frame.paint)
@@ -134,13 +171,14 @@ final class GlyphPass {
         encoder.setFragmentBytes(&picture, length: MemoryLayout.stride(ofValue: picture), index: 2)
         encoder.setFragmentTexture(frame.paint.picture?.image.texture ?? atlas.masks, index: 5)
         draw(items, of: frame, images: images, scale: atlas.page.scale, with: encoder)
-        return presentation
     }
 
     /// The layout must match Blend in the Metal library.
     private struct Blend {
         let weights: SIMD3<Float>
         let wide, linear, corrected, pictured: Bool
+        /// Swift ends a value at its last field, and Metal fills it up to its alignment.
+        private let fill = (UInt32.zero, UInt32.zero, UInt32.zero)
 
         init(_ paint: PaintSettings) {
             weights = SIMD3(paint.weights)
@@ -176,6 +214,11 @@ final class GlyphPass {
         return {float4(clip,0,1), float2(pixel - place.zw), q.origin - corner, uint4(q.color), q.opacity,
                 float3(q.paper[0], q.paper[1], q.paper[2]) / 255.0f};
     }
+    vertex float4 screenVertex(uint id [[vertex_id]]) {
+        return float4(id == 1 ? 3.0f : -1.0f, id == 2 ? 3.0f : -1.0f, 0.0f, 1.0f);
+    }
+    struct Screen { float4 color [[color(1)]]; };
+    fragment Screen screenFragment(float4 cells [[color(0)]]) { return {cells}; }
     float3 decoded(float3 v) {
         return select(pow((v + 0.055f) / 1.055f, 2.4f), v / 12.92f, v <= 0.04045f);
     }

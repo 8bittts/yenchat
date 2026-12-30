@@ -1,6 +1,4 @@
 // Every GhosttyResult goes through `vt(_:_:)` (conventions: Results).
-// tests/217 scans this package and fails on a library call whose result is
-// discarded or not passed through one of these functions.
 import GhosttyVt
 
 /// A failed library call, an off-executor call, or a host-side failure.
@@ -23,18 +21,18 @@ public enum VTError: Error, Equatable, CustomStringConvertible, Sendable {
 
 /// Throw unless the call succeeded.
 @inline(__always)
-func vt(_ result: GhosttyResult, _ call: String) throws {
+func vt(_ result: GhosttyResult, _ call: @autoclosure () -> String) throws {
     if result != GHOSTTY_SUCCESS {
-        throw VTError.result(call: call, code: result.rawValue)
+        throw VTError.result(call: call(), code: result.rawValue)
     }
 }
 
 /// Success is true, GHOSTTY_NO_VALUE is false, and anything else throws.
 @inline(__always)
-func vtValue(_ result: GhosttyResult, _ call: String) throws -> Bool {
+func vtValue(_ result: GhosttyResult, _ call: @autoclosure () -> String) throws -> Bool {
     if result == GHOSTTY_SUCCESS { return true }
     if result == GHOSTTY_NO_VALUE { return false }
-    throw VTError.result(call: call, code: result.rawValue)
+    throw VTError.result(call: call(), code: result.rawValue)
 }
 
 /// Copy a borrowed library string before the call that lent it returns

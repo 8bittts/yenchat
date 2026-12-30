@@ -93,6 +93,41 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { controller.focusedSurface === left && left.window?.firstResponder === left })
     }
 
+    /// A pane that a zoom hides has no window. A request for it tries again after 50, 150, 350 and 750 ms, so
+    /// after 170 ms the next try is still to come.
+    @Test func aLateFocusRequestLeavesTheKeysWhereANewerOnePutThem() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let left = try #require(controller.focusedSurface), right = try await split(controller)
+        #expect(try act(.toggleSplitZoom, in: left))
+        #expect(await until { right.window == nil && left.window?.firstResponder === left })
+        YEN.moveFocus(to: right)
+        try await Task.sleep(for: .milliseconds(170))
+        #expect(try act(.toggleSplitZoom, in: left))
+        #expect(await until { right.window != nil })
+        try await Task.sleep(for: .seconds(1))
+        #expect(controller.focusedSurface === left && left.window?.firstResponder === left)
+    }
+
+    /// The newer request is for a pane that stays hidden, so it cannot take the keys and the older one must.
+    @Test func aRequestForAHiddenPaneLeavesTheKeysToTheVisibleOne() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let left = try #require(controller.focusedSurface), right = try await split(controller)
+        #expect(try act(.toggleSplitZoom, in: right))
+        #expect(await until { left.window == nil && right.window?.firstResponder === right })
+        YEN.moveFocus(to: left)
+        try await Task.sleep(for: .milliseconds(170))
+        let root = try #require(controller.surfaceTree.root)
+        controller.surfaceTree = SplitTree(root: root, zoomed: root.node(view: left))
+        YEN.moveFocus(to: right)
+        #expect(await until { left.window?.firstResponder === left && right.window == nil })
+        try await Task.sleep(for: .seconds(1))
+        #expect(controller.focusedSurface === left && left.window?.firstResponder === left)
+    }
+
     /// Through the app's own window, where `InspectableSurface` picks the inspector of the pane's engine.
     @Test func theInspectorActionShowsThePanelsOfADirectPane() async throws {
         try configure()
@@ -1177,8 +1212,8 @@ struct DirectWindowTests: DirectAppTests {
             return came
         }
         let global = try press("\u{F708}", 0x60, [.control, .shift, .function]), new = try press("n", 0x2D, .command)
-        UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)
-        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        YEN.DirectSurface.choose(true)
+        defer { YEN.DirectSurface.choose(nil) }
         #expect(await opened(global))
         #expect(!(await opened(new)))
         try await active {

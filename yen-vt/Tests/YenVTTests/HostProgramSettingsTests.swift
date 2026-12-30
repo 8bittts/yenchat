@@ -43,12 +43,14 @@ struct HostProgramSettingsTests {
         return host
     }
 
-    /// What the program receives for `output`. The answer to the status query ends it.
+    /// What the program receives for `output`. The answer to the status query ends it. An `output` that asks for the
+    /// status too gets one more, which would else arrive in the next reply.
     private func reply(_ host: HostFixture, to output: String) async throws -> String {
         let core = try #require(host.pane.pane).core
         core.write(Array("\(esc)[2J\(esc)[H\(output)\(esc)[2J\(esc)[H\(esc)[5n".utf8))
         func text() -> String { host.pane.text(visibleOnly: true).filter { !$0.isWhitespace } }
-        try #require(await host.until { text().contains("^[[0n") })
+        let ends = output.components(separatedBy: "\(esc)[5n").count
+        try #require(await host.until { text().components(separatedBy: "^[[0n").count > ends })
         return try #require(text().components(separatedBy: "^[[0n").first)
     }
 

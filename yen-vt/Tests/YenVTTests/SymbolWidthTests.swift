@@ -17,7 +17,7 @@ struct SymbolWidthTests {
         let page = try GlyphPage(raster: .physical(grid))
         let characters = text.map(String.init) + Array(repeating: "", count: 4 - text.count)
         let cells = characters.map { CellModel(text: $0, foreground: nil, background: nil, flags: 0, wide: 0) }
-        let placed = page.substitutions(RowModel(id: [], revision: 0, cells: cells, selection: nil), cursor: nil)
+        let placed = page.substitutions(RowModel(id: 0, revision: 0, cells: cells, selection: nil), cursor: nil)
         for (column, width) in widths {
             #expect(placed[column]?.map(\.cells) == [width], "column \(column)")
         }

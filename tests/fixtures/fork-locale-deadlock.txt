@@ -1,0 +1,68 @@
+Call graph:
+    10 Thread_38386293   DispatchQueue_2258: yen-vt.pty.start.pane  (serial)
+    + 10 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x192db0cc4]
+    +   10 _pthread_wqthread  (in libsystem_pthread.dylib) + 292  [0x192db1f80]
+    +     10 _dispatch_workloop_worker_thread  (in libdispatch.dylib) + 720  [0x197ddc85c]
+    +       10 _dispatch_root_queue_drain_deferred_wlh  (in libdispatch.dylib) + 284  [0x197ddcf58]
+    +         10 _dispatch_lane_invoke  (in libdispatch.dylib) + 392  [0x197dd2abc]
+    +           10 _dispatch_lane_serial_drain  (in libdispatch.dylib) + 744  [0x197dd1fc0]
+    +             10 _dispatch_client_callout  (in libdispatch.dylib) + 16  [0x197de35a0]
+    +               10 __tsan::dispatch_callback_wrap(void*)  (in libclang_rt.tsan_osx_dynamic.dylib) + 688  [0x1018a4d98]
+    +                 10 __tsan::invoke_and_release_block(void*)  (in libclang_rt.tsan_osx_dynamic.dylib) + 32  [0x1018a4f9c]
+    +                   10 thunk for @escaping @callee_guaranteed @Sendable () -> ()  (in YenVTTests) + 96  [0x111876de0]  /<compiler-generated>:0
+    +                     10 partial apply for closure #8 in Pane.init(configuration:clipboard:sink:prepare:testSwitches:started:)  (in YenVTTests) + 40  [0x111d1d2bc]  /<compiler-generated>:0
+    +                       10 closure #8 in Pane.init(configuration:clipboard:sink:prepare:testSwitches:started:)  (in YenVTTests) + 172  [0x111d0edf0]  Pane.swift:195
+    +                         10 partial apply for closure #1 in Pane.childStart(_:)  (in YenVTTests) + 156  [0x111d1d6d4]  /<compiler-generated>:0
+    +                           10 closure #1 in Pane.childStart(_:)  (in YenVTTests) + 2956  [0x111d0fa48]  Pane.swift:216
+    +                             10 PTYProcess.__allocating_init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 500  [0x111ce5444]  PTYProcess.swift:0
+    +                               10 PTYProcess.init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 7364  [0x111ce71a8]  PTYProcess.swift:336
+    +                                 10 Optional<A>.withOptionalCString<A>(_:)  (in YenVTTests) + 356  [0x111ce9fd4]  PTYProcess.swift:703
+    +                                   10 String.withCString<A, B>(_:)  (in YenVTTests) + 1680  [0x111cf4ee0]  /<compiler-generated>:0
+    +                                     10 partial apply for closure #1 in Optional<A>.withOptionalCString<A>(_:)  (in YenVTTests) + 92  [0x111cf64c4]  /<compiler-generated>:0
+    +                                       10 closure #1 in Optional<A>.withOptionalCString<A>(_:)  (in YenVTTests) + 140  [0x111cf4824]  PTYProcess.swift:703
+    +                                         10 partial apply for closure #3 in PTYProcess.init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 140  [0x111cf6178]  /<compiler-generated>:0
+    +                                           10 closure #3 in PTYProcess.init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 1944  [0x111ce9d48]  PTYProcess.swift:337
+    +                                             10 yen_vt_pty_spawn_with_stage  (in YenVTTests) + 664  [0x111873650]  yen_vt_pty.c:99
+    +                                               10 wrap_fork  (in libclang_rt.tsan_osx_dynamic.dylib) + 128  [0x1018526e4]
+    +                                                 10 fork  (in libsystem_c.dylib) + 36  [0x192df23d0]
+    +                                                   10 libSystem_atfork_prepare  (in libSystem.B.dylib) + 64  [0x2e1cf11e0]
+    +                                                     10 wrap_os_unfair_lock_lock  (in libclang_rt.tsan_osx_dynamic.dylib) + 224  [0x1018a1484]
+    +                                                       10 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x197e10aa0]
+    +                                                         10 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x192d7ed9c]
+    10 Thread_38387229: yen.shader
+      10 thread_start  (in libsystem_pthread.dylib) + 8  [0x192db0cd0]
+        10 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x192db5ce4]
+          10 __tsan_thread_start_func  (in libclang_rt.tsan_osx_dynamic.dylib) + 144  [0x10184bb1c]
+            10 __NSThread__start__  (in Foundation) + 732  [0x19343fc68]
+              10 thunk for @escaping @callee_guaranteed @Sendable () -> ()  (in YenVTTests) + 96  [0x111876de0]  /<compiler-generated>:0
+                10 partial apply for closure #1 in closure #1 in static CustomShaders.load(_:)  (in YenVTTests) + 88  [0x111ab5d2c]  /<compiler-generated>:0
+                  10 closure #1 in closure #1 in static CustomShaders.load(_:)  (in YenVTTests) + 212  [0x111ab3b08]  CustomShaders.swift:15
+                    10 Result<>.init(catching:)  (in YenVTTests) + 276  [0x111876b04]  /<compiler-generated>:0
+                      10 partial apply for closure #1 in closure #1 in closure #1 in static CustomShaders.load(_:)  (in YenVTTests) + 72  [0x111ab5e34]  /<compiler-generated>:0
+                        10 closure #1 in closure #1 in closure #1 in static CustomShaders.load(_:)  (in YenVTTests) + 160  [0x111ab3c10]  CustomShaders.swift:15
+                          10 Sequence.compactMap<A>(_:)  (in libswiftCore.dylib) + 16  [0x192e78dc4]
+                            10 Sequence._compactMap<A>(_:)  (in libswiftCore.dylib) + 1296  [0x193142200]
+                              10 partial apply for implicit closure #1 in closure #1 in closure #1 in closure #1 in static CustomShaders.load(_:)  (in YenVTTests) + 60  [0x111ab5f44]  /<compiler-generated>:0
+                                10 implicit closure #1 in closure #1 in closure #1 in closure #1 in static CustomShaders.load(_:)  (in YenVTTests) + 124  [0x111ab3d38]  CustomShaders.swift:0
+                                  10 static CustomShaders.translate(_:)  (in YenVTTests) + 824  [0x111ab4124]  CustomShaders.swift:33
+                                    10 static CustomShaders.compile(_:)  (in YenVTTests) + 356  [0x111ab4eb8]  CustomShaders.swift:40
+                                      10 Array.withUnsafeBufferPointer<A, B>(_:)  (in YenVTTests) + 204  [0x1119ab9cc]  /<compiler-generated>:0
+                                        10 _ArrayBuffer.withUnsafeBufferPointer<A, B>(_:)  (in YenVTTests) + 572  [0x1119abd88]  /<compiler-generated>:0
+                                          10 partial apply for closure #1 in static CustomShaders.compile(_:)  (in YenVTTests) + 88  [0x111ab54f8]  /<compiler-generated>:0
+                                            10 closure #1 in static CustomShaders.compile(_:)  (in YenVTTests) + 432  [0x111ab51f0]  CustomShaders.swift:41
+                                              10 closure #1 in closure #1 in static CustomShaders.compile(_:)  (in YenVTTests) + 268  [0x111ab5364]  CustomShaders.swift:41
+                                                10 yen_shader_translate  (in YenVTTests) + 204  [0x1121e9010]
+                                                  10 ???  (in YenVTTests)  load address 0x10fe34000 + 0x2232ac0  [0x112066ac0]
+                                                    10 ???  (in YenVTTests)  load address 0x10fe34000 + 0x2206018  [0x11203a018]
+                                                      10 ???  (in YenVTTests)  load address 0x10fe34000 + 0x2208edc  [0x11203cedc]
+                                                        10 ???  (in YenVTTests)  load address 0x10fe34000 + 0x21b5240  [0x111fe9240]
+                                                          10 wrap_snprintf  (in libclang_rt.tsan_osx_dynamic.dylib) + 280  [0x10185afb4]
+                                                            10 wrap_vsnprintf  (in libclang_rt.tsan_osx_dynamic.dylib) + 332  [0x10185a3d4]
+                                                              10 _vsnprintf  (in libsystem_c.dylib) + 212  [0x192dfc5d0]
+                                                                10 __vfprintf  (in libsystem_c.dylib) + 168  [0x192dcfb7c]
+                                                                  10 localeconv_l  (in libsystem_c.dylib) + 60  [0x192dd2b90]
+                                                                    10 wrap_os_unfair_lock_lock  (in libclang_rt.tsan_osx_dynamic.dylib) + 280  [0x1018a14bc]
+                                                                      10 __tsan::Acquire(__tsan::ThreadState*, unsigned long, unsigned long)  (in libclang_rt.tsan_osx_dynamic.dylib) + 104  [0x101895040]
+                                                                        10 __tsan::SlotLock(__tsan::ThreadState*)  (in libclang_rt.tsan_osx_dynamic.dylib) + 232  [0x10188863c]
+                                                                          10 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x197e10aa0]
+                                                                            10 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x192d7ed9c]

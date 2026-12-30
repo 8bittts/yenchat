@@ -389,7 +389,7 @@ struct HostSessionReplyTests {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         let queries = ReferenceReplies.all.map(\.query).filter { $0 != "\u{1b}[5n" }.joined()
         let host = try HostFixture("""
-        until [ "$(stty size)" = "\(ReferenceReplies.rows) \(ReferenceReplies.columns)" ]; do /bin/sleep 0.05; done
+        printf waits; until [ "$(stty size)" = "\(ReferenceReplies.rows) \(ReferenceReplies.columns)" ]; do /bin/sleep 0.05; done
         stty raw -echo; printf '%s' '\u{1b}[H\u{1b}[2J\(queries)\u{1b}[5n'; exec /bin/cat -vu
         """, settings: HostFixture.settings { $0.theme = ReferenceReplies.theme }) {
             $0.command = #"/bin/bash --noprofile --norc -c "$SCRIPT""#
@@ -399,8 +399,10 @@ struct HostSessionReplyTests {
         }
         _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
         host.pane.start()
-        try #require(host.pane.pane).resize(cols: ReferenceReplies.columns, rows: ReferenceReplies.rows)
         func text() -> String { host.pane.text(visibleOnly: true).filter { !$0.isWhitespace } }
+        // Output of the program shows that the terminal is attached. Only then may the program see its size and ask.
+        try #require(await host.until(.seconds(30)) { text().hasSuffix("waits") }, "\(text())")
+        try #require(host.pane.pane).resize(cols: ReferenceReplies.columns, rows: ReferenceReplies.rows)
         #expect(await host.until(.seconds(30)) { text().hasSuffix("^[[0n") }, "\(text())")
         #expect((access(folder + "/" + name, F_OK) == 0) == inSession)
         // A second answer to any query would arrive after the first.

@@ -606,7 +606,7 @@ macOS sends a report to Apple only when the user shares analytics in System Sett
 
 A YEN that links the engine has the engine's handler instead.
 Its record (`~/.local/state/yen/crash/*.yencrash`) holds part of the app's memory, so it can hold terminal text.
-YEN keeps the records of earlier versions, `+crash-report` lists them beside the system's reports, and only the user deletes them.
+YEN leaves the records of earlier versions in place, and only the user deletes them.
 The engine writes a record as 0644 in a 0755 folder and keeps its pending copy in `~/.cache/yen/sentry`, and a macOS home folder can be open to other accounts.
 At each launch `PersistentSessions.secureUserFolders` therefore takes group and other access off `~/.local/state/yen` and `~/.cache/yen`, and creates them private when they are missing (`tests/605-private-state-folders.test.ts`).
 It follows `XDG_STATE_HOME`, as the engine does, and leaves a symlink or a folder another account owns unchanged.

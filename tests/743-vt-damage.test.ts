@@ -6,11 +6,15 @@ const damage = new SwiftProgram(
 		"yen-vt/Sources/YenVT/FrameModel.swift",
 		"yen-vt/Sources/YenVT/PaintSettings.swift",
 	],
-	// The picture itself needs Metal and the library; a frame only compares where it lies.
+	// A picture needs Metal and the library, and this frame shows none.
 	() => `
 enum BackgroundImage { struct Placement: Equatable {} }
+final class PixelPages {
+    let bytes = UnsafeRawBufferPointer(start: nil, count: 0)
+    init?(count: Int, fill: (UnsafeMutableRawBufferPointer) -> Void) { nil }
+}
 func frame(_ y: Int = 0, background: RGB = RGB(0,0,0)) -> FrameModel {
-    let lines = (0..<4).map { RowModel(id: [UInt64($0)], revision: 1, cells: [], selection: nil) }
+    let lines = (0..<4).map { RowModel(id: UInt128($0), revision: 1, cells: [], selection: nil) }
     return FrameModel(cols: 8, rows: 4, cellWidth: 8, cellHeight: 16,
         background: background, foreground: RGB(255,255,255), cursorColor: nil,
         lines: lines, cursor: CursorModel(x: 1, y: y, visible: true, style: 0, blinking: true),
@@ -26,7 +30,7 @@ next.lines[3].selection = 1...2
 print(next.rowsToDraw(after: first, inkRows: clipped))
 print(first.rowsToDraw(after: next, inkRows: clipped))
 next = first
-next.lines[1] = RowModel(id: [1], revision: 3, cells: [], selection: nil)
+next.lines[1] = RowModel(id: 1, revision: 3, cells: [], selection: nil)
 print(next.rowsToDraw(after: first, inkRows: clipped))
 next.lines.swapAt(2,3)
 print(next.rowsToDraw(after: first, inkRows: clipped))
@@ -42,7 +46,7 @@ print(first.rowsToDraw(after: next, inkRows: clipped))
 print(frame(background: RGB(1,2,3)).rowsToDraw(after: first, inkRows: clipped))
 print(first.rowsToDraw(after: first, redrawAll: true, inkRows: clipped))
 next = first
-next.lines[1] = RowModel(id: [1], revision: 2, cells: [], selection: nil)
+next.lines[1] = RowModel(id: 1, revision: 2, cells: [], selection: nil)
 print(next.rowsToDraw(after: first) { frame, row in
     frame.lines[row].revision == 1 ? -2...row : row...2
 })

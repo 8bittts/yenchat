@@ -191,8 +191,8 @@ export function verifySuite(
 /**
  * The flags of each group of suites. A group takes no suite of an earlier one, and the
  * last takes the rest. The long suites stand in different groups, because the groups
- * run at the same time. The sanitizer can stall in Objective-C fork preparation when
- * another thread needs the same sanitizer locks, so PTY stress has its own process.
+ * run at the same time. PTY stress has its own process, away from the threads that
+ * AppKit tests leave.
  */
 export function paneGroups() {
 	const suites = {
@@ -273,20 +273,26 @@ function descendants(pid: number): number[] {
 	return children.flatMap((child) => [child, ...descendants(child)]);
 }
 
-/** The fork waits for an Objective-C lock while another thread waits for the sanitizer. */
-function deadlocked(pid: number) {
-	const { stdout } = spawnSync(
-		"/usr/bin/sample",
-		[`${pid}`, "1", "100", "-mayDie"],
-		{ encoding: "utf8" },
-	);
+/**
+ * The fork waits for a lock of the system, such as the one of Objective-C, the random
+ * numbers or the locale, while another thread waits for the sanitizer.
+ */
+export function forkDeadlock(stacks: string) {
 	return (
-		/ _objc_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stdout) &&
-		stdout.includes(" __tsan::SlotLock(")
+		/ \w+_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stacks) &&
+		stacks.includes(" __tsan::SlotLock(")
 	);
 }
 
-/** Run a command into a new log. Return its exit status, or name the sanitizer's deadlock. */
+const sampled = (pid: number) =>
+	spawnSync("/usr/bin/sample", [`${pid}`, "1", "100", "-mayDie"], {
+		encoding: "utf8",
+	}).stdout;
+
+/**
+ * Run a command into a new log. Return its exit status, or name the sanitizer's deadlock.
+ * The stacks of a run that it stops stand beside the log.
+ */
 export async function watched(
 	cmd: string[],
 	log: string,
@@ -313,8 +319,10 @@ export async function watched(
 		if (ended) return ended[0] as number | null;
 		assert(child.pid);
 		const tree = [child.pid, ...descendants(child.pid)];
-		const deadlock = tree.some(deadlocked);
+		const stacks = tree.map(sampled);
+		const deadlock = stacks.some(forkDeadlock);
 		if (!deadlock && Date.now() < end) continue;
+		writeFileSync(`${log}.stall.txt`, stacks.join("\n"), { flag: "wx" });
 		spawnSync("/bin/kill", ["-KILL", ...tree.map(String)]);
 		await exit;
 		if (deadlock) return "deadlock";

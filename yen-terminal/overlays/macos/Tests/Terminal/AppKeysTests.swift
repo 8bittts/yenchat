@@ -109,7 +109,7 @@ struct AppKeysTests: DirectAppTests {
         let path = try file(lines), ownPath = try ownLines.map(file) ?? path
         defer { [path, ownPath].forEach { unlink($0) } }
         let engine = try EngineApp(path)
-        let settings = HostSettings.load(fallbacks: .none, resources: nil, bundleIdentifier: nil,
+        let settings = HostSettings.load(arguments: [], fallbacks: .none, resources: nil, bundleIdentifier: nil,
                                          environment: ["YEN_CONFIG_PATH": ownPath, "HOME": NSHomeDirectory()])
         var taken = 0, differences: [String] = []
         if yen_app_has_global_keybinds(engine.app) != settings.hasGlobalBindings(.light) { differences.append("global") }
@@ -217,12 +217,12 @@ struct AppKeysTests: DirectAppTests {
         nonisolated(unsafe) var opened = 0
         let open: @convention(block) (NSWorkspace, NSArray, NSURL, AnyObject, AnyObject?) -> Void = { _, _, _, _, _ in opened += 1 }
         let restore = try replace(NSWorkspace.self, Selector(("openURLs:withApplicationAtURL:configuration:completionHandler:")), open)
-        UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
+        YEN.DirectSurface.choose(direct)
         defer {
             NSApp.mainMenu = before
             delegate.setValue(nil, forKey: "menuSettings")
             restore()
-            UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey)
+            YEN.DirectSurface.choose(nil)
         }
 
         func load(_ lines: String) throws {

@@ -420,7 +420,7 @@ extension PaneSurfaceTests {
             """#, cwd: starts.path)
         let device = try #require(MTLCreateSystemDefaultDevice())
         var latest: Readback?
-        let destination: PaneScreen.Destination = { layer in
+        let destination: FrameClosures = { layer in
             let drawable = try MetalDrawable(device: device, layer: layer)
             let sink = Readback()
             latest = sink

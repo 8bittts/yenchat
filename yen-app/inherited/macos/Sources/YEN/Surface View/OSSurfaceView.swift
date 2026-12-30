@@ -41,6 +41,9 @@ extension YEN {
         // on supported platforms.
         @Published var focusInstant: ContinuousClock.Instant?
 
+        /// The time of the last `YEN.moveFocus` to this surface.
+        var focusRequested: ContinuousClock.Instant?
+
         @Published var surfaceSize: TerminalGridSize?
 
         /// True when the surface is in readonly mode.

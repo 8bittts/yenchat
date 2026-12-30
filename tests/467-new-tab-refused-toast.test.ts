@@ -17,7 +17,10 @@ const inherited = (path: string) =>
 	);
 const terminal = inherited("Features/Terminal/TerminalController.swift");
 const quick = inherited("Features/QuickTerminal/QuickTerminalController.swift");
-const app = inherited("YEN/Ghostty.App.swift");
+const callbacks = readFileSync(
+	"yen-terminal/overlays/macos/Sources/YEN/EngineCallbacks.swift",
+	"utf8",
+);
 const member = (source: string, head: string) =>
 	`${head} ${swiftBlock(source, head)}`;
 
@@ -72,7 +75,7 @@ enum YEN {
         struct State { let config: (windowDecorations: Bool, Int) }
         static func surfaceView(from surface: SurfaceView) -> SurfaceView? { surface }
         static func appState(fromView view: SurfaceView) -> State? { State(config: (view.decorations, 0)) }
-        ${member(app, "static func newTab(_ app: yen_app_t, target: yen_target_s)")}
+        ${member(callbacks, "static func newTab(_ app: yen_app_t, target: yen_target_s)")}
     }
 }
 

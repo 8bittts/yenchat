@@ -29,7 +29,7 @@ struct ConfigTests {
     }
 
     @Test func aMistakeInTheConfigurationIsReported() throws {
-        #expect(try TemporaryConfig("not-a-real-key = value").shownErrors.contains { $0.contains("not-a-real-key") })
+        #expect(try TemporaryConfig("not-a-real-key = value").errors.contains { $0.contains("not-a-real-key") })
     }
 
     @Test(arguments: [

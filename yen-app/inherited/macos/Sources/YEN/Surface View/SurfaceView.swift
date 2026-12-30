@@ -1,6 +1,5 @@
 import SwiftUI
 import UserNotifications
-import YENKit
 import System
 
 extension YEN {
@@ -633,7 +632,7 @@ extension YEN {
         var waitAfterCommand: Bool = false
 
         /// Context for surface creation
-        var context: yen_surface_context_e = YEN_SURFACE_CONTEXT_WINDOW
+        var context: SurfaceContext = .window
 
         static let surfaceRouteEnvironmentKey = "YEN_SURFACE_ID"
 
@@ -646,87 +645,6 @@ extension YEN {
         }
 
         init() {}
-
-        init(from config: yen_surface_config_s) {
-            self.fontSize = config.font_size
-            if let workingDirectory = config.working_directory {
-                self.workingDirectory = String.init(cString: workingDirectory, encoding: .utf8)
-            }
-            if let command = config.command {
-                self.command = String.init(cString: command, encoding: .utf8)
-            }
-
-            // Convert the C env vars to Swift dictionary
-            if config.env_var_count > 0, let envVars = config.env_vars {
-                for i in 0..<config.env_var_count {
-                    let envVar = envVars[i]
-                    if let key = String(cString: envVar.key, encoding: .utf8),
-                       let value = String(cString: envVar.value, encoding: .utf8) {
-                        self.environmentVariables[key] = value
-                    }
-                }
-            }
-            self.context = config.context
-        }
-
-        /// Provides a C-compatible yen configuration within a closure. The configuration
-        /// and all its string pointers are only valid within the closure.
-        func withCValue<T>(view: SurfaceView, _ body: (inout yen_surface_config_s) throws -> T) rethrows -> T {
-            var config = yen_surface_config_new()
-            config.userdata = Unmanaged.passUnretained(view).toOpaque()
-            config.platform_tag = YEN_PLATFORM_MACOS
-            config.platform = yen_platform_u(macos: yen_platform_macos_s(
-                nsview: Unmanaged.passUnretained(view).toOpaque()
-            ))
-            config.scale_factor = NSScreen.main.map { Double($0.backingScaleFactor) } ?? 1
-
-            // Zero is our default value that means to inherit the font size.
-            config.font_size = fontSize ?? 0
-
-            // Set wait after command
-            config.wait_after_command = waitAfterCommand
-
-            // Set context
-            config.context = context
-
-            // Use withCString to ensure strings remain valid for the duration of the closure
-            return try workingDirectory.withCString { cWorkingDir in
-                config.working_directory = cWorkingDir
-
-                return try command.withCString { cCommand in
-                    config.command = cCommand
-
-                    return try initialInput.withCString { cInput in
-                        config.initial_input = cInput
-
-                        // Convert dictionary to arrays for easier processing
-                        let keys = Array(environmentVariables.keys)
-                        let values = Array(environmentVariables.values)
-
-                        // Create C strings for all keys and values
-                        return try keys.withCStrings { keyCStrings in
-                            return try values.withCStrings { valueCStrings in
-                                // Create array of yen_env_var_s
-                                var envVars = [yen_env_var_s]()
-                                envVars.reserveCapacity(environmentVariables.count)
-                                for i in 0..<environmentVariables.count {
-                                    envVars.append(yen_env_var_s(
-                                        key: keyCStrings[i],
-                                        value: valueCStrings[i]
-                                    ))
-                                }
-
-                                return try envVars.withUnsafeMutableBufferPointer { buffer in
-                                    config.env_vars = buffer.baseAddress
-                                    config.env_var_count = environmentVariables.count
-                                    return try body(&config)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /// Floating indicator that shows active key tables and pending key sequences.
@@ -1118,6 +1036,18 @@ extension YEN {
         from: SurfaceView? = nil,
         delay: TimeInterval? = nil
     ) {
+        let requested = ContinuousClock.now
+        to.focusRequested = requested
+        moveFocus(to: to, from: from, delay: delay, requested: requested, isRetry: false)
+    }
+
+    private static func moveFocus(
+        to: SurfaceView,
+        from: SurfaceView?,
+        delay: TimeInterval?,
+        requested: ContinuousClock.Instant,
+        isRetry: Bool
+    ) {
         // The whole delay machinery is a bit of a hack to work around a
         // situation where the window is destroyed and the surface view
         // will never be attached to a window. Realistically, we should
@@ -1140,9 +1070,17 @@ extension YEN {
             // If the callback runs before the surface is attached to a view
             // then the window will be nil. We just reschedule in that case.
             guard let window = to.window else {
-                moveFocus(to: to, from: from, delay: nextDelay)
+                moveFocus(to: to, from: from, delay: nextDelay, requested: requested, isRetry: true)
                 return
             }
+
+            // While this request waited for a window, a newer one can have given the keys to
+            // another surface of the same window. One for a surface that a zoom hides cannot.
+            // A caller's own delay is meant to run last.
+            if isRetry, let controller = window.windowController as? BaseTerminalController,
+               controller.surfaceTree.contains(where: { other in
+                   other !== to && other.window === window && other.focusRequested.map { $0 > requested } ?? false
+               }) { return }
 
             // If we had a previously focused node and its not where we're sending
             // focus, make sure that we explicitly tell it to lose focus. In theory

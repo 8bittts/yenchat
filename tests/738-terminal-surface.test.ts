@@ -21,7 +21,12 @@ const program = new SwiftProgram([], () => {
 		const signature = `func ${name}(_ sender: Any)`;
 		return `${signature} ${swiftBlock(controller, signature)}`;
 	});
-	const declaration = (name: string) => `${name} ${swiftBlock(source, name)}`;
+	const engine = readFileSync(
+		"yen-terminal/overlays/macos/Sources/YEN/EngineSurface.swift",
+		"utf8",
+	);
+	const declaration = (name: string, from = source) =>
+		`${name} ${swiftBlock(from, name)}`;
 	return `
 import CoreText
 import Foundation
@@ -94,7 +99,7 @@ func yen_surface_split_resize(_ s: Int, _ direction: YEN.SplitResizeDirection, _
 func yen_surface_split_equalize(_ s: Int) { print(s, "equalize") }
 func yen_surface_request_close(_ s: Int) { print(s, "close") }
 ${declaration("enum TerminalCommand")}
-${declaration("extension YEN.EngineSurface: YEN.Surface")}
+${declaration("extension YEN.EngineSurface: YEN.Surface", engine)}
 @MainActor func exercise(_ pane: any YEN.Surface) {
     for command: TerminalCommand in [
         .newTab, .newWindow, .toggleFullscreen, .toggleInspector, .toggleSplitZoom,

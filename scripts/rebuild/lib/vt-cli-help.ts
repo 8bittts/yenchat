@@ -23,8 +23,7 @@ This command currently only supports listing crash reports. Viewing
 and sending crash reports is unimplemented and will be added in the future.`,
 	yen: `The \`crash-report\` command lists the crash reports of YEN on this Mac.
 
-macOS writes them to \`~/Library/Logs/DiagnosticReports\`. The records of
-earlier YEN versions are in \`~/.local/state/yen/crash\`.`,
+macOS writes them to \`~/Library/Logs/DiagnosticReports\`.`,
 };
 
 // Only the reference engine supplies these paragraphs. Keep unrelated help byte-for-byte.

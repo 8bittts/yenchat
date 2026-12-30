@@ -189,8 +189,8 @@ struct SettingsPaneTests {
         let choices = TerminalCursorStyle.allCases.map { "cursor-style = \($0.rawValue)" }
             + TerminalScrollbarVisibility.allCases.map { "scrollbar = \($0.rawValue)" }
             + CommandFinishNotificationMode.allCases.map { "notify-on-command-finish = \($0.rawValue)" }
-        #expect(try TemporaryConfig(choices.joined(separator: "\n")).shownErrors.isEmpty)
-        #expect(try TemporaryConfig("cursor-style = sideways").shownErrors.count == 1)
+        #expect(try TemporaryConfig(choices.joined(separator: "\n")).errors.isEmpty)
+        #expect(try TemporaryConfig("cursor-style = sideways").errors.count == 1)
     }
 
     @Test func commandFinishWarningsShowOnlyWhenAnAlertCannotArrive() {

@@ -1,0 +1,85 @@
+Call graph:
+    774 Thread_19435720   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 774 completeTaskWithClosure(swift::AsyncContext*, swift::SwiftError*)  (in libswift_Concurrency.dylib) + 1  [0x196eccd41]
+    +   774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +     774 specialized closure #1 in closure #1 in static Runner._forEach<A, B>(in:namingTasksWith:_:)  (in Testing) + 1  [0x10f3051f1]
+    +       774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +         774 <deduplicated_symbol>  (in Testing) + 1  [0x10f25703d]
+    +           774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +             774 closure #4 in static Runner._runTestCases<A>(_:within:context:)  (in Testing) + 1  [0x10f2fb941]
+    +               774 specialized static Runner._runTestCase(_:within:in:)  (in Testing) + 1  [0x10f3082d9]
+    +                 774 static Runner._runSingleTestCaseIteration(_:within:)  (in Testing) + 1  [0x10f2fc23d]
+    +                   774 specialized static Test.Case.withCurrent<A>(_:perform:)  (in Testing) + 1  [0x10f2fd5c9]
+    +                     774 specialized TestCancellable.withCancellationHandling<A>(_:)  (in Testing) + 1  [0x10f31289d]
+    +                       774 specialized closure #1 in TestCancellable.withCancellationHandling<A>(_:)  (in Testing) + 1  [0x10f316f61]
+    +                         774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +                           774 closure #1 in static Runner._runSingleTestCaseIteration(_:within:)  (in Testing) + 1  [0x10f2fc7d9]
+    +                             774 specialized static Issue.withErrorRecording(at:configuration:isolation:_:)  (in Testing) + 1  [0x10f2d5b15]
+    +                               774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +                                 774 closure #1 in closure #1 in static Runner._runSingleTestCaseIteration(_:within:)  (in Testing) + 1  [0x10f2fcde5]
+    +                                   774 specialized closure #1 in closure #1 in closure #1 in static Runner._runSingleTestCaseIteration(_:within:)  (in Testing) + 1  [0x10f308851]
+    +                                     774 specialized static Runner._applyScopingTraits(for:testCase:_:)  (in Testing) + 1  [0x10f306899]
+    +                                       774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +                                         774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c5]
+    +                                           774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c9]
+    +                                             774 <deduplicated_symbol>  (in Testing) + 1  [0x10f24e1c5]
+    +                                               774 partial apply for implicit closure #1 in static HostStartTests.$s10YenVTTests14HostStartTestsV09manyPanesD14AndCloseAtOnce4TestfMp_25generator9117562d2cb699d7fMu_@Sendable ()  (in YenVTTests) + 1  [0x1143d8aa1]  /<compiler-generated>:0
+    +                                                 774 implicit closure #1 in static HostStartTests.$s10YenVTTests14HostStartTestsV09manyPanesD14AndCloseAtOnce4TestfMp_25generator9117562d2cb699d7fMu_@Sendable ()  (in YenVTTests) + 1  [0x1143d4739]  @__swiftmacro_10YenVTTests14HostStartTestsV09manyPanesD14AndCloseAtOnce4TestfMp_.swift:0
+    +                                                   774 static HostStartTests.$s10YenVTTests14HostStartTestsV09manyPanesD14AndCloseAtOnce4TestfMp_17Z9117562d2cb699d7fMu_@Sendable ()  (in YenVTTests) + 1  [0x1143cf18d]  @__swiftmacro_10YenVTTests14HostStartTestsV09manyPanesD14AndCloseAtOnce4TestfMp_.swift:4
+    +                                                     774 HostStartTests.manyPanesStartAndCloseAtOnce()  (in YenVTTests) + 848  [0x1143cfe2c]  HostStartTests.swift:285
+    +                                                       774 HostPane.start()  (in YenVTTests) + 1208  [0x115209a1c]  HostPane.swift:104
+    +                                                         774 HostPane.layout(_:_:)  (in YenVTTests) + 612  [0x11520b8dc]  HostPane.swift:133
+    +                                                           774 PhysicalPaneLayout.init(data:points:scale:size:insets:balance:settings:)  (in YenVTTests) + 772  [0x11539ea14]  PhysicalViewGeometry.swift:58
+    +                                                             774 PhysicalPaneSettings.measure(data:points:scale:)  (in YenVTTests) + 424  [0x11539c52c]  PhysicalViewGeometry.swift:8
+    +                                                               774 PhysicalFont.init(data:points:scale:settings:styles:face:)  (in YenVTTests) + 1256  [0x1153923d4]  PhysicalFont.swift:84
+    +                                                                 774 static PhysicalFont.load(_:size:)  (in YenVTTests) + 344  [0x1153935d8]  PhysicalFont.swift:184
+    +                                                                   774 CTFontCreateWithGraphicsFont  (in CoreText) + 108  [0x1a0c52580]
+    +                                                                     774 TFont::TFont(CGFont*, double, CGAffineTransform const*, __CTFontDescriptor const*)  (in CoreText) + 64  [0x1a0c525f0]
+    +                                                                       774 TFont::InitDescriptor(CGFont*, __CTFontDescriptor const*)  (in CoreText) + 112  [0x1a0c52798]
+    +                                                                         774 TDescriptorSource::CopyDescriptor(CGFont*, __CFDictionary const*) const  (in CoreText) + 76  [0x1a0c52848]
+    +                                                                           774 CreateFontURLFromFont(CGFont*, bool&)  (in CoreText) + 100  [0x1a0c529c0]
+    +                                                                             774 XTCreateURLForInMemoryFont  (in libFontRegistry.dylib) + 44  [0x1a0bf78dc]
+    +                                                                               774 TCGFont::CopyURL() const  (in libFontRegistry.dylib) + 600  [0x1a0bc7a18]
+    +                                                                                 774 CFUUIDCreate  (in CoreFoundation) + 164  [0x196fde090]
+    +                                                                                   774 __CFUUIDCreate_block_invoke  (in CoreFoundation) + 132  [0x196fde18c]
+    +                                                                                     774 uuid_generate_random  (in libsystem_c.dylib) + 60  [0x192ddcebc]
+    +                                                                                       774 generate  (in libcorecrypto.dylib) + 28  [0x1974378b4]
+    +                                                                                         774 ccrng_crypto_generate  (in libcorecrypto.dylib) + 296  [0x197471b38]
+    +                                                                                           774 wrap_os_unfair_lock_unlock  (in libclang_rt.tsan_osx_dynamic.dylib) + 228  [0x105435930]
+    +                                                                                             774 __tsan::Release(__tsan::ThreadState*, unsigned long, unsigned long)  (in libclang_rt.tsan_osx_dynamic.dylib) + 52  [0x1054292dc]
+    +                                                                                               774 __tsan::SlotLock(__tsan::ThreadState*)  (in libclang_rt.tsan_osx_dynamic.dylib) + 232  [0x10541c63c]
+    +                                                                                                 774 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x197e10aa0]
+    +                                                                                                   774 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x192d7ed9c]
+    774 Thread_19440906   DispatchQueue_1484: yen-vt.pty.start.pane  (serial)
+    + 774 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x192db0cc4]
+    +   774 _pthread_wqthread  (in libsystem_pthread.dylib) + 292  [0x192db1f80]
+    +     774 _dispatch_workloop_worker_thread  (in libdispatch.dylib) + 720  [0x197ddc85c]
+    +       774 _dispatch_root_queue_drain_deferred_wlh  (in libdispatch.dylib) + 284  [0x197ddcf58]
+    +         774 _dispatch_lane_invoke  (in libdispatch.dylib) + 392  [0x197dd2abc]
+    +           774 _dispatch_lane_serial_drain  (in libdispatch.dylib) + 744  [0x197dd1fc0]
+    +             774 _dispatch_client_callout  (in libdispatch.dylib) + 16  [0x197de35a0]
+    +               774 __tsan::dispatch_callback_wrap(void*)  (in libclang_rt.tsan_osx_dynamic.dylib) + 688  [0x105438d98]
+    +                 774 __tsan::invoke_and_release_block(void*)  (in libclang_rt.tsan_osx_dynamic.dylib) + 32  [0x105438f9c]
+    +                   774 thunk for @escaping @callee_guaranteed @Sendable () -> ()  (in YenVTTests) + 96  [0x114eafd5c]  /<compiler-generated>:0
+    +                     774 partial apply for closure #8 in Pane.init(configuration:clipboard:sink:prepare:testSwitches:started:)  (in YenVTTests) + 40  [0x115329828]  /<compiler-generated>:0
+    +                       774 closure #8 in Pane.init(configuration:clipboard:sink:prepare:testSwitches:started:)  (in YenVTTests) + 172  [0x11531bf64]  Pane.swift:194
+    +                         774 partial apply for closure #1 in Pane.childStart(_:)  (in YenVTTests) + 148  [0x115329c2c]  /<compiler-generated>:0
+    +                           774 closure #1 in Pane.childStart(_:)  (in YenVTTests) + 2548  [0x11531ca24]  Pane.swift:211
+    +                             774 PTYProcess.__allocating_init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 500  [0x1152f25ec]  PTYProcess.swift:0
+    +                               774 PTYProcess.init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 7364  [0x1152f4350]  PTYProcess.swift:336
+    +                                 774 Optional<A>.withOptionalCString<A>(_:)  (in YenVTTests) + 356  [0x1152f717c]  PTYProcess.swift:706
+    +                                   774 String.withCString<A, B>(_:)  (in YenVTTests) + 1680  [0x11530215c]  /<compiler-generated>:0
+    +                                     774 partial apply for closure #1 in Optional<A>.withOptionalCString<A>(_:)  (in YenVTTests) + 92  [0x115303740]  /<compiler-generated>:0
+    +                                       774 closure #1 in Optional<A>.withOptionalCString<A>(_:)  (in YenVTTests) + 140  [0x115301aa0]  PTYProcess.swift:706
+    +                                         774 partial apply for closure #3 in PTYProcess.init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 140  [0x1153033f4]  /<compiler-generated>:0
+    +                                           774 closure #3 in PTYProcess.init(spec:geometry:label:term:sessionInput:mayLaunch:duplicate:openChildSide:onFailure:onOutput:onEnd:onExit:)  (in YenVTTests) + 1944  [0x1152f6ef0]  PTYProcess.swift:337
+    +                                             774 yen_vt_pty_spawn_with_stage  (in YenVTTests) + 664  [0x114eac604]  yen_vt_pty.c:96
+    +                                               774 wrap_fork  (in libclang_rt.tsan_osx_dynamic.dylib) + 128  [0x1053e66e4]
+    +                                                 774 fork  (in libsystem_c.dylib) + 36  [0x192df23d0]
+    +                                                   774 libSystem_atfork_prepare  (in libSystem.B.dylib) + 60  [0x2e1cf11dc]
+    +                                                     774 cc_atfork_prepare  (in libcorecrypto.dylib) + 64  [0x197440cac]
+    +                                                       774 ccrng_atfork_prepare  (in libcorecrypto.dylib) + 24  [0x1974597b4]
+    +                                                         774 ccrng_process_atfork_prepare  (in libcorecrypto.dylib) + 28  [0x19746a2cc]
+    +                                                           774 wrap_os_unfair_lock_lock  (in libclang_rt.tsan_osx_dynamic.dylib) + 224  [0x105435484]
+    +                                                             774 _os_unfair_lock_lock_slow  (in libsystem_platform.dylib) + 172  [0x197e10aa0]
+    +                                                               774 __ulock_wait2  (in libsystem_kernel.dylib) + 8  [0x192d7ed9c]

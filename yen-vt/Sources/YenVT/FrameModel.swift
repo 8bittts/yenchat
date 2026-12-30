@@ -71,8 +71,49 @@ public struct CursorColors: Sendable, Equatable {
     }
 }
 
+/// What a style of the terminal gives its cells.
+struct CellStyle {
+    let foreground, background, underlineColor: RGB?
+    let flags: UInt16
+}
+
+/// The characters of a cell, read once for a row.
+struct CellText: Sendable, Equatable {
+    /// The first character, or 0 in a blank cell.
+    let scalar: UInt32
+    /// Whether more characters follow the first.
+    let isCluster: Bool
+    /// Whether the cell shows no character. A space with a mark is not blank.
+    var isBlank: Bool { scalar == 0 || scalar == 0x20 && !isCluster }
+
+    init(scalar: UInt32) { (self.scalar, isCluster) = (scalar, false) }
+
+    init(_ text: String) {
+        if text.utf8.count == 1 {
+            (scalar, isCluster) = (UInt32(text.utf8[text.startIndex]), false)
+        } else {
+            var scalars = text.unicodeScalars.makeIterator()
+            scalar = scalars.next()?.value ?? 0
+            isCluster = scalars.next() != nil
+        }
+    }
+}
+
 public struct CellModel: Sendable, Equatable {
-    public var text: String
+    public var text: String {
+        get {
+            if content.isCluster { return cluster }
+            guard content.scalar >= 128 else { return content.scalar == 0 ? "" : Self.ascii[Int(content.scalar)] }
+            return Unicode.Scalar(content.scalar).map(String.init) ?? "\u{FFFD}"
+        }
+        set {
+            content = CellText(newValue)
+            cluster = content.isCluster ? newValue : ""
+        }
+    }
+    private(set) var content: CellText
+    /// The text of a cell with more than one character, or an empty one.
+    private var cluster = ""
     public var foreground: RGB?
     public var background: RGB?
     /// GhosttyStyleFlags bits: bold, italic, faint, blink, inverse,
@@ -81,7 +122,40 @@ public struct CellModel: Sendable, Equatable {
     /// GhosttyCellWide: 0 narrow, 1 wide, 2 spacer tail, 3 spacer head.
     public var wide: UInt8
     /// The SGR 58 underline color, or nil for the text color.
-    public var underlineColor: RGB? = nil
+    public var underlineColor: RGB?
+
+    init(text: String, foreground: RGB?, background: RGB?, flags: UInt16, wide: UInt8, underlineColor: RGB? = nil) {
+        content = CellText(text)
+        cluster = content.isCluster ? text : ""
+        self.foreground = foreground
+        self.background = background
+        self.flags = flags
+        self.wide = wide
+        self.underlineColor = underlineColor
+    }
+
+    /// Canonically equivalent strings are equal, but can be shaped differently.
+    func looksLike(_ other: CellModel) -> Bool {
+        content == other.content && wide == other.wide && background == other.background && hasInk(of: other)
+            && (!content.isCluster || cluster.utf8.elementsEqual(other.cluster.utf8))
+    }
+
+    /// A cell with one character, or none for 0.
+    init(_ style: CellStyle, scalar: UInt32, wide: UInt8) {
+        content = CellText(scalar: scalar)
+        foreground = style.foreground
+        background = style.background
+        flags = style.flags
+        self.wide = wide
+        underlineColor = style.underlineColor
+    }
+
+    private static let ascii = (UInt32(0)..<128).map { String(Unicode.Scalar($0)!) }
+
+    /// Whether text of both cells can share a run. The background is painted under the glyph, so it does not count.
+    func hasInk(of other: CellModel) -> Bool {
+        flags == other.flags && foreground == other.foreground && underlineColor == other.underlineColor
+    }
 
     func leadingColumn(_ column: Int) -> Int {
         wide == 2 ? max(0, column - 1) : column
@@ -97,7 +171,7 @@ public struct CellModel: Sendable, Equatable {
         let (ink, paper) = pair(in: frame)
         guard let mark else {
             // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
-            let filled = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+            let filled = background != nil && flags & StyleBit.inverse == 0 && content.scalar == 0x2588
             return (ink, filled ? ink : paper)
         }
         let colors = switch mark {
@@ -138,7 +212,7 @@ struct SearchColors: Sendable, Equatable {
 
 public struct RowModel: Sendable, Equatable {
     /// GhosttyRenderStateRowId, stable while the row moves.
-    public let id: [UInt64]
+    public let id: UInt128
     /// Changes each time the row is rebuilt from the render state, so a
     /// cache keyed on id and revision follows the row's dirty flag.
     public let revision: UInt64
@@ -165,6 +239,21 @@ public struct RowModel: Sendable, Equatable {
     }
 }
 
+/// Finds the rows of one frame in another. Rows mostly keep their order, so the search starts after the last row found.
+struct RowFinder {
+    private let rows: [RowModel]
+    private var next = 0
+
+    init(_ rows: [RowModel]) { self.rows = rows }
+
+    mutating func index(of id: UInt128) -> Int? {
+        guard let index = rows[next...].firstIndex(where: { $0.id == id }) ?? rows[..<next].firstIndex(where: { $0.id == id })
+        else { return nil }
+        next = index + 1
+        return index
+    }
+}
+
 public struct CursorModel: Sendable, Equatable {
     public let x: Int
     public let y: Int
@@ -179,7 +268,7 @@ public struct CursorModel: Sendable, Equatable {
 /// into a texture, which every frame and presenter then shares.
 public final class ImagePixels: Sendable {
     private enum Store: @unchecked Sendable {
-        case bytes([UInt8])
+        case pages(PixelPages)
         case texture(any MTLTexture)
     }
 
@@ -187,17 +276,27 @@ public final class ImagePixels: Sendable {
     public let height: Int
     private let store: Mutex<Store>
 
-    init(width: Int, height: Int, rgba: [UInt8]) {
+    init(width: Int, height: Int, rgba: PixelPages) {
         self.width = width
         self.height = height
-        store = Mutex(.bytes(rgba))
+        store = Mutex(.pages(rgba))
     }
 
-    public var rgba: [UInt8] { store.withLock { bytes(of: $0) } }
+    public var rgba: [UInt8] {
+        store.withLock { store in
+            switch store {
+            case .pages(let pages): return Array(pages.bytes)
+            case .texture(let texture):
+                var bytes = [UInt8](repeating: 0, count: 4 * width * height)
+                read(texture, into: &bytes)
+                return bytes
+            }
+        }
+    }
 
     /// What the process holds next to the library's image and the texture.
     var heldBytes: Int {
-        store.withLock { if case .bytes(let bytes) = $0 { bytes.count } else { 0 } }
+        store.withLock { if case .pages(let pages) = $0 { pages.bytes.count } else { 0 } }
     }
 
     // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
@@ -208,22 +307,25 @@ public final class ImagePixels: Sendable {
                                                                      height: height, mipmapped: false)
             descriptor.storageMode = .shared
             descriptor.usage = .shaderRead
-            guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
-            texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
-                            withBytes: bytes(of: store), bytesPerRow: 4 * width)
+            guard let texture = device.makeTexture(descriptor: descriptor), let pixels = pages(of: store) else { return nil }
+            withExtendedLifetime(pixels) {
+                texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                                withBytes: pixels.bytes.baseAddress!, bytesPerRow: 4 * width)
+            }
             store = .texture(texture)
             return texture
         }
     }
 
-    private func bytes(of store: Store) -> [UInt8] {
+    private func pages(of store: Store) -> PixelPages? {
         switch store {
-        case .bytes(let bytes): return bytes
-        case .texture(let texture):
-            var bytes = [UInt8](repeating: 0, count: 4 * width * height)
-            texture.getBytes(&bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-            return bytes
+        case .pages(let pages): pages
+        case .texture(let texture): PixelPages(count: 4 * width * height) { read(texture, into: $0.baseAddress!) }
         }
+    }
+
+    private func read(_ texture: any MTLTexture, into bytes: UnsafeMutableRawPointer) {
+        texture.getBytes(bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
     }
 }
 

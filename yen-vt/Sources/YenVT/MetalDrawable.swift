@@ -2,12 +2,7 @@ import Metal
 import QuartzCore
 import Synchronization
 
-extension MetalPaneOutput {
-    typealias Destination = (any MTLTexture, any MTLCommandBuffer) throws -> Void
-}
-
 final class MetalDrawable: Sendable {
-    typealias Destination = MetalPaneOutput.Destination
     typealias Surface = (width: Int, height: Int, format: MTLPixelFormat)
 
     // Only nextDrawable crosses queues. The host configures the layer on the main actor.
@@ -46,12 +41,17 @@ final class MetalDrawable: Sendable {
         return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
-    func acquire() -> Destination? {
+    func acquire() -> FrameDestination? {
         guard let drawable = drawables.next() else { return nil }
-        return { [self] source, commands in
-            try encode(source: source, destination: drawable.texture, commands: commands)
+        return FrameDestination(screen: drawable.texture) { [self] frame, commands in
+            if let frame { try encode(source: frame, destination: drawable.texture, commands: commands) }
             commands.present(drawable)
         }
+    }
+
+    static func validate(source: any MTLTexture, destination: any MTLTexture) throws {
+        try validate(source: (source.width, source.height, source.pixelFormat),
+                     destination: (destination.width, destination.height, destination.pixelFormat))
     }
 
     static func validate(source: Surface, destination: Surface) throws {
@@ -62,8 +62,7 @@ final class MetalDrawable: Sendable {
     }
 
     func encode(source: any MTLTexture, destination: any MTLTexture, commands: any MTLCommandBuffer) throws {
-        try Self.validate(source: (source.width, source.height, source.pixelFormat),
-                          destination: (destination.width, destination.height, destination.pixelFormat))
+        try Self.validate(source: source, destination: destination)
         guard source.device === device, destination.device === device,
               commands.device === device else {
             throw VTError.host("Pane textures and commands must share a Metal device")

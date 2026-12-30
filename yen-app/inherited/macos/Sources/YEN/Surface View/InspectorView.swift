@@ -1,7 +1,9 @@
 import Foundation
-import MetalKit
 import SwiftUI
+#if !YEN_WITHOUT_ENGINE
+import MetalKit
 import YENKit
+#endif
 
 extension YEN {
     /// InspectableSurface is a type of Surface view that allows an inspector to be attached.
@@ -19,9 +21,6 @@ extension YEN {
         @State private var split: CGFloat = 0.5
 
         var body: some View {
-            let center = NotificationCenter.default
-            let pubInspector = center.publisher(for: Notification.didControlInspector, object: surfaceView)
-
             ZStack {
                 if !surfaceView.inspectorVisible {
                     SurfaceWrapper(surfaceView: surfaceView, isSplit: isSplit)
@@ -37,7 +36,11 @@ extension YEN {
                     })
                 }
             }
-            .onReceive(pubInspector) { onControlInspector($0) }
+            #if !YEN_WITHOUT_ENGINE
+            .onReceive(NotificationCenter.default.publisher(for: Notification.didControlInspector, object: surfaceView)) {
+                onControlInspector($0)
+            }
+            #endif
             .onChange(of: surfaceView.inspectorVisible) { inspectorVisible in
                 // When we show the inspector, we want to focus on the inspector.
                 // When we hide the inspector, we want to move focus back to the surface.
@@ -58,13 +61,16 @@ extension YEN {
             if let direct = surfaceView.surfaceModel as? YEN.DirectSurface {
                 DirectInspectorView(pane: direct.host)
             } else {
+                #if !YEN_WITHOUT_ENGINE
                 InspectorViewRepresentable(surfaceView: surfaceView)
+                #endif
             }
             #else
             InspectorViewRepresentable(surfaceView: surfaceView)
             #endif
         }
 
+        #if !YEN_WITHOUT_ENGINE
         private func onControlInspector(_ notification: SwiftUI.Notification) {
             // Determine our mode
             guard let modeAny = notification.userInfo?["mode"] else { return }
@@ -84,8 +90,10 @@ extension YEN {
                 return
             }
         }
+        #endif
     }
 
+    #if !YEN_WITHOUT_ENGINE
     struct InspectorViewRepresentable: NSViewRepresentable {
         /// The surface that this inspector represents.
         let surfaceView: SurfaceView
@@ -449,4 +457,15 @@ extension YEN {
             commandBuffer.commit()
         }
     }
+    #endif
 }
+
+#if !YEN_WITHOUT_ENGINE
+extension YEN.Notification {
+    /// Notification to render the inspector for a surface
+    static let inspectorNeedsDisplay = Foundation.Notification.Name("com.yenchat.yen.inspectorNeedsDisplay")
+
+    /// Notification to show/hide the inspector
+    static let didControlInspector = Foundation.Notification.Name("com.yenchat.yen.didControlInspector")
+}
+#endif

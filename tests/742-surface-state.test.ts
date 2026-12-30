@@ -5,11 +5,8 @@ import { SwiftProgram } from "./fixtures/swift-program";
 
 const adapter = new SwiftProgram([], () => {
 	const source = readFileSync(
-		"yen-app/inherited/macos/Sources/YEN/Ghostty.Surface.swift",
+		"yen-terminal/overlays/macos/Sources/YEN/EngineSurface.swift",
 		"utf8",
-	);
-	const implementation = source.slice(
-		source.indexOf("struct TerminalGridSize"),
 	);
 	const members = [
 		"func resize(width: UInt32, height: UInt32) -> TerminalGridSize",
@@ -18,7 +15,7 @@ const adapter = new SwiftProgram([], () => {
 		"var selectedRange: NSRange?",
 		"var selectionOrigin: CGPoint?",
 		"var selectedText: String?",
-	].map((head) => `${head} ${swiftBlock(implementation, head)}`);
+	].map((head) => `${head} ${swiftBlock(source, head)}`);
 	return `
 import Foundation
 struct TerminalGridSize { let columns, rows:UInt16 }

@@ -25,6 +25,8 @@ public enum PaneEvent: Sendable, Equatable {
     case bell
     case title(String)
     case workingDirectory(String)
+    /// The folder that the child starts in. It comes before every report of the child.
+    case startFolder(String)
     case notification(title: String, body: String)
     case progress(state: Int32, percent: Int32)
     case semanticPrompt(kind: Int32, exitCode: Int32?)
@@ -32,7 +34,6 @@ public enum PaneEvent: Sendable, Equatable {
     /// In cells; 0 keeps that side.
     case resizeWindowRequest(columns: UInt16, rows: UInt16)
     case unknownSequence(tag: Int32, bytes: [UInt8], truncated: Bool)
-    case renderHold(Bool)
     case renderHoldTimedOut
     case clipboardWritten(location: Int32, mimes: [String])
     case clipboardRead(location: Int32, mimes: [String])
