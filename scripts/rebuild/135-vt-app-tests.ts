@@ -61,6 +61,7 @@ export const SUITES = [
 ].map((path) => join(OVERLAYS, path));
 /** What the suites share. */
 export const HELPERS = [
+	"Tests/Helpers/KeptWindows.swift",
 	"Tests/Helpers/TemporaryConfig.swift",
 	"Tests/Sessions/RemoteContractFixtures.swift",
 	"Tests/Settings/SettingsTestSupport.swift",

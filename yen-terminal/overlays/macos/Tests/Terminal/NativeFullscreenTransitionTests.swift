@@ -130,7 +130,9 @@ struct NativeFullscreenTransitionTests {
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 600"
         let controller = TerminalController(app.yen, withBaseConfig: config)
-        retainedFullscreenTestControllers.append(controller)
+        KeptWindows.keep(controller)
+        // The window that it replaces is never closed, and its view would keep the pane.
+        controller.window?.contentView = nil
         let window = FullscreenTestWindow()
         controller.window = window
         return (controller, window)
@@ -144,9 +146,6 @@ struct NativeFullscreenTransitionTests {
         window.orderOut(nil)
     }
 }
-
-@MainActor
-private var retainedFullscreenTestControllers: [BaseTerminalController] = []
 
 /// Counts the toggles AppKit would animate, and plays the fullscreen style mask,
 /// which AppKit lets no one set outside a real transition.

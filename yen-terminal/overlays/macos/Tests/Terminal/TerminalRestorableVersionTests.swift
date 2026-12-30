@@ -20,10 +20,6 @@ private struct SavedValue: TerminalRestorable, Equatable {
 @MainActor
 @Suite(.serialized)
 struct TerminalRestorableVersionTests {
-    // Closing a live window in a test can restart the test host.
-    private static var retainedController: TerminalController?
-    private static var retainedTabs: [TerminalController] = []
-
     /// State saved without a version reads as version 0.
     @Test(arguments: [(0, false), (1, true), (4, true), (5, true), (6, false)])
     func stateOfThisVersionOrAnOlderOneIsRestored(codedVersion: Int, isRestored: Bool) {
@@ -54,7 +50,7 @@ struct TerminalRestorableVersionTests {
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 600"
         let controller = TerminalController(app.yen, withBaseConfig: config)
-        Self.retainedController = controller
+        KeptWindows.keep(controller)
         let pane = try #require(controller.surfaceTree.first)
         let room = DockedSidebarWindowExpansion(widthDelta: 300, originShift: 120)
         pane.splitPaneLabelState.setLabel("Scratch")
@@ -128,7 +124,7 @@ struct TerminalRestorableVersionTests {
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 600"
         let tabs = (0 ..< count).map { _ in TerminalController(app.yen, withBaseConfig: config) }
-        Self.retainedTabs += tabs
+        tabs.forEach(KeptWindows.keep)
         let windows = tabs.compactMap(\.window)
         try #require(windows.count == count)
         for window in windows.dropFirst() { windows[0].addTabbedWindow(window, ordered: .above) }
