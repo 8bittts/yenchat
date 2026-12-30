@@ -1,0 +1,2277 @@
+{
+	"engine": "2.0.0",
+	"upstream_commit": "9564c9eda70cfff47542c78a53f4cfaeff635c49",
+	"yen_commit": "3871b16cf95d775dfce89f70e8b04e645b51b29f",
+	"macos": "Version 27.3.1 (Build 26C91)",
+	"region": "en_US",
+	"answers": {
+		"bash --norc -i 0": {
+			"settings": [
+				"command = BIN/bash --norc -i"
+			],
+			"answer": [
+				"--posix",
+				"-i",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=APP/Contents/Resources/yen/shell-integration/bash/yen.bash",
+				"FILE_LIMIT=256",
+				"HISTFILE=ACCOUNT/.bash_history",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BASH_INJECT=1 --norc",
+				"YEN_BASH_UNEXPORT_HISTFILE=1",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash --norc -i 1": {
+			"settings": [
+				"command = BIN/bash --norc -i",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"--posix",
+				"-i",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HISTFILE=ACCOUNT/.bash_history",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BASH_INJECT=1 --norc",
+				"YEN_BASH_UNEXPORT_HISTFILE=1",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash --posix 0": {
+			"settings": [
+				"command = BIN/bash --posix"
+			],
+			"answer": [
+				"--posix",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash --posix 1": {
+			"settings": [
+				"command = BIN/bash --posix",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"--posix",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash --rcfile /dev/null -i script -- --norc -c 0": {
+			"settings": [
+				"command = BIN/bash --rcfile /dev/null -i script -- --norc -c"
+			],
+			"answer": [
+				"--posix",
+				"-i",
+				"script",
+				"--",
+				"--norc",
+				"-c",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=APP/Contents/Resources/yen/shell-integration/bash/yen.bash",
+				"FILE_LIMIT=256",
+				"HISTFILE=ACCOUNT/.bash_history",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BASH_INJECT=1",
+				"YEN_BASH_RCFILE=/dev/null",
+				"YEN_BASH_UNEXPORT_HISTFILE=1",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash --rcfile /dev/null -i script -- --norc -c 1": {
+			"settings": [
+				"command = BIN/bash --rcfile /dev/null -i script -- --norc -c",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"--posix",
+				"-i",
+				"script",
+				"--",
+				"--norc",
+				"-c",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HISTFILE=ACCOUNT/.bash_history",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BASH_INJECT=1",
+				"YEN_BASH_RCFILE=/dev/null",
+				"YEN_BASH_UNEXPORT_HISTFILE=1",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash -c true 0": {
+			"settings": [
+				"command = BIN/bash -c true"
+			],
+			"answer": [
+				"-c",
+				"true",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"bash -c true 1": {
+			"settings": [
+				"command = BIN/bash -c true",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"-c",
+				"true",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"candidate window": {
+			"settings": [
+				"command = /bin/sh -c 'printf \"ab日本\"; read x; stty size | { read r c; printf \"\\033[2;${c}H\"; }; printf \"\\033]2;edge\\a\"; sleep 60'"
+			],
+			"answer": [
+				"plain {0, 0} 6.5 1.0 0.0 1.0",
+				"plain {0, 1} 6.5 1.0 0.0 1.0",
+				"plain {1, 0} 6.5 1.0 0.0 1.0",
+				"marked ´ {0, 0} 6.5 1.0 0.0 1.0",
+				"marked ´ {0, 1} 6.5 1.0 2.0 1.0",
+				"marked ´ {1, 0} 7.5 1.0 0.0 1.0",
+				"marked かな {0, 0} 6.5 1.0 0.0 1.0",
+				"marked かな {0, 1} 6.5 1.0 8.0 1.0",
+				"marked かな {1, 0} 7.5 1.0 0.0 1.0",
+				"marked é {0, 0} 6.5 1.0 0.0 1.0",
+				"marked é {0, 1} 6.5 1.0 2.0 1.0",
+				"marked é {1, 0} 7.5 1.0 0.0 1.0",
+				"marked  {0, 0} 6.5 1.0 0.0 1.0",
+				"marked  {0, 1} 6.5 1.0 0.0 1.0",
+				"marked  {1, 0} 6.5 1.0 0.0 1.0",
+				"edge かな {0, 0} -0.5 1.0 0.0 1.0",
+				"edge かな {0, 1} -0.5 1.0 1.0 1.0",
+				"edge かな {1, 0} 0.5 1.0 0.0 1.0",
+				"edge  {0, 0} -0.5 1.0 0.0 1.0",
+				"edge  {0, 1} -0.5 1.0 0.0 1.0",
+				"edge  {1, 0} -0.5 1.0 0.0 1.0"
+			]
+		},
+		"changed": {
+			"settings": [
+				"abnormal-command-exit-runtime = 41",
+				"auto-update = check",
+				"auto-update-channel = tip",
+				"background = #102030",
+				"background-blur = 17",
+				"background-image-opacity = 0.35",
+				"background-opacity = 0.45",
+				"bell-audio-path = ?/tmp/bell.aiff",
+				"bell-audio-volume = 0.25",
+				"bell-features = audio,no-attention,border",
+				"command-palette-entry = clear",
+				"command-palette-entry = title:First,description:\"One, two\",action:goto_split:left",
+				"command-palette-entry = title:Second,action:new_tab",
+				"drag-handle = always",
+				"focus-follows-mouse = true",
+				"fullscreen = non-native-visible-menu",
+				"initial-window = false",
+				"macos-applescript = false",
+				"macos-auto-secure-input = false",
+				"macos-custom-icon = ~/Icons/one.icns",
+				"macos-dock-drop-behavior = new-window",
+				"macos-hidden = always",
+				"macos-icon = custom-style",
+				"macos-icon-frame = chrome",
+				"macos-icon-ghost-color = #405060",
+				"macos-icon-screen-color = #010203,#040506",
+				"macos-non-native-fullscreen = padded-notch",
+				"macos-secure-input-indication = false",
+				"macos-shortcuts = deny",
+				"macos-titlebar-proxy-icon = hidden",
+				"macos-titlebar-style = hidden",
+				"macos-window-buttons = hidden",
+				"macos-window-shadow = false",
+				"maximize = true",
+				"notify-on-command-finish = unfocused",
+				"notify-on-command-finish-action = no-bell,notify",
+				"notify-on-command-finish-after = 1m30s",
+				"progress-style = false",
+				"quick-terminal-animation-duration = 0.75",
+				"quick-terminal-autohide = false",
+				"quick-terminal-position = center",
+				"quick-terminal-screen = macos-menu-bar",
+				"quick-terminal-size = 35%,420px",
+				"quick-terminal-space-behavior = remain",
+				"quit-after-last-window-closed = true",
+				"resize-overlay = never",
+				"resize-overlay-duration = 1s250ms",
+				"resize-overlay-position = bottom-left",
+				"scrollbar = never",
+				"split-divider-color = #708090",
+				"split-preserve-zoom = navigation",
+				"title = A title",
+				"undo-timeout = 7s",
+				"unfocused-split-fill = #a0b0c0",
+				"unfocused-split-opacity = 0.55",
+				"window-close-tab-focus = left",
+				"window-decoration = none",
+				"window-new-tab-position = end",
+				"window-position-x = -30",
+				"window-position-y = 40",
+				"window-save-state = never",
+				"window-step-resize = true",
+				"window-theme = dark",
+				"window-title-font-family = Menlo"
+			],
+			"answer": [
+				"bellFeatures: BellFeatures(rawValue: 26)",
+				"bellAudioPath: Optional(YEN.YEN.ConfigPath(path: \"/tmp/bell.aiff\", optional: true))",
+				"bellAudioVolume: 0.25",
+				"notifyOnCommandFinish: unfocused",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 2)",
+				"notifyOnCommandFinishAfter: 90.0 seconds",
+				"progressStyle: false",
+				"abnormalCommandExitRuntime: 0.041 seconds",
+				"initialWindow: false",
+				"shouldQuitAfterLastWindowClosed: true",
+				"title: Optional(\"A title\")",
+				"windowSaveState: never",
+				"windowPositionX: Optional(-30)",
+				"windowPositionY: Optional(40)",
+				"windowNewTabPosition: end",
+				"windowDecorations: false",
+				"windowTheme: Optional(\"dark\")",
+				"windowStepResize: true",
+				"windowTitleFontFamily: Optional(\"Menlo\")",
+				"windowCloseTabFocus: left",
+				"maximize: true",
+				"windowFullscreen: Optional(YEN.FullscreenMode.nonNativeVisibleMenu)",
+				"windowFullscreenMode: nonNativePaddedNotch",
+				"macosWindowButtons: hidden",
+				"macosWindowShadow: false",
+				"macosTitlebarStyle: hidden",
+				"macosTitlebarProxyIcon: hidden",
+				"backgroundColor: #0.0627 0.1255 0.1882 1.0000",
+				"backgroundOpacity: 0.45",
+				"backgroundBlur: radius(17)",
+				"backgroundImageOpacity: 0.3499999940395355",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 1)",
+				"unfocusedSplitOpacity: 0.44999999999999996",
+				"unfocusedSplitFill: #0.6275 0.6902 0.7529 1.0000",
+				"splitDividerColor: #0.4392 0.5020 0.5647 1.0000",
+				"dragHandle: always",
+				"focusFollowsMouse: true",
+				"scrollbar: never",
+				"resizeOverlay: never",
+				"resizeOverlayPosition: bottom_left",
+				"resizeOverlayDuration: 1250",
+				"quickTerminalPosition: center",
+				"quickTerminalScreen: menuBar",
+				"quickTerminalAnimationDuration: 0.75",
+				"quickTerminalAutoHide: false",
+				"quickTerminalSpaceBehavior: remain",
+				"quickTerminalSize: QuickTerminalSize(primary: Optional(YEN.QuickTerminalSize.Size.percentage(35.0)), secondary: Optional(YEN.QuickTerminalSize.Size.pixels(420)))",
+				"undoTimeout: 7.0 seconds",
+				"autoUpdate: Optional(YEN.YEN.Config.AutoUpdate.check)",
+				"autoUpdateChannel: tip",
+				"autoSecureInput: false",
+				"secureInputIndication: false",
+				"macosAppleScript: false",
+				"macosShortcuts: deny",
+				"macosHidden: always",
+				"macosDockDropBehavior: new_window",
+				"macosIcon: customStyle",
+				"macosCustomIcon: HOME/Icons/one.icns",
+				"macosIconFrame: chrome",
+				"macosIconGhostColor: #0.2510 0.3137 0.3765 1.0000",
+				"macosIconScreenColor: [\"#0.0039 0.0078 0.0118 1.0000\", \"#0.0157 0.0196 0.0235 1.0000\"]",
+				"commandPaletteEntries: First|One, two|goto_split:left|goto_split\nSecond||new_tab|new_tab"
+			]
+		},
+		"command line --config-default-files=false": {
+			"settings": [
+				"words = --config-default-files=false",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: ",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: nil",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --font-size=big stray --nothing=1 --config-file=missing -e": {
+			"settings": [
+				"words = --font-size=big stray --nothing=1 --config-file=missing -e",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: cli:1:font-size: invalid value \"big\"\ncli:2:stray: invalid field\ncli:3:nothing: unknown field\ncli:5: missing command after -e\nerror opening config-file /privateFOLDER/start/missing: error.FileNotFound",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"file\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --theme=FOLDER/day": {
+			"settings": [
+				"words = --theme=FOLDER/day",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #1.0000 1.0000 1.0000 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: ",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.9200 0.9200 0.9200 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"file\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #1.0000 1.0000 1.0000 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --theme=FOLDER/day stray --nothing=1 --config-file=missing -e": {
+			"settings": [
+				"words = --theme=FOLDER/day stray --nothing=1 --config-file=missing -e",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #1.0000 1.0000 1.0000 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: stray: invalid field\nnothing: unknown field\nerror opening config-file /privateFOLDER/start/missing: error.FileNotFound\nmissing command after -e",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.9200 0.9200 0.9200 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"file\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #1.0000 1.0000 1.0000 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --theme=FOLDER/none stray --nothing=1 -x=1 --": {
+			"settings": [
+				"words = --theme=FOLDER/none stray --nothing=1 -x=1 --",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: cli:2:stray: invalid field\ncli:3:nothing: unknown field\ncli:4:-x=1: invalid field\ncli:5: unknown field\nfailed to load theme from the path \"FOLDER/none\"",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"file\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --title=words --config-file=more": {
+			"settings": [
+				"words = --title=words --config-file=more",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: ",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"more\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --title=words --quick-terminal-position=left": {
+			"settings": [
+				"words = --title=words --quick-terminal-position=left",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: ",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: left",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"words\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"command line --title=words -e /bin/echo --title=no": {
+			"settings": [
+				"words = --title=words -e /bin/echo --title=no",
+				"config = title = file",
+				"start/more = title = more",
+				"day = background = #ffffff"
+			],
+			"answer": [
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"autoSecureInput: true",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"backgroundBlur: disabled",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundImageOpacity: 1.0",
+				"backgroundOpacity: 1.0",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"command: /bin/echo --title=no",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text",
+				"dragHandle: auto",
+				"errors: ",
+				"focusFollowsMouse: false",
+				"initialWindow: true",
+				"macosAppleScript: true",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosDockDropBehavior: new_tab",
+				"macosHidden: never",
+				"macosIcon: official",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"macosShortcuts: ask",
+				"macosTitlebarProxyIcon: visible",
+				"macosTitlebarStyle: tabs",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"maximize: false",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"quickTerminalSpaceBehavior: move",
+				"resizeOverlay: after_first",
+				"resizeOverlayDuration: 750",
+				"resizeOverlayPosition: center",
+				"scrollbar: system",
+				"secureInputIndication: true",
+				"shouldQuitAfterLastWindowClosed: true",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"title: Optional(\"words\")",
+				"undoTimeout: 5.0 seconds",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"windowCloseTabFocus: right",
+				"windowDecorations: true",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"windowNewTabPosition: current",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowSaveState: always",
+				"windowStepResize: false",
+				"windowTheme: Optional(\"auto\")",
+				"windowTitleFontFamily: nil"
+			]
+		},
+		"defaults": {
+			"settings": [
+				"an empty file"
+			],
+			"answer": [
+				"bellFeatures: BellFeatures(rawValue: 12)",
+				"bellAudioPath: nil",
+				"bellAudioVolume: 0.5",
+				"notifyOnCommandFinish: never",
+				"notifyOnCommandFinishAction: NotifyOnCommandFinishAction(rawValue: 1)",
+				"notifyOnCommandFinishAfter: 5.0 seconds",
+				"progressStyle: true",
+				"abnormalCommandExitRuntime: 0.25 seconds",
+				"initialWindow: true",
+				"shouldQuitAfterLastWindowClosed: false",
+				"title: nil",
+				"windowSaveState: always",
+				"windowPositionX: nil",
+				"windowPositionY: nil",
+				"windowNewTabPosition: current",
+				"windowDecorations: true",
+				"windowTheme: Optional(\"auto\")",
+				"windowStepResize: false",
+				"windowTitleFontFamily: nil",
+				"windowCloseTabFocus: right",
+				"maximize: false",
+				"windowFullscreen: nil",
+				"windowFullscreenMode: native",
+				"macosWindowButtons: visible",
+				"macosWindowShadow: true",
+				"macosTitlebarStyle: tabs",
+				"macosTitlebarProxyIcon: visible",
+				"backgroundColor: #0.1569 0.1725 0.2039 1.0000",
+				"backgroundOpacity: 1.0",
+				"backgroundBlur: disabled",
+				"backgroundImageOpacity: 1.0",
+				"splitPreserveZoom: SplitPreserveZoom(rawValue: 0)",
+				"unfocusedSplitOpacity: 0.30000000000000004",
+				"unfocusedSplitFill: #0.1569 0.1725 0.2039 1.0000",
+				"splitDividerColor: #0.0941 0.1035 0.1224 1.0000",
+				"dragHandle: auto",
+				"focusFollowsMouse: false",
+				"scrollbar: system",
+				"resizeOverlay: after_first",
+				"resizeOverlayPosition: center",
+				"resizeOverlayDuration: 750",
+				"quickTerminalPosition: top",
+				"quickTerminalScreen: main",
+				"quickTerminalAnimationDuration: 0.2",
+				"quickTerminalAutoHide: true",
+				"quickTerminalSpaceBehavior: move",
+				"quickTerminalSize: QuickTerminalSize(primary: nil, secondary: nil)",
+				"undoTimeout: 5.0 seconds",
+				"autoUpdate: nil",
+				"autoUpdateChannel: stable",
+				"autoSecureInput: true",
+				"secureInputIndication: true",
+				"macosAppleScript: true",
+				"macosShortcuts: ask",
+				"macosHidden: never",
+				"macosDockDropBehavior: new_tab",
+				"macosIcon: official",
+				"macosCustomIcon: HOME/.config/yen/YEN.icns",
+				"macosIconFrame: aluminum",
+				"macosIconGhostColor: nil",
+				"macosIconScreenColor: nil",
+				"commandPaletteEntries: Change Tab Title…|Prompt for a new title for the current tab.|prompt_tab_title|prompt_tab_title\nChange Terminal Title…|Prompt for a new title for the current terminal.|prompt_surface_title|prompt_surface_title\nChange Window Title…|Prompt for a new title for the current window.|prompt_window_title|prompt_window_title\nCheck for Updates|Check for updates to the application.|check_for_updates|check_for_updates\nClear Screen|Clear the screen and scrollback.|clear_screen|clear_screen\nClose All Windows|Close all windows.|close_all_windows|close_all_windows\nClose Other Tabs|Close all tabs in this window except the current one.|close_tab:other|close_tab\nClose Tab|Close the current tab.|close_tab:this|close_tab\nClose Tabs to the Right|Close all tabs to the right of the current one.|close_tab:right|close_tab\nClose Terminal|Close the current terminal.|close_surface|close_surface\nClose Window|Close the current window.|close_window|close_window\nCopy Screen as ANSI Sequences to Temporary File and Copy Path|Copy the screen contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_screen_file:copy,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Open|Copy the screen contents as ANSI escape sequences to a temporary file and open it.|write_screen_file:open,vt|write_screen_file\nCopy Screen as ANSI Sequences to Temporary File and Paste Path|Copy the screen contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_screen_file:paste,vt|write_screen_file\nCopy Screen as HTML to Temporary File and Copy Path|Copy the screen contents as HTML to a temporary file and copy the path to the clipboard.|write_screen_file:copy,html|write_screen_file\nCopy Screen as HTML to Temporary File and Open|Copy the screen contents as HTML to a temporary file and open it.|write_screen_file:open,html|write_screen_file\nCopy Screen as HTML to Temporary File and Paste Path|Copy the screen contents as HTML to a temporary file and paste the path to the file.|write_screen_file:paste,html|write_screen_file\nCopy Screen to Temporary File and Copy Path|Copy the screen contents to a temporary file and copy the path to the clipboard.|write_screen_file:copy,plain|write_screen_file\nCopy Screen to Temporary File and Open|Copy the screen contents to a temporary file and open it.|write_screen_file:open,plain|write_screen_file\nCopy Screen to Temporary File and Paste Path|Copy the screen contents to a temporary file and paste the path to the file.|write_screen_file:paste,plain|write_screen_file\nCopy Selection as ANSI Sequences to Clipboard|Copy the selected text as ANSI escape sequences to the clipboard.|copy_to_clipboard:vt|copy_to_clipboard\nCopy Selection as ANSI Sequences to Temporary File and Copy Path|Copy the selection contents as ANSI escape sequences to a temporary file and copy the path to the clipboard.|write_selection_file:copy,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Open|Copy the selection contents as ANSI escape sequences to a temporary file and open it.|write_selection_file:open,vt|write_selection_file\nCopy Selection as ANSI Sequences to Temporary File and Paste Path|Copy the selection contents as ANSI escape sequences to a temporary file and paste the path to the file.|write_selection_file:paste,vt|write_selection_file\nCopy Selection as HTML to Clipboard|Copy the selected text as HTML to the clipboard.|copy_to_clipboard:html|copy_to_clipboard\nCopy Selection as HTML to Temporary File and Copy Path|Copy the selection contents as HTML to a temporary file and copy the path to the clipboard.|write_selection_file:copy,html|write_selection_file\nCopy Selection as HTML to Temporary File and Open|Copy the selection contents as HTML to a temporary file and open it.|write_selection_file:open,html|write_selection_file\nCopy Selection as HTML to Temporary File and Paste Path|Copy the selection contents as HTML to a temporary file and paste the path to the file.|write_selection_file:paste,html|write_selection_file\nCopy Selection as Plain Text to Clipboard|Copy the selected text as plain text to the clipboard.|copy_to_clipboard:plain|copy_to_clipboard\nCopy Selection to Temporary File and Copy Path|Copy the selection contents to a temporary file and copy the path to the clipboard.|write_selection_file:copy,plain|write_selection_file\nCopy Selection to Temporary File and Open|Copy the selection contents to a temporary file and open it.|write_selection_file:open,plain|write_selection_file\nCopy Selection to Temporary File and Paste Path|Copy the selection contents to a temporary file and paste the path to the file.|write_selection_file:paste,plain|write_selection_file\nCopy Terminal Title to Clipboard|Copy the terminal title to the clipboard. If the terminal title is not set this has no effect.|copy_title_to_clipboard|copy_title_to_clipboard\nCopy to Clipboard|Copy the selected text to the clipboard in both plain and styled formats.|copy_to_clipboard:mixed|copy_to_clipboard\nCopy URL to Clipboard|Copy the URL under the cursor to the clipboard.|copy_url_to_clipboard|copy_url_to_clipboard\nDecrease Font Size|Decrease the font size by 1 point.|decrease_font_size:1|decrease_font_size\nEnd Search|End the current search if any and hide any GUI elements.|end_search|end_search\nEqualize Splits|Equalize the size of all splits.|equalize_splits|equalize_splits\nFocus Split: Down|Focus the split below, if it exists.|goto_split:down|goto_split\nFocus Split: Left|Focus the split to the left, if it exists.|goto_split:left|goto_split\nFocus Split: Next|Focus the next split, if any.|goto_split:next|goto_split\nFocus Split: Previous|Focus the previous split, if any.|goto_split:previous|goto_split\nFocus Split: Right|Focus the split to the right, if it exists.|goto_split:right|goto_split\nFocus Split: Up|Focus the split above, if it exists.|goto_split:up|goto_split\nFocus Window: Next|Focus the next window, if any.|goto_window:next|goto_window\nFocus Window: Previous|Focus the previous window, if any.|goto_window:previous|goto_window\nIncrease Font Size|Increase the font size by 1 point.|increase_font_size:1|increase_font_size\nMove Tab Left|Move the current tab to the left.|move_tab:-1|move_tab\nMove Tab Right|Move the current tab to the right.|move_tab:1|move_tab\nMove Tab to New Window|Move the current tab to a new window.|move_tab_to_new_window|move_tab_to_new_window\nNew Tab|Open a new tab.|new_tab|new_tab\nNew Window|Open a new window.|new_window|new_window\nNext Search Result|Navigate to the next search result, if any.|navigate_search:next|navigate_search\nOpen Config in New Terminal Window|Open the config file in a new window using $EDITOR or $VISUAL.|open_config:new_window|open_config\nOpen Config Using OS editor|Open the config file with the OS's default editor.|open_config:os_open|open_config\nPaste from Clipboard|Paste the contents of the main clipboard.|paste_from_clipboard|paste_from_clipboard\nPaste from Selection|Paste the contents of the selection clipboard.|paste_from_selection|paste_from_selection\nPrevious Search Result|Navigate to the previous search result, if any.|navigate_search:previous|navigate_search\nQuit|Quit the application.|quit|quit\nRedo|Redo the last undone action.|redo|redo\nReload Config|Reload the config file.|reload_config|reload_config\nReset Font Size|Reset the font size to the default.|reset_font_size|reset_font_size\nReset Terminal|Reset the terminal to a clean state.|reset|reset\nReset Window Size|Reset the window size to the default.|reset_window_size|reset_window_size\nScroll Page Down|Scroll the screen down by a page.|scroll_page_down|scroll_page_down\nScroll Page Up|Scroll the screen up by a page.|scroll_page_up|scroll_page_up\nScroll to Bottom|Scroll to the bottom of the screen.|scroll_to_bottom|scroll_to_bottom\nScroll to Selection|Scroll to the selected text.|scroll_to_selection|scroll_to_selection\nScroll to Top|Scroll to the top of the screen.|scroll_to_top|scroll_to_top\nSearch Selection|Start a search for the current text selection.|search_selection|search_selection\nSelect All|Select all text on the screen.|select_all|select_all\nShow On-Screen Keyboard|Show the on-screen keyboard if present.|show_on_screen_keyboard|show_on_screen_keyboard\nShow the GTK Inspector|Show the GTK inspector.|show_gtk_inspector|show_gtk_inspector\nSplit Down|Split the terminal down.|new_split:down|new_split\nSplit Left|Split the terminal to the left.|new_split:left|new_split\nSplit Right|Split the terminal to the right.|new_split:right|new_split\nSplit Up|Split the terminal up.|new_split:up|new_split\nStart Search|Start a search if one isn't already active.|start_search|start_search\nSwitch to Configured Appearance|Use the application appearance from the configuration.|set_window_theme:config|set_window_theme\nSwitch to Dark Appearance|Use a dark application appearance for this session.|set_window_theme:dark|set_window_theme\nSwitch to Light Appearance|Use a light application appearance for this session.|set_window_theme:light|set_window_theme\nSwitch to System Appearance|Use the system application appearance for this session.|set_window_theme:system|set_window_theme\nToggle Background Opacity|Toggle the background opacity of a window that started transparent.|toggle_background_opacity|toggle_background_opacity\nToggle Float on Top|Toggle the float on top state of the current window.|toggle_window_float_on_top|toggle_window_float_on_top\nToggle Fullscreen|Toggle the fullscreen state of the current window.|toggle_fullscreen|toggle_fullscreen\nToggle Inspector|Toggle the inspector.|inspector:toggle|inspector\nToggle Maximize|Toggle the maximized state of the current window.|toggle_maximize|toggle_maximize\nToggle Mouse Reporting|Toggle whether mouse events are reported to terminal applications.|toggle_mouse_reporting|toggle_mouse_reporting\nToggle Read-Only Mode|Toggle read-only mode for the current surface.|toggle_readonly|toggle_readonly\nToggle Secure Input|Toggle secure input mode.|toggle_secure_input|toggle_secure_input\nToggle Split Zoom|Toggle the zoom state of the current split.|toggle_split_zoom|toggle_split_zoom\nToggle Tab Overview|Toggle the tab overview.|toggle_tab_overview|toggle_tab_overview\nToggle Window Decorations|Toggle the window decorations.|toggle_window_decorations|toggle_window_decorations\nUndo|Undo the last action.|undo|undo\nYEN|Put a little YEN in your terminal.|text:👻|text"
+			]
+		},
+		"elvish 0": {
+			"settings": [
+				"command = BIN/elvish"
+			],
+			"answer": [
+				"no argument",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=APP/Contents/Resources/yen/shell-integration:/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"elvish 1": {
+			"settings": [
+				"command = BIN/elvish",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"no argument",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"errors": {
+			"settings": [
+				"an empty file",
+				"font-size = big\nnothing = 1\nconfig-file = missing\n",
+				"theme = THEME-missing\ntitle\nmaximize = 7\n",
+				"theme = THEME\nfont-size = big\nnothing = 1\nconfig-file = missing\n",
+				"THEME = background = #ffffff, font-size = small"
+			],
+			"answer": [
+				"no error",
+				"FILE:1:font-size: invalid value \"big\"\nFILE:2:nothing: unknown field\nerror opening config-file HOME/missing: error.FileNotFound",
+				"FILE:2:title: value required\nFILE:3:maximize: invalid value \"7\"\nfailed to load theme from the path \"THEME-missing\"",
+				"THEME:2:font-size: invalid value \"small\"\nfont-size: invalid value \"big\"\nnothing: unknown field\nerror opening config-file HOME/missing: error.FileNotFound"
+			]
+		},
+		"file to open": {
+			"settings": [
+				"files = 4, the first one changes fastest",
+				"kinds = nothing empty text brokenLink closed folder"
+			],
+			"answer": [
+				"1+--- 1+--- 1+--- 1---- 0+--- 1+--- 2-+-- 1++-- 1++-- 2-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 0-+-- 0++-- 1++-- 0-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 3--+- 1+-+- 1+-+- 3--+- 0+-+- 1+-+- 2-++- 1+++- 1+++- 2-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 1+-+- 1+-+- 3--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 3-++- 3+++- 1+++- 3-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 2-+-- 1++-- 1++-- 2-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 0-+-- 0++-- 1++-- 0-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 0--+- 0+-+- 1+-+- 0--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 0--+- 0+-+- 1+-+- 0--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 3-++- 3+++- 1+++- 3-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 4---+ 1+--+ 1+--+ 4---+ 0+--+ 1+--+ 2-+-+ 1++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4---+ 1+--+ 1+--+ 4---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 3--++ 1+-++ 1+-++ 3--++ 0+-++ 1+-++ 2-+++ 1++++ 1++++ 2-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 1+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4---+ 1+--+ 1+--+ 4---+ 0+--+ 1+--+ 2-+-+ 1++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4---+ 1+--+ 1+--+ 4---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 4-+-+ 4++-+ 1++-+ 4-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4--++ 4+-++ 1+-++ 4--++ 0+-++ 1+-++ 4-+++ 4++++ 1++++ 4-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4--++ 4+-++ 1+-++ 4--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 4-+-+ 4++-+ 1++-+ 4-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 2-+-- 1++-- 1++-- 2-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 0-+-- 0++-- 1++-- 0-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 3--+- 1+-+- 1+-+- 3--+- 0+-+- 1+-+- 2-++- 1+++- 1+++- 2-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 1+-+- 1+-+- 3--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 3-++- 3+++- 1+++- 3-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 2-+-- 1++-- 1++-- 2-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 1+--- 1+--- 1+--- 1---- 0+--- 1+--- 0-+-- 0++-- 1++-- 0-+-- 0++-- 1++-- 2-+-- 2++-- 1++-- 2-+-- 0++-- 1++-- 0--+- 0+-+- 1+-+- 0--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 0--+- 0+-+- 1+-+- 0--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 3-++- 3+++- 1+++- 3-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 3--+- 3+-+- 1+-+- 3--+- 0+-+- 1+-+- 0-++- 0+++- 1+++- 0-++- 0+++- 1+++- 2-++- 2+++- 1+++- 2-++- 0+++- 1+++- 0---+ 0+--+ 1+--+ 0---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0---+ 0+--+ 1+--+ 0---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 0---+ 0+--+ 1+--+ 0---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0---+ 0+--+ 1+--+ 0---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 4-+-+ 4++-+ 1++-+ 4-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4--++ 4+-++ 1+-++ 4--++ 0+-++ 1+-++ 4-+++ 4++++ 1++++ 4-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4--++ 4+-++ 1+-++ 4--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 4-+-+ 4++-+ 1++-+ 4-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 4---+ 4+--+ 1+--+ 4---+ 0+--+ 1+--+ 0-+-+ 0++-+ 1++-+ 0-+-+ 0++-+ 1++-+ 2-+-+ 2++-+ 1++-+ 2-+-+ 0++-+ 1++-+ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 0--++ 0+-++ 1+-++ 0--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 3-+++ 3++++ 1++++ 3-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++ 3--++ 3+-++ 1+-++ 3--++ 0+-++ 1+-++ 0-+++ 0++++ 1++++ 0-+++ 0++++ 1++++ 2-+++ 2++++ 1++++ 2-+++ 0++++ 1++++"
+			]
+		},
+		"fish -i 0": {
+			"settings": [
+				"command = BIN/fish -i"
+			],
+			"answer": [
+				"-i",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=APP/Contents/Resources/yen/shell-integration:/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"fish -i 1": {
+			"settings": [
+				"command = BIN/fish -i",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"-i",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"fish 0": {
+			"settings": [
+				"command = BIN/fish"
+			],
+			"answer": [
+				"no argument",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=APP/Contents/Resources/yen/shell-integration:/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"fish 1": {
+			"settings": [
+				"command = BIN/fish",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"no argument",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"history-lines = 300": {
+			"settings": [
+				"scrollback-limit-lines = 300",
+				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+			],
+			"answer": [
+				"193"
+			]
+		},
+		"history= 0": {
+			"settings": [
+				"scrollback-limit= 0",
+				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+			],
+			"answer": [
+				"17"
+			]
+		},
+		"history= 1": {
+			"settings": [
+				"scrollback-limit= 1",
+				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+			],
+			"answer": [
+				"832"
+			]
+		},
+		"history= 1000000": {
+			"settings": [
+				"scrollback-limit= 1000000",
+				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+			],
+			"answer": [
+				"832"
+			]
+		},
+		"history= 200000": {
+			"settings": [
+				"scrollback-limit= 200000",
+				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+			],
+			"answer": [
+				"832"
+			]
+		},
+		"line auto-update = off": {
+			"settings": [
+				"auto-update = off"
+			],
+			"answer": [
+				"autoUpdate: Optional(YEN.YEN.Config.AutoUpdate.off)"
+			]
+		},
+		"line background = #000000\nunfocused-split-fill =": {
+			"settings": [
+				"background = #000000",
+				"unfocused-split-fill ="
+			],
+			"answer": [
+				"backgroundColor: #0.0000 0.0000 0.0000 1.0000",
+				"unfocusedSplitFill: #0.0000 0.0000 0.0000 1.0000",
+				"splitDividerColor: #0.0000 0.0000 0.0000 1.0000"
+			]
+		},
+		"line background = #f0f0f0": {
+			"settings": [
+				"background = #f0f0f0"
+			],
+			"answer": [
+				"backgroundColor: #0.9412 0.9412 0.9412 1.0000",
+				"unfocusedSplitFill: #0.9412 0.9412 0.9412 1.0000",
+				"splitDividerColor: #0.8659 0.8659 0.8659 1.0000"
+			]
+		},
+		"line background-blur = macos-glass-clear": {
+			"settings": [
+				"background-blur = macos-glass-clear"
+			],
+			"answer": [
+				"backgroundBlur: macosGlassClear"
+			]
+		},
+		"line background-blur = macos-glass-regular": {
+			"settings": [
+				"background-blur = macos-glass-regular"
+			],
+			"answer": [
+				"backgroundBlur: macosGlassRegular"
+			]
+		},
+		"line background-blur = true": {
+			"settings": [
+				"background-blur = true"
+			],
+			"answer": [
+				"backgroundBlur: radius(20)"
+			]
+		},
+		"line bell-audio-path = relative.aiff": {
+			"settings": [
+				"bell-audio-path = relative.aiff"
+			],
+			"answer": [
+				"bellAudioPath: Optional(YEN.YEN.ConfigPath(path: \"TEMP/relative.aiff\", optional: false))"
+			]
+		},
+		"line bell-features = false": {
+			"settings": [
+				"bell-features = false"
+			],
+			"answer": [
+				"bellFeatures: BellFeatures(rawValue: 0)"
+			]
+		},
+		"line bell-features = true": {
+			"settings": [
+				"bell-features = true"
+			],
+			"answer": [
+				"bellFeatures: BellFeatures(rawValue: 31)"
+			]
+		},
+		"line command-palette-entry =": {
+			"settings": [
+				"command-palette-entry ="
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"line fullscreen = non-native": {
+			"settings": [
+				"fullscreen = non-native"
+			],
+			"answer": [
+				"windowFullscreen: Optional(YEN.FullscreenMode.nonNative)"
+			]
+		},
+		"line fullscreen = non-native-padded-notch": {
+			"settings": [
+				"fullscreen = non-native-padded-notch"
+			],
+			"answer": [
+				"windowFullscreen: Optional(YEN.FullscreenMode.nonNativePaddedNotch)"
+			]
+		},
+		"line fullscreen = true": {
+			"settings": [
+				"fullscreen = true"
+			],
+			"answer": [
+				"windowFullscreen: Optional(YEN.FullscreenMode.native)"
+			]
+		},
+		"line macos-custom-icon =": {
+			"settings": [
+				"macos-custom-icon ="
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"line macos-icon-screen-color = red\nmacos-icon-screen-color = false": {
+			"settings": [
+				"macos-icon-screen-color = red",
+				"macos-icon-screen-color = false"
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"line macos-non-native-fullscreen = true": {
+			"settings": [
+				"macos-non-native-fullscreen = true"
+			],
+			"answer": [
+				"windowFullscreenMode: nonNative"
+			]
+		},
+		"line macos-non-native-fullscreen = visible-menu": {
+			"settings": [
+				"macos-non-native-fullscreen = visible-menu"
+			],
+			"answer": [
+				"windowFullscreenMode: nonNativeVisibleMenu"
+			]
+		},
+		"line macos-titlebar-style =": {
+			"settings": [
+				"macos-titlebar-style ="
+			],
+			"answer": [
+				"macosTitlebarStyle: transparent"
+			]
+		},
+		"line maximize": {
+			"settings": [
+				"maximize"
+			],
+			"answer": [
+				"maximize: true"
+			]
+		},
+		"line quick-terminal-screen = mouse": {
+			"settings": [
+				"quick-terminal-screen = mouse"
+			],
+			"answer": [
+				"quickTerminalScreen: mouse"
+			]
+		},
+		"line quick-terminal-size = 300px": {
+			"settings": [
+				"quick-terminal-size = 300px"
+			],
+			"answer": [
+				"quickTerminalSize: QuickTerminalSize(primary: Optional(YEN.QuickTerminalSize.Size.pixels(300)), secondary: nil)"
+			]
+		},
+		"line title =": {
+			"settings": [
+				"title ="
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"line undo-timeout = 100d": {
+			"settings": [
+				"undo-timeout = 100d"
+			],
+			"answer": [
+				"undoTimeout: 4294967.295 seconds"
+			]
+		},
+		"line unfocused-split-opacity = 0": {
+			"settings": [
+				"unfocused-split-opacity = 0"
+			],
+			"answer": [
+				"unfocusedSplitOpacity: 0.85"
+			]
+		},
+		"line window-decoration = client": {
+			"settings": [
+				"window-decoration = client"
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"line window-position-x = 99999": {
+			"settings": [
+				"window-position-x = 99999"
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"line window-theme = ghostty": {
+			"settings": [
+				"window-theme = ghostty"
+			],
+			"answer": [
+				"unchanged"
+			]
+		},
+		"nu --login -- -c 0": {
+			"settings": [
+				"command = BIN/nu --login -- -c"
+			],
+			"answer": [
+				"--execute",
+				"use yen *",
+				"--login",
+				"--",
+				"-c",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=APP/Contents/Resources/yen/shell-integration:/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"nu --login -- -c 1": {
+			"settings": [
+				"command = BIN/nu --login -- -c",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"--execute",
+				"use yen *",
+				"--login",
+				"--",
+				"-c",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"nu -c true 0": {
+			"settings": [
+				"command = BIN/nu -c true"
+			],
+			"answer": [
+				"-c",
+				"true",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=APP/Contents/Resources/yen/shell-integration:/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"nu -c true 1": {
+			"settings": [
+				"command = BIN/nu -c true",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"-c",
+				"true",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"nu 0": {
+			"settings": [
+				"command = BIN/nu"
+			],
+			"answer": [
+				"--execute",
+				"use yen *",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=APP/Contents/Resources/yen/shell-integration:/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"nu 1": {
+			"settings": [
+				"command = BIN/nu",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"--execute",
+				"use yen *",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SHELL_INTEGRATION_XDG_DIR=APP/Contents/Resources/yen/shell-integration",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"process LANG= LC_ALL=it_IT.UTF-8 en_DE": {
+			"settings": [
+				"env = LANG= LC_ALL=it_IT.UTF-8",
+				"AppleLocale = en_DE"
+			],
+			"answer": [
+				"LANG=en_DE.UTF-8 locale=it_IT.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG= LC_ALL=nonsense en_US": {
+			"settings": [
+				"env = LANG= LC_ALL=nonsense",
+				"AppleLocale = en_US"
+			],
+			"answer": [
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG= de_DE": {
+			"settings": [
+				"env = LANG=",
+				"AppleLocale = de_DE"
+			],
+			"answer": [
+				"LANG=de_DE.UTF-8 locale=de_DE.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG= en_DE": {
+			"settings": [
+				"env = LANG=",
+				"AppleLocale = en_DE"
+			],
+			"answer": [
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG= en_US": {
+			"settings": [
+				"env = LANG=",
+				"AppleLocale = en_US"
+			],
+			"answer": [
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG= zh_Hans_CN": {
+			"settings": [
+				"env = LANG=",
+				"AppleLocale = zh_Hans_CN"
+			],
+			"answer": [
+				"LANG=zh_CN.UTF-8 locale=zh_CN.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG=fr_FR.UTF-8 en_US": {
+			"settings": [
+				"env = LANG=fr_FR.UTF-8",
+				"AppleLocale = en_US"
+			],
+			"answer": [
+				"LANG=fr_FR.UTF-8 locale=fr_FR.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"process LANG=nonsense de_DE": {
+			"settings": [
+				"env = LANG=nonsense",
+				"AppleLocale = de_DE"
+			],
+			"answer": [
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+			]
+		},
+		"prompt bash": {
+			"settings": [
+				"command = BIN/bash"
+			],
+			"answer": [
+				"The default interactive shell is now zsh.\nTo update your account to use zsh, please run `chsh -s /bin/zsh`.\nFor more details, please visit https://support.apple.com/kb/HT208050.\nready> echo \"rc=$FROM_RC hooks=${precmd_functions[*]} home=$HOME dir=$ZDOTDIR term=$TERM\"\nrc=yes hooks= home=ROOT/home dir=ROOT/home term=xterm-yen\nready> echo \"history=$HISTFILE\"\nhistory=ROOT/home/.history\nready>"
+			]
+		},
+		"prompt zsh": {
+			"settings": [
+				"command = BIN/zsh"
+			],
+			"answer": [
+				"ready> echo \"rc=$FROM_RC hooks=${precmd_functions[*]} home=$HOME dir=$ZDOTDIR term=$TERM\"\nrc=yes hooks=_yen_precmd home=ROOT/home dir=ROOT/home term=xterm-yen\nready> echo \"history=$HISTFILE\"\nhistory=ROOT/home/.zsh_history\nready>"
+			]
+		},
+		"voiceover": {
+			"settings": [
+				"command = /usr/bin/env LC_ALL=C /bin/zsh -f -c 'printf \"\\e[H\\e[2J\\e[3J\"\nfor i in {1..40}; do print -r -- \"row $i  \"; done\nprintf \"\\346\\274\\242\\345\\255\\227 e\\314\\201 \\360\\237\\230\\200\\tend\\n\\n%0200d\\nlast\\e]2;ready\\a\"\nsleep 60'"
+			],
+			"answer": [
+				"text row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast",
+				"count 576",
+				"line 43",
+				"visible {0, 576}",
+				"part 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow ",
+				"font [\"JetBrainsMono-Regular\", \"JetBrains Mono\", \"JetBrains Mono Regular\", \"13.0\"]",
+				"selected none",
+				"range {0, 0}",
+				"text row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast",
+				"count 576",
+				"line 43",
+				"visible {0, 576}",
+				"part 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow ",
+				"font [\"JetBrainsMono-Regular\", \"JetBrains Mono\", \"JetBrains Mono Regular\", \"13.0\"]",
+				"selected row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast",
+				"range {0, 576}",
+				"text row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast",
+				"count 576",
+				"line 43",
+				"visible {0, 576}",
+				"part 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow ",
+				"font [\"JetBrainsMono-Regular\", \"JetBrains Mono\", \"JetBrains Mono Regular\", \"13.0\"]",
+				"selected row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+				"range {0, 523}",
+				"text row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast",
+				"count 576",
+				"line 43",
+				"visible {0, 576}",
+				"part 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow ",
+				"font [\"JetBrainsMono-Regular\", \"JetBrains Mono\", \"JetBrains Mono Regular\", \"13.0\"]",
+				"selected row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+				"range {0, 522}",
+				"text row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast",
+				"count 576",
+				"line 43",
+				"visible {0, 576}",
+				"part 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow ",
+				"font [\"JetBrainsMono-Regular\", \"JetBrains Mono\", \"JetBrains Mono Regular\", \"13.0\"]",
+				"selected row 1  \nrow 2  \nrow 3  \nrow 4  \nrow 5  \nrow 6  \nrow 7  \nrow 8  \nrow 9  \nrow 10  \nrow 11  \nrow 12  \nrow 13  \nrow 14  \nrow 15  \nrow 16  \nrow 17  \nrow 18  \nrow 19  \nrow 20  \nrow 21  \nrow 22  \nrow 23  \nrow 24  \nrow 25  \nrow 26  \nrow 27  \nrow 28  \nrow 29  \nrow 30  \nrow 31  \nrow 32  \nrow 33  \nrow 34  \nrow 35  \nrow 36  \nrow 37  \nrow 38  \nrow 39  \nrow 40  \n漢字 é 😀       end\n\n0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+				"range {0, 522}"
+			]
+		},
+		"zsh -i 0": {
+			"settings": [
+				"command = BIN/zsh -i"
+			],
+			"answer": [
+				"-i",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=APP/Contents/Resources/yen/shell-integration/zsh",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"zsh -i 1": {
+			"settings": [
+				"command = BIN/zsh -i",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"-i",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"zsh 0": {
+			"settings": [
+				"command = BIN/zsh"
+			],
+			"answer": [
+				"no argument",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/usr/local/share:/usr/share:APP/Contents/Resources/yen/..",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=APP/Contents/Resources/yen/shell-integration/zsh",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		},
+		"zsh 1": {
+			"settings": [
+				"command = BIN/zsh",
+				"env = ENV=/mine",
+				"env = XDG_DATA_DIRS=/one:/two",
+				"env = ZDOTDIR=ROOT/home"
+			],
+			"answer": [
+				"no argument",
+				"--",
+				"CFFIXED_USER_HOME=TOOL",
+				"COLORTERM=truecolor",
+				"ENV=/mine",
+				"FILE_LIMIT=256",
+				"HOME=ACCOUNT",
+				"LANG=en_US.UTF-8",
+				"LANGUAGE=en_US.UTF-8",
+				"LOGNAME=PERSON",
+				"MANPATH=:APP/Contents/Resources/yen/../man",
+				"NODE_ENV=test",
+				"PATH=/usr/bin:/bin:/usr/sbin:/sbin:APP/Contents/Resources/bin",
+				"PWD=/private/tmp",
+				"SHELL=/bin/zsh",
+				"SHLVL=1",
+				"TERM=xterm-yen",
+				"TERMINFO=APP/Contents/Resources/terminfo",
+				"TERM_PROGRAM=yen",
+				"TERM_PROGRAM_VERSION=2.0.0",
+				"TMPDIR=TOOL",
+				"USER=PERSON",
+				"XCTestBundlePath=none",
+				"XDG_DATA_DIRS=/one:/two",
+				"YEN_BIN_DIR=APP/Contents/Resources/bin",
+				"YEN_CONFIG_PATH=TOOL/config.yen",
+				"YEN_RESOURCES_DIR=APP/Contents/Resources/yen",
+				"YEN_SHELL_FEATURES=path,title",
+				"YEN_SURFACE_ID=one",
+				"YEN_USER_DEFAULTS_SUITE=TOOL/preferences",
+				"ZDOTDIR=ROOT/home",
+				"_=/usr/bin/env",
+				"__CF_USER_TEXT_ENCODING=0x0:0:0"
+			]
+		}
+	}
+}
