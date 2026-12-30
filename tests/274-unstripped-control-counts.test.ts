@@ -59,14 +59,17 @@ function must(cmd: string, args: string[], input?: string, cwd?: string): void {
 }
 
 /** A bundle holding one executable, linked with a debug map, at `rel`. */
-function builtWith(rel: string, code: string): string {
+function builtWith(rel: string, code: string, home?: string): string {
 	const dir = tempDir();
 	const app = join(dir, "YEN.app");
 	const object = join(dir, "main.o");
 	mkdirSync(dirname(join(app, rel)), { recursive: true });
 	must(
 		"clang",
-		["-g", "-arch", "arm64", "-c", "-x", "c", "-", "-o", object],
+		[
+			...["-g", "-arch", "arm64", "-c", "-x", "c", "-", "-o", object],
+			...(home ? [`-fdebug-compilation-dir=${home}`] : []),
+		],
 		code,
 		dir,
 	);
@@ -103,7 +106,6 @@ function scannerLines(app: string, rel: string): string[] {
 	return r.stdout
 		.trim()
 		.split("\n")
-		.filter((l) => !l.startsWith("build-path:home_folder"))
 		.map((l) => l.replace("|count=", `|app:${rel}|count=`))
 		.sort();
 }
@@ -144,6 +146,19 @@ describe.skipIf(process.platform !== "darwin")(
 			const measured = unstrippedFingerprints(app, APP_FILE);
 			expect(measured).toEqual({ fingerprints: scannerLines(app, APP_FILE) });
 			expect(measured.fingerprints).toHaveLength(3);
+		});
+
+		test("count a home folder that a linked library's build left in the names", () => {
+			const app = builtWith(APP_FILE, CODE, "/Users/someone/library");
+			const measured = unstrippedFingerprints(app, APP_FILE);
+			expect(measured).toEqual({ fingerprints: scannerLines(app, APP_FILE) });
+			const lines = measured.fingerprints as string[];
+			expect(lines[0]).toMatch(/^build-path:home_folder\|/);
+			expect(
+				controlFindings(control("unstripped-app"), [
+					runOf("unstripped-app", lines, lines),
+				]),
+			).toEqual([]);
 		});
 
 		test("leave out a class the file does not hold", () => {

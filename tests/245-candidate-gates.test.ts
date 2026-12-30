@@ -574,6 +574,12 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 		expect(runGate("linked-engines", engineBundle())).toEqual([]);
 	});
 
+	test("fail on an app without zmx", () => {
+		expect(changed("missing-tool")).toEqual([
+			"(bundle): expected one zmx executable, found 0",
+		]);
+	});
+
 	test("fail on a zmx that was built from the prepared engine", () => {
 		const ctx = engineBundle();
 		copyFileSync(preparedZmx, join(ctx.app, ZMX));
@@ -603,6 +609,18 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 			const [path] = CONTROLS.find((c) => c.id === id)?.paths ?? [];
 			expect(changed(id)).toEqual([
 				`${path}: duplicate engine outside the app and zmx: zig-module`,
+			]);
+		}
+	});
+
+	test("the shipped zmx names the library, so a copy of it fails the name scan too", () => {
+		const zmx = join(REPO_ROOT, "yen-terminal/customizations/vendor/zmx/zmx");
+		const names = readFileSync(zmx, "latin1").match(/libghostty/g);
+		expect(names).toHaveLength(1);
+		for (const id of ["undeclared-tool", "undeclared-macho"]) {
+			const control = CONTROLS.find((c) => c.id === id);
+			expect(control?.expect.fingerprints).toEqual([
+				`binary:ghostty|app:${control?.paths[0]}|libghostty`,
 			]);
 		}
 	});
