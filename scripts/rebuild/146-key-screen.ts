@@ -17,7 +17,13 @@
 // runs=<n>, or FAIL and exit 1.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
 	type Ctx,
@@ -150,15 +156,18 @@ async function observeKeys(
 	const busy = Math.max(0, mac() - own);
 	mustRun(plan.tool, ["quit", String(state.pid)]);
 	const exit = join(fixture.out, "target-exit");
-	if (!(await waitFor(() => existsSync(exit), 10_000)))
+	if (
+		!(await waitFor(() => existsSync(exit) && statSync(exit).size > 0, 10_000))
+	)
 		throw new Error("the target in the pane did not end");
 	const receipt: ScreenReceipt = JSON.parse(readFileSync(path, "utf8"));
+	const targetExit = readFileSync(exit, "utf8");
+	const values = keyValuesOf(receipt, plan, targetExit);
 	control.push({
-		targetExit: Number(readFileSync(exit, "utf8").trim()),
+		targetExit: Number(targetExit),
 		observerExit: child.exitCode,
 		receipt,
 	});
-	const values = keyValuesOf(receipt);
 	return {
 		values,
 		cores: Object.fromEntries(

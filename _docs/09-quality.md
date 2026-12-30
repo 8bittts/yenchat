@@ -157,6 +157,8 @@ Assign the same unused `TRIAL_ID` to the target and observer, in decimal from 1 
 Reserve a new ID for each attempt, including retries and concurrent sessions.
 For equal marker lengths, allocate distinct serials `n` from 0 through 4095 and set `TRIAL_ID=$(( (n << 12) | (4095 - n) ))`.
 Share the allocation record across sessions and never wrap the counter.
+The runner reserves the next record exclusively before reading the counter.
+If an interrupted reservation leaves a `.part` file, check that no allocator is running and preserve both records before recovery.
 The ID distinguishes trials but cannot identify a process that copies or reuses it.
 
 1. Run `exec "$AUDIT/key-latency" target 0 "$TRIAL_ID"` in the disposable pane.

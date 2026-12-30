@@ -23,10 +23,11 @@ function positive(value: unknown, name: string, max = Number.MAX_SAFE_INTEGER) {
 	return value;
 }
 
-function measure(
+export function measure(
 	receipt: unknown,
 	delay: number,
 	previous: { last: number; numer: number; denom: number } | undefined,
+	count = 150,
 ) {
 	record(receipt);
 	assert(receipt.delayMicroseconds === delay, "unexpected marker delay");
@@ -39,8 +40,8 @@ function measure(
 		);
 	const samples = receipt.samples;
 	assert(
-		Array.isArray(samples) && samples.length === 150,
-		"expected 150 responses",
+		Array.isArray(samples) && samples.length === count,
+		`expected ${count} responses`,
 	);
 	const minimum = BigInt(delay) * 1_000n * BigInt(denom);
 	const maximum = 1_000_000_000n * BigInt(denom);
@@ -64,7 +65,7 @@ function measure(
 		trialID: receipt.trialID,
 		numer,
 		denom,
-		mean: Number(ticks * BigInt(numer)) / (denom * 150 * 1e6),
+		mean: Number(ticks * BigInt(numer)) / (denom * count * 1e6),
 	};
 }
 
@@ -140,14 +141,16 @@ function compare(input: unknown) {
 	};
 }
 
-try {
-	const result = compare(JSON.parse(readFileSync(0, "utf8")));
-	console.log(JSON.stringify(result));
-	process.exitCode = result.verdict === "slower" ? 0 : 1;
-} catch (error) {
-	console.error(
-		"Invalid key-to-screen session",
-		error instanceof assert.AssertionError ? error.message : "expected JSON",
-	);
-	process.exitCode = 2;
+if (import.meta.main) {
+	try {
+		const result = compare(JSON.parse(readFileSync(0, "utf8")));
+		console.log(JSON.stringify(result));
+		process.exitCode = result.verdict === "slower" ? 0 : 1;
+	} catch (error) {
+		console.error(
+			"Invalid key-to-screen session",
+			error instanceof assert.AssertionError ? error.message : "expected JSON",
+		);
+		process.exitCode = 2;
+	}
 }

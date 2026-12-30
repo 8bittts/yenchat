@@ -2,8 +2,15 @@
 // key-to-screen runs (`146-key-screen.ts`). `_docs/09-quality.md` → Key to
 // screen says what a valid run is.
 
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	readFileSync,
+	renameSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { measure } from "../134-key-screen-control";
 import { REPO_ROOT, run } from "./host";
 import { rotation } from "./measure";
 
@@ -35,19 +42,48 @@ export function order(rounds: number, sides: number): KeyRun[] {
 
 const SERIALS = 4096;
 
+// Reserve the next file before reading the counter. Its rename publishes the
+// new counter and releases the reservation in a single operation.
+function reserve(path: string) {
+	for (let tries = 0; tries < 200; tries++) {
+		try {
+			writeFileSync(path, "", { flag: "wx" });
+			return;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+			Bun.sleepSync(5);
+		}
+	}
+	throw new Error("Another reservation of trial IDs is unfinished");
+}
+
+function advance(ledger: string, count: number) {
+	const pending = `${ledger}.part`;
+	reserve(pending);
+	try {
+		const text = existsSync(ledger) ? readFileSync(ledger, "utf8").trim() : "0";
+		if (!/^\d+$/.test(text))
+			throw new Error(`the record of the trial IDs holds "${text}"`);
+		const next = Number(text);
+		if (next + count > SERIALS)
+			throw new Error(`only ${SERIALS} trial IDs exist, and ${next} are used`);
+		writeFileSync(pending, `${next + count}\n`);
+		renameSync(pending, ledger);
+		return next;
+	} catch (error) {
+		unlinkSync(pending);
+		throw error;
+	}
+}
+
 /**
  * New trial IDs. The ledger holds the next serial number, so no later session
  * gets an ID again; each ID has 12 bits set, so all markers have one length.
  */
 export function trialIds(ledger: string, count: number): number[] {
-	const text = existsSync(ledger) ? readFileSync(ledger, "utf8").trim() : "0";
-	if (!/^\d+$/.test(text))
-		throw new Error(`the record of the trial IDs holds "${text}"`);
-	const next = Number(text);
-	if (next + count > SERIALS)
-		throw new Error(`only ${SERIALS} trial IDs exist, and ${next} are used`);
-	writeFileSync(`${ledger}.part`, `${next + count}\n`);
-	renameSync(`${ledger}.part`, ledger);
+	if (!Number.isSafeInteger(count) || count < 1)
+		throw new Error("expected a positive trial count");
+	const next = advance(ledger, count);
 	return Array.from({ length: count }, (_, i) => {
 		const serial = next + i;
 		return (serial << 12) | (SERIALS - 1 - serial);
@@ -89,9 +125,17 @@ export interface ScreenReceipt {
 	samples: { index: number; posted: number; displayed: number }[];
 }
 
-export function keyValuesOf(receipt: ScreenReceipt): Record<string, number> {
+export function keyValuesOf(
+	receipt: ScreenReceipt,
+	plan: { trial: number; keys: number; delay: number },
+	targetExit: string,
+): Record<string, number> {
+	if (targetExit.trim() !== "0")
+		throw new Error("the key target must exit zero");
+	if (receipt.trialID !== plan.trial) throw new Error("unexpected trial ID");
 	const { numer, denom, samples } = receipt;
 	if (samples.length === 0) throw new Error("no answer to a key");
+	measure(receipt, plan.delay, undefined, plan.keys);
 	const times = samples
 		.map((s) => ((s.displayed - s.posted) * numer) / denom / 1e6)
 		.sort((a, b) => a - b);
