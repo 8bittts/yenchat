@@ -202,16 +202,24 @@ describe("the direct pane runner", () => {
 	test("each suite runs in its own process and must finish there", () => {
 		const names = Object.keys(complete);
 		expect(names).toHaveLength(SUITES.length);
+		const unfinished = (name: string) => ({
+			...complete,
+			[name]: (complete[name] ?? []).slice(0, -1),
+		});
+		// A run of one suite, so that the cost does not grow with the square of the list.
 		for (const name of names) {
-			const lines = complete[name] ?? [];
-			const others = names.filter((other) => other !== name);
-			expect(() => run({ ...complete, [name]: lines.slice(0, -1) })).toThrow(
-				name,
-			);
+			const only = `^AppTests\\.${name}/`;
+			const other = names.find((one) => one !== name) ?? "";
+			expect(run(complete, only).match(/^✔ Suite \w+/gm)).toEqual([
+				`✔ Suite ${name}`,
+			]);
+			expect(() => run(unfinished(name), only)).toThrow(name);
 			expect(() =>
-				run({ ...complete, [name]: complete[others[0] ?? ""] ?? [] }),
+				run({ ...complete, [name]: complete[other] ?? [] }, only),
 			).toThrow();
 		}
+		const last = names.at(-1) ?? "";
+		expect(() => run(unfinished(last))).toThrow(last);
 	});
 
 	test("two tools have distinct preference domains", () => {
