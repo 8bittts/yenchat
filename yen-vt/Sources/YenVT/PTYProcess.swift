@@ -108,6 +108,8 @@ private final class OutputWindow: @unchecked Sendable {
     private var parsing = 0
     private var childSide: Descriptor?
     private var opening = false
+    private var closing = false
+    private var keepsMaster = false
     private var failed = false
     private var checksExit = false
 
@@ -162,19 +164,22 @@ private final class OutputWindow: @unchecked Sendable {
     // If that close already waits for its output, the open waits for the close,
     // so the reader must go on reading and no lock may be held.
     private func holdChildSide() {
-        guard childSide == nil, !opening, !source.isCancelled else { return }
+        guard childSide == nil, !opening, closing || !source.isCancelled else { return }
         opening = true
         users.enter()
         DispatchQueue.global().async { [self] in
             let fd = openChildSide(descriptor.number), code = errno
-            users.leave()
-            reader.async { [self] in opened(fd, code) }
+            reader.async { [self] in
+                opened(fd, code)
+                users.leave()
+            }
         }
     }
 
     private func opened(_ fd: Int32, _ code: Int32) {
         opening = false
         guard fd >= 0 else {
+            if closing { return keepMaster() }
             // The next read tries again, and one report is enough.
             if !failed { onFailure("Cannot hold the terminal of a busy program: errno \(code)") }
             failed = true
@@ -188,14 +193,33 @@ private final class OutputWindow: @unchecked Sendable {
         }
     }
 
+    /// The pane closes. An ending session leader waits for unread output and then takes away every terminal with the
+    /// number of its own (xnu bsd/kern/kern_exit.c, vfs_subr.c vn_revoke), so the next pane must not get that number
+    /// until the child is gone. The master must close at once to hang up the terminal, so a child side keeps the number.
+    func keepNumber() {
+        closing = true
+        holdChildSide()
+    }
+
+    /// Without a child side only the master keeps the number.
+    private func keepMaster() {
+        keepsMaster = true
+        users.enter()
+        childIsGone.notify(queue: reader) { [self] in letGoOfMaster() }
+    }
+
+    func letGoOfMaster() {
+        guard keepsMaster else { return }
+        keepsMaster = false
+        users.leave()
+    }
+
     /// Without ours the output can end. Closing the last one waits for unread
-    /// output, so it must not hold up the reader.
-    /// After a close, ours keeps the terminal's number from the next pane. An ending session leader waits for unread
-    /// output and then takes away every terminal with that number (xnu bsd/kern/kern_exit.c, vfs_subr.c vn_revoke).
+    /// output, so it must not hold up the reader. After a close it keeps the number.
     func releaseChildSide() {
         guard let held = childSide else { return }
         childSide = nil
-        if source.isCancelled {
+        if closing || source.isCancelled {
             childIsGone.notify(queue: .global()) { held.close() }
         } else {
             DispatchQueue.global().async { held.close() }
@@ -600,10 +624,14 @@ final class PTYProcess: @unchecked Sendable {
 
     /// Signal the child this pane started, and nothing else.
     func signal(_ sig: Int32) throws {
+        let code = send(sig)
+        if code != 0 { throw VTError.host("kill(\(sig)) failed: errno \(code)") }
+    }
+
+    private func send(_ sig: Int32) -> Int32 {
         reapLock.lock()
         defer { reapLock.unlock() }
-        guard exit == nil else { return }
-        if Darwin.kill(pid, sig) != 0 { throw VTError.host("kill(\(sig)) failed: errno \(errno)") }
+        return exit == nil && Darwin.kill(pid, sig) != 0 ? errno : 0
     }
 
     /// The pty's foreground process group, which the reference reads for
@@ -631,13 +659,12 @@ final class PTYProcess: @unchecked Sendable {
     }
 
     /// waitpid on our own pid only. Returns the status once.
-    private func reap(blocking: Bool, force: Bool = false) -> ProcessExit? {
+    private func reap(blocking: Bool) -> ProcessExit? {
         reapLock.lock()
         guard exit == nil else {
             reapLock.unlock()
             return nil
         }
-        if force { Darwin.kill(pid, SIGKILL) }
         var status: Int32 = 0
         var r: pid_t
         repeat { r = waitpid(pid, &status, blocking ? 0 : WNOHANG) } while r == -1 && errno == EINTR
@@ -675,7 +702,7 @@ final class PTYProcess: @unchecked Sendable {
     }
 
     /// Hang up the child's process group until it is gone, for at most `grace`,
-    /// then SIGKILL the recorded pid and reap it.
+    /// then SIGKILL the recorded pid and reap it. The child's end waits for unread output, so throw that away.
     @discardableResult
     func terminate(grace: TimeInterval = 2) -> ProcessExit? {
         lock.lock()
@@ -685,6 +712,13 @@ final class PTYProcess: @unchecked Sendable {
         lock.unlock()
         if !wasClosed {
             startReading()
+            if exit == nil {
+                sources.enter()
+                readQueue.async { [window, sources] in
+                    window?.keepNumber()
+                    sources.leave()
+                }
+            }
             reader?.cancel()
             releaseChildSide()
             writeQueue.sync {
@@ -699,13 +733,21 @@ final class PTYProcess: @unchecked Sendable {
             closeWhenSourcesFinish()
         }
         let deadline = Date().addingTimeInterval(grace)
-        while Date() < deadline {
-            if let done = exit { return done }
-            if let status = reap(blocking: false) { return status }
-            hangUp()
+        while true {
+            if let done = exit ?? reap(blocking: false) { return done }
+            descriptor.use { _ = tcflush($0, TCOFLUSH) }
+            if Date() < deadline {
+                hangUp()
+            } else {
+                switch send(SIGKILL) {
+                case 0: break
+                case ESRCH: return exit
+                // Another user's program: only the hangup of the terminal can end it.
+                default: readQueue.async { [window] in window?.letGoOfMaster() }
+                }
+            }
             usleep(10_000)
         }
-        return reap(blocking: true, force: true) ?? exit
     }
 }
 

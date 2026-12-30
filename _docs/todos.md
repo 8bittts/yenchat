@@ -237,6 +237,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
+- [ ] Land the fix for a session test's program that once ended with 31, because its terminal was gone before it read.
+  A closing pane could give its terminal's number to the next one too early, which is the likely cause but was not seen in that run.
 - [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.
