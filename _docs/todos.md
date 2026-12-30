@@ -139,8 +139,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and the pane's Metal layer are part of it.
     Mixed text costs 57.7 against 56.0, and rows of one repeated character 4.0 against 5.6.
   - [ ] Slice 2: keep less than 36 MB for the [search of the rows in view](16-rebuild.md#terminal-backend) when every cell matches, without a second read of the newest page in each frame.
-  - [ ] Slice 2: a hidden pane must come near the engine's memory: five hidden panes hold 180 MB after much changing text, against 92 MB in the engine.
-    Find what holds the difference with one and five panes, hidden for 3 and for 30 seconds.
   - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
@@ -157,7 +155,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Until then the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it stay.
     One changed row 120 times a second costs 1.49 million instructions for each update against 1.33 in the engine; at 25 updates a second both cost 2.8.
     The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
-  - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
+  - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory, also with hidden tabs, for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
     In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
     Measure the time of a frame, a picture and a shader, which slice 2 compared only by instructions:
     `caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <folder> --engine .security-audit/takeover-1227/render-kept/engine-1.313`
