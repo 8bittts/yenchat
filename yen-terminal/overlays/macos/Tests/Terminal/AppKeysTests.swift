@@ -5,8 +5,8 @@ import YENKit
 import YenVT
 @testable import YEN
 
-/// What an `EngineApp` did, because its C callback can hold nothing.
-nonisolated(unsafe) private var performed: [String] = []
+/// What an `EngineApp` did, because its C callback can hold nothing. Nil is an action that no key without a pane may start.
+nonisolated(unsafe) private var performed: [HostAction?] = []
 
 /// The engine's app object without the app: it has no pane, and what it asks for is only written down.
 @MainActor
@@ -34,7 +34,7 @@ private final class EngineApp {
     }
 
     /// As `handleKeyPress` asks the engine. No answer means that the key is not the app's own.
-    func work(for event: NSEvent, bindingsOnly: Bool, appIsActive: Bool) -> [String]? {
+    func work(for event: NSEvent, bindingsOnly: Bool, appIsActive: Bool) -> [HostAction?]? {
         performed = []
         yen_app_set_focus(app, appIsActive)
         performed = []
@@ -48,28 +48,28 @@ private final class EngineApp {
 }
 
 private extension YEN {
-    static func engineWork(_ action: yen_action_s) -> [String] {
+    static func engineWork(_ action: yen_action_s) -> [HostAction?] {
         switch action.tag {
-        case YEN_ACTION_QUIT: ["quit"]
-        case YEN_ACTION_NEW_WINDOW: ["newWindow"]
-        case YEN_ACTION_CLOSE_ALL_WINDOWS: ["closeAllWindows"]
-        case YEN_ACTION_TOGGLE_QUICK_TERMINAL: ["toggleQuickTerminal"]
-        case YEN_ACTION_TOGGLE_VISIBILITY: ["toggleVisibility"]
-        case YEN_ACTION_CHECK_FOR_UPDATES: ["checkForUpdates"]
-        case YEN_ACTION_RELOAD_CONFIG: ["reloadConfig"]
-        case YEN_ACTION_OPEN_CONFIG: ["openConfig"]
-        case YEN_ACTION_UNDO: ["undo"]
-        case YEN_ACTION_REDO: ["redo"]
+        case YEN_ACTION_QUIT: [.quit]
+        case YEN_ACTION_NEW_WINDOW: [.newWindow]
+        case YEN_ACTION_CLOSE_ALL_WINDOWS: [.closeAllWindows]
+        case YEN_ACTION_TOGGLE_QUICK_TERMINAL: [.toggleQuickTerminal]
+        case YEN_ACTION_TOGGLE_VISIBILITY: [.toggleVisibility]
+        case YEN_ACTION_CHECK_FOR_UPDATES: [.checkForUpdates]
+        case YEN_ACTION_RELOAD_CONFIG: [.reloadConfig]
+        case YEN_ACTION_OPEN_CONFIG: [.openConfig]
+        case YEN_ACTION_UNDO: [.undo]
+        case YEN_ACTION_REDO: [.redo]
         case YEN_ACTION_SET_WINDOW_THEME:
             switch action.action.set_window_theme {
-            case YEN_ACTION_WINDOW_THEME_DARK: ["setWindowTheme(dark)"]
-            case YEN_ACTION_WINDOW_THEME_LIGHT: ["setWindowTheme(light)"]
-            case YEN_ACTION_WINDOW_THEME_SYSTEM: ["setWindowTheme(system)"]
-            default: ["setWindowTheme(config)"]
+            case YEN_ACTION_WINDOW_THEME_DARK: [.setWindowTheme(.dark)]
+            case YEN_ACTION_WINDOW_THEME_LIGHT: [.setWindowTheme(.light)]
+            case YEN_ACTION_WINDOW_THEME_SYSTEM: [.setWindowTheme(.system)]
+            default: [.setWindowTheme(.config)]
             }
         // Only GTK has it.
         case YEN_ACTION_SHOW_GTK_INSPECTOR: []
-        default: ["action \(action.tag.rawValue)"]
+        default: [nil]
         }
     }
 }
@@ -86,7 +86,7 @@ struct AppKeysTests: DirectAppTests {
             .reduce(into: []) { if bits >> $1.offset & 1 == 1 { $0.insert($1.element) } }
     }
 
-    /// The keys with the characters of the current keyboard layout, as macOS sends them.
+    /// The keys with the characters of the current keyboard layout, as macOS sends them. A modifier key is another kind of event.
     private static func keys() throws -> [NSEvent] {
         try (CGKeyCode(0)..<128).flatMap { code in
             try modifiers.map { flags in
@@ -94,7 +94,7 @@ struct AppKeysTests: DirectAppTests {
                 key.flags = flags
                 return try #require(NSEvent(cgEvent: key))
             }
-        }
+        }.filter { $0.type == .keyDown }
     }
 
     private func file(_ lines: String) throws -> String {
@@ -118,9 +118,8 @@ struct AppKeysTests: DirectAppTests {
                 let key = YEN.Input.RawKey(event, action: .press, text: bindingsOnly ? event.characters : nil)
                 for isActive in [true, false] {
                     let expected = engine.work(for: event, bindingsOnly: bindingsOnly, appIsActive: isActive)
-                    let work = settings.work(for: key.host, appIsActive: isActive, .light)?.compactMap { action -> String? in
-                        if case .everyPane = action { nil } else { "\(action)" }
-                    }
+                    let work = settings.work(for: key.host, appIsActive: isActive, .light)?
+                        .filter { if case .everyPane = $0 { false } else { true } }.map(Optional.some)
                     if expected != nil { taken += 1 }
                     if expected != work {
                         differences.append("\(event.keyCode) \(event.modifierFlags.rawValue) \(bindingsOnly) \(isActive): "
