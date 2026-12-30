@@ -160,6 +160,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
+    Decide first whether YEN mixes translucent colors and keeps emoji in Display P3 as Ghostty does; [the known differences](16-rebuild.md#text-against-stock-ghostty) depend on it.
     Include ink outside the cell, selection across styled, inverse and wide cells, a block cursor on emoji, mixed direction, and text under SGR 5.
   - [ ] Slice 9: change font size, styles, families and a selection color in a running pane, also during synchronized output, and check the grid, the shell size and the restored colors.
 - [ ] **Decide after slice 9 by the measurements.**
@@ -226,6 +227,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
+- [ ] Land the fix for a session test's program that once ended with 31, because its terminal was gone before it read.
+  A closing pane could give its terminal's number to the next one too early, which is the likely cause but was not seen in that run.
+- [ ] Find why two panes in a row neither closed nor showed text for 10 seconds, once, in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot` on a loaded Mac.
+  A terminal that another pane takes away does not explain it: 53 forced losses during the start all closed within 4 seconds.
 - [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.
@@ -238,24 +243,19 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
   Reject new private reports and keep ambiguous or missing evidence open.
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
-- [ ] Repeat all four leak checks in group 6a on the matching Debug build.
+- [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
-  The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
-  Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
-- [ ] Before direct panes become the default, 5 of the 25 test families due then still lack a part:
+- [ ] Before direct panes become the default, 3 of the 25 test families due then still lack a part:
   - the library pin: one terminal library in a Release build, with its version;
-  - frame comparison and images: the app's page beside stock Ghostty (`129`);
   - key bindings: the keys that no pane takes;
   - speed and memory: every number against stock Ghostty.
 - [ ] Before direct panes become the default, finish the planned rewrites with a gap: `ConfigTests`, `KeyboardShortcutTranslationTests`, the inspector's window, the 15 shortcuts of the app's own menu commands and the 3 palette rows.
-- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only 4 suites on them.
+- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only its own suites on them.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
-- [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
-  Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
+- [ ] Before direct panes become the default, adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.

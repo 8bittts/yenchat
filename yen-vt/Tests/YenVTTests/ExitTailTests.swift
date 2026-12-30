@@ -70,8 +70,7 @@ struct ExitTailTests {
         let output = Data(repeating: 65, count: 65_536) + Data("DONE".utf8)
         try Data(pictures.utf8).write(to: root.appendingPathComponent("pictures"))
         try output.write(to: root.appendingPathComponent("output"))
-        // Metal keeps its pipeline cache files open for the lifetime of the process.
-        _ = try GlyphPass(device: device)
+        try Self.openPipelineCache(device)
         let before = try DescriptorTests.descriptors(all: true)
         let emit = pauseMidway
             ? "/usr/bin/head -c 32768 output && read -rk1 && exec /usr/bin/tail -c +32769 output"
@@ -162,6 +161,12 @@ struct ExitTailTests {
         pane.close()
         #expect(try waitUntil { try DescriptorTests.descriptors(all: true).isSubset(of: before) })
         #expect(ContinuousClock.now < deadline)
+    }
+
+    /// Metal keeps its pipeline cache files open for the lifetime of the process.
+    private static func openPipelineCache(_ device: any MTLDevice) throws {
+        let library = try device.makeLibrary(source: "kernel void any() {}", options: nil)
+        _ = try device.makeComputePipelineState(function: #require(library.makeFunction(name: "any")))
     }
 
     /// An opaque RGB picture in the chunks of the Kitty protocol.

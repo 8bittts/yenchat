@@ -269,7 +269,11 @@ final class PTYProcess: @unchecked Sendable {
     /// cancel handler, and entered while the child side is being opened. The descriptor closes only when the group is
     /// empty: closed earlier, a handler that is still running could use a
     /// number the kernel has given to another pane (dispatch_source_create(3)).
+    /// The child is in it too, as the reference closes its terminal after the child (src/termio/Exec.zig threadExit).
+    /// An ending session leader takes away every terminal with the number of its own (xnu bsd/kern/kern_exit.c,
+    /// vfs_subr.c vn_revoke), so the next pane must not get that number before.
     private let sources = DispatchGroup()
+    private var waitsForChild = true
     private let onOutput: @Sendable (UnsafeRawBufferPointer) -> Void
     private let onEnd: @Sendable () -> Void
     private let openChildSide: @Sendable (Int32) -> Int32
@@ -349,6 +353,7 @@ final class PTYProcess: @unchecked Sendable {
         self.openChildSide = openChildSide
         self.onFailure = onFailure
         let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
+        sources.enter()
         exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: exitQueue)
         // The reader must be registered independently of the host wiring the reply path.
         delivery.suspend()
@@ -375,6 +380,7 @@ final class PTYProcess: @unchecked Sendable {
     deinit {
         exitSource.cancel()
         releaseChildSide()
+        stopWaitingForChild()
         if !delivering { delivery.resume() }
         // A pane always terminates first; this covers a process dropped
         // without it. Nothing else can reach the sources by now.
@@ -589,10 +595,14 @@ final class PTYProcess: @unchecked Sendable {
 
     /// Signal the child this pane started, and nothing else.
     func signal(_ sig: Int32) throws {
+        let code = send(sig)
+        if code != 0 { throw VTError.host("kill(\(sig)) failed: errno \(code)") }
+    }
+
+    private func send(_ sig: Int32) -> Int32 {
         reapLock.lock()
         defer { reapLock.unlock() }
-        guard exit == nil else { return }
-        if Darwin.kill(pid, sig) != 0 { throw VTError.host("kill(\(sig)) failed: errno \(errno)") }
+        return exit == nil && Darwin.kill(pid, sig) != 0 ? errno : 0
     }
 
     /// The pty's foreground process group, which the reference reads for
@@ -620,13 +630,12 @@ final class PTYProcess: @unchecked Sendable {
     }
 
     /// waitpid on our own pid only. Returns the status once.
-    private func reap(blocking: Bool, force: Bool = false) -> ProcessExit? {
+    private func reap(blocking: Bool) -> ProcessExit? {
         reapLock.lock()
         guard exit == nil else {
             reapLock.unlock()
             return nil
         }
-        if force { Darwin.kill(pid, SIGKILL) }
         var status: Int32 = 0
         var r: pid_t
         repeat { r = waitpid(pid, &status, blocking ? 0 : WNOHANG) } while r == -1 && errno == EINTR
@@ -639,9 +648,18 @@ final class PTYProcess: @unchecked Sendable {
         exitStatus = result
         lock.unlock()
         reapLock.unlock()
+        stopWaitingForChild()
         exitSource.cancel()
         onExit(result)
         return result
+    }
+
+    private func stopWaitingForChild() {
+        lock.lock()
+        let waited = waitsForChild
+        waitsForChild = false
+        lock.unlock()
+        if waited { sources.leave() }
     }
 
     /// Close the descriptor once every dispatch source on it has finished
@@ -663,7 +681,7 @@ final class PTYProcess: @unchecked Sendable {
     }
 
     /// Hang up the child's process group until it is gone, for at most `grace`,
-    /// then SIGKILL the recorded pid and reap it.
+    /// then SIGKILL the recorded pid and reap it. The child's end waits for unread output, so throw that away.
     @discardableResult
     func terminate(grace: TimeInterval = 2) -> ProcessExit? {
         lock.lock()
@@ -687,13 +705,21 @@ final class PTYProcess: @unchecked Sendable {
             closeWhenSourcesFinish()
         }
         let deadline = Date().addingTimeInterval(grace)
-        while Date() < deadline {
-            if let done = exit { return done }
-            if let status = reap(blocking: false) { return status }
-            hangUp()
+        while true {
+            if let done = exit ?? reap(blocking: false) { return done }
+            descriptor.use { _ = tcflush($0, TCOFLUSH) }
+            if Date() < deadline {
+                hangUp()
+            } else {
+                switch send(SIGKILL) {
+                case 0: break
+                case ESRCH: return exit
+                // Another user's program: only the end of its terminal can end it.
+                default: stopWaitingForChild()
+                }
+            }
             usleep(10_000)
         }
-        return reap(blocking: true, force: true) ?? exit
     }
 }
 

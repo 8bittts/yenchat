@@ -23,6 +23,23 @@ const range = (first: number, count: number) =>
 const styled = (...parts: [sgr: string, text: string][]) =>
 	parts.map(([sgr, text]) => `${ESC}${sgr}m${text}${ESC}0m`).join(" ");
 
+/** A picture of 6 by 6 pixels, some of them translucent. */
+const PNG =
+	"iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAYAAADgzO9IAAAAYElEQVR42hXMMRXAQAgE0ZVDfUq2RkRqREQEdZTgiszV/81Imgx9a71berLlHZ2VYjYCiDcrnu0A4qRkwF/aFAbsHN+iWBVFAcWqKOpCUzTQrJqigb6rAYbVUAwwrObsD+FlSdV0HQTNAAAAAElFTkSuQmCC";
+
+/** The bytes of a picture without a file format: a gradient whose rows and columns all differ. */
+const gradient = (width: number, height: number, alpha: number) =>
+	Buffer.from(
+		Array.from({ length: width * height }, (_, i) => {
+			const [x, y] = [i % width, Math.floor(i / width)];
+			return [x * 9, y * 13, 220 - x * 5, alpha];
+		}).flat(),
+	).toString("base64");
+
+/** Shows a picture of the kitty graphics protocol at the cursor, which stays there. */
+const image = (keys: string, data: string) =>
+	`\x1b_Ga=T,q=2,C=1,${keys};${data}\x1b\\`;
+
 const WORDS = "Sphinx of black quartz, judge my vow 0123456789";
 
 /** Every style the engine draws. Blinking text is left out: it changes with time. */
@@ -84,6 +101,16 @@ const LINES: Line[] = [
 		text: [0xe5fa, 0xe700, 0xf000, 0xf0001, 0xf400, 0xe300]
 			.map((first) => range(first, 8).split(/(?:)/u).join(" "))
 			.join(" "),
+	},
+	{
+		section: "images",
+		text: [
+			`${image("f=100,c=5,r=1", PNG)}      png scaled`,
+			`${image("f=32,s=20,v=12", gradient(20, 12, 255))}    own size`,
+			`${image("f=32,s=20,v=12,c=8,r=1,z=-1", gradient(20, 12, 255))}below it`,
+			`${image("f=32,s=20,v=12,c=4,r=1", gradient(20, 12, 120))}seen through`,
+			`${image("f=32,s=20,v=12,x=5,y=3,w=9,h=6,X=3,Y=2", gradient(20, 12, 255))}    cut and moved`,
+		].join(" "),
 	},
 	{ section: "no glyph", text: `${range(0x10fff0, 8)} \u0378 \u{e0080}` },
 	{

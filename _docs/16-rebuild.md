@@ -574,6 +574,7 @@ The library reads no files until the caller requests a load.
 The [root selector](../yen-vt/Sources/YenVT/ConfigurationRoots.swift) captures the host directories and bundle identifier at startup.
 A nonempty `YEN_CONFIG_PATH` selects a single explicit file after trimming whitespace.
 The release bundle otherwise reads `config` and `config.yen` under the XDG directory, then under Application Support.
+The `+actions` do the same in every bundle, with the folder of that bundle in Application Support, so a Debug or verify copy never writes the installed app's file.
 In Application Support, a nonempty regular `config` takes precedence over an unavailable or empty `config.yen`.
 Other bundles read their own Settings file.
 Each full reload rechecks the files and starts from fresh defaults.
@@ -746,6 +747,12 @@ Once the queue is half full the pane opens one child-side descriptor of its own,
 It closes that descriptor when nothing is left to read, because the output cannot end before then.
 Darwin also keeps an exiting child from being reaped until its terminal drains.
 A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.
+
+A pane that closes keeps its own end of the terminal until its child is reaped, in the same order as Ghostty.
+An ending session leader takes away every terminal with its number, so a pane that got the number too early lost its terminal.
+`terminate` hangs up the child's group and throws unread output away, so a child's end never waits for the parser.
+After its grace it sends SIGKILL, so a stopped child or one that ignores the hangup cannot keep a terminal.
+If the child belongs to another user and refuses the signal, the pane closes its end first, which hangs it up.
 As in the engine, a reader that itself does not run in those 0.6 seconds can lose at most the last 1 KiB.
 The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
 Parsing starts only after the pane wires the reply path.
@@ -816,7 +823,9 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 Under the sanitizer a plain `fork` can wait for ever: it stops the sanitizer, then waits for a lock of the system, such as the one of Objective-C or the locale, whose owner waits for the sanitizer.
 So a sanitizer build of the [direct pane](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c) stops only the sanitizer before the kernel's fork, and its child makes only system calls before it starts the program.
-The strict build and the app use the plain `fork`.
+The strict build and the app use the plain `fork`. Only the strict half and `135` can therefore show a fault in the system's own fork handlers.
+The sanitizer build calls private functions of macOS (`__fork`, `_mach_fork_child` and the handlers of `pthread_atfork`): a missing one stops its build or start, but check this child after an update of macOS or Xcode, because a changed one can fail without a clear sign.
+`tests/735` reads the calls of that child from the compiler's syntax tree and fails on one that its list does not name.
 The runner still takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
 The stacks of a group that it stops stay beside the log of the group, as `<log>.stall.txt`.
 Require each process to exit successfully and match its total, and require each test exactly once over all groups.
@@ -896,7 +905,7 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | Family | Tests | Control |
 | --- | --- | --- |
 | 1 Terminal streams | `733`, `PaneStreamTests.randomOutputLeavesTheStateOfTheLibrary`, `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` | Library 1.0.2 crashes in `733`; `734` refuses a changed input; a reader that loses the last byte of a large read fails `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` |
-| 2 Frames against Ghostty | Open: the app's page beside stock Ghostty (script 129). `TextReferenceTests.plainTextMatchesTheEngine`, `RenderReferenceTests.ligatureCrossesABackgroundChange`, `CustomShaderPassTests.timeAndCursorShadersMatchTheEngine` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
+| 2 Frames against Ghostty | `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines`, `TextReferenceTests.plainTextMatchesTheEngine`, `RenderReferenceTests.ligatureCrossesABackgroundChange`, `CustomShaderPassTests.timeAndCursorShadersMatchTheEngine` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
 | 3 Fonts | `TextReferenceTests.fallbackTextMatchesTheEngine`, `TextReferenceTests.emojiMatchTheEngine`, `TextReferenceTests.wideLigaturesMatchTheEngine`, `TextReferenceTests.spritesMatchTheEngine`, `770` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
 | 4 Colors, padding and background | `ColorBlendingTests.contrastMeasuresTheConfiguredColorSpace`, `BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine`, `BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent`, `PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell`, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` | Without the minimum contrast, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` fails |
 | 5 Keys on other layouts | `KeyMatrixTests.eachLayoutSendsTheBytesOfTheEngine`, `DirectSurfaceTests.optionAsAltReachesTheInputMethodAsAPlainKey` | `KeyMatrixTests.theReversedOptionSettingChangesTheBytes`, `KeyTests.negativeControlSkippedReapplyLosesOptionAsAlt` |
@@ -909,7 +918,7 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | 12 Life of a program | `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 and 100 panes), `SessionPreparationTests.injectedBashEntersLoginAfterEitherWrapperAndPreservesArguments`, `ExitTailTests.realPaneKeepsTheLastWriteWhileTheParserIsBlocked` | When terminals with a descriptor above 90 stay open, the case of 100 panes of `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` fails |
 | 13 Resize and reflow | `733`, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary`, `ResizeConsistencyTests.overlappingResizesAgreeWithChildAndSizeReport`, `HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding` | Library 1.0.2 crashes in `733`; when a pane stops at 8 columns, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary` fails |
 | 14 Scrollback | `DirectSurfaceTests.aLimitKeepsTheSameHistoryOnBothEngines`, `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 panes of 5,000 rows), `HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed` | `ScrollbackTests.negativeControlDefaultLimitKeepsLittle` |
-| 15 Images | Open: the images on the app's page beside stock Ghostty (script 129). `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | None yet |
+| 15 Images | `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines`, `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | An image one pixel further changes its row in `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines` |
 | 16 Clipboard | `HostClipboardTests.anAllowedReadServesTypesAndTheirList`, `HostClipboardTests.aWriteWaitsForThePerson`, `HostClipboardTests.aDeniedWriteChangesNothing`, `HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard` | `ClipboardTests.negativeControlClipboardWaitingForTheHostIsCaught` |
 | 17 Query replies | `HostProgramSettingsTests.aFreshPaneAnswersEachQueryAsTheReferenceRelease`, `HostSessionReplyTests.aProgramGetsEachReplyOnce` (with and without a session) | `IdentityTests.negativeControlLibraryDefaultsDiffer`; when only a pane in a session names another version, the session case of `HostSessionReplyTests.aProgramGetsEachReplyOnce` fails |
 | 18 Synchronized output | `RenderHoldTests.holdKeepsThePreviousFrame`, `RenderHoldTests.holdTimesOut`, `RenderWorkerTests.heldFrameWakesAtDeadline` | `RenderHoldTests.negativeControlNoCallbackShowsHalfFrame` |
@@ -969,8 +978,10 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
+`DirectFrameTests` draws the page of `129` with both engines and compares the pictures that they hand to macOS.
+`DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
-Run these four suites without launching the app or using the screen:
+Run these suites without launching the app or using the screen:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
@@ -1637,8 +1648,21 @@ Keep its `RAN|published-rows` receipt with the release evidence.
 
 `129` compares the text of the verify copy with the text of Ghostty at the engine pin, for `IAC-renderer-text`.
 Both apps get the same config and print the same page, and each cell must be equal.
+The page holds text, colors and 5 images.
 The reference runs again unchanged and must be equal; another font size and a run without ligatures must differ.
 It opens 5 windows in turn, sends no key, and needs an unlocked screen and the screen recording permission of the terminal that runs it.
+
+`DirectFrameTests` compares the same page without the screen, with YEN's engine as the reference.
+The patch plan of that engine changes no font code and no shader, and in the renderer only what happens to a background image that does not decode.
+With `window-colorspace = display-p3` every cell is equal within 2 steps of 255, but for these two:
+
+- The strongest colors of an emoji differ by up to 14 steps: YEN keeps its picture in sRGB, which cuts the colors that only Display P3 has.
+- U+0378 is a larger replacement sign than in Ghostty, where it gets the size of the private characters before it: Ghostty's glyph cache does not keep the two sizes apart.
+
+With the default color space, a full color is equal on the screen, and `129` must expect these differences on direct panes:
+
+- A translucent edge in a strong color differs by up to 27 steps, because Ghostty mixes the colors in Display P3 and YEN in sRGB.
+- An image is less saturated on a Display P3 screen, because Ghostty shows its sRGB values as Display P3.
 
 The Ghostty installed on a Mac is another commit, so build the reference in a scratch folder from the archive that the pin names.
 
@@ -1715,6 +1739,7 @@ bun scripts/rebuild/127-window-checks.ts --check
   `5d` also refuses to start outside a virtual Mac, because the app puts each command on the clipboard for a moment and a restore can lose what was there; the row is in [the sitting](#one-sitting-at-the-guests-screen).
   `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives, and none of its `ssh` calls adds a key to the operator's known hosts.
 - `6a` runs `leaks` on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
+  `DirectMemoryTests` asks the same of direct panes in a test tool; only `6a` covers an app that was launched and is in front.
   `6c` reads the `footprint` of the shipped code after each of 6 equal rounds: caches fill in the first ones, and a leak goes on in the last ones.
   The last 3 readings must rise by less than 1 page of memory for each cycle between them.
 - `5g` and `8` look from outside at 5 rows that a native test proves too.

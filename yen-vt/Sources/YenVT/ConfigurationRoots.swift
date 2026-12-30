@@ -7,19 +7,21 @@ struct ConfigurationRoots: Sendable {
         case defaults(xdg: String, support: String)
     }
 
+    static let release = "com.yenchat.yen"
+
     private let selection: Selection
     private let home: [UInt8]
     private let folder: String
     let themes: ConfigurationTheme.Paths
 
     /// `resourcesDirectory` holds the bundled `themes` folder.
+    /// `readsDefaults` reads the files of every bundle where the release has its own, as the engine's actions do.
     init(environment: [String: String], homeDirectory: String,
          applicationSupportDirectory: String, bundleIdentifier: String?, resourcesDirectory: String? = nil,
-         currentDirectory: String = FileManager.default.currentDirectoryPath) {
+         currentDirectory: String = FileManager.default.currentDirectoryPath, readsDefaults: Bool = false) {
         func absolute(_ path: String) -> String {
             path.hasPrefix("/") ? path : Self.directory(currentDirectory) + path
         }
-        let release = "com.yenchat.yen"
         let engineHome = environment["HOME"] ?? homeDirectory
         home = Array(engineHome.utf8)
         folder = currentDirectory
@@ -35,13 +37,13 @@ struct ConfigurationRoots: Sendable {
         if let path = environment["YEN_CONFIG_PATH"]?.trimmingCharacters(in: .whitespacesAndNewlines),
            !path.isEmpty {
             selection = .file(Array(absolute(path).utf8))
-        } else if bundleIdentifier == release {
-            selection = .defaults(xdg: settings,
-                                  support: Self.directory(applicationSupportDirectory) + release)
+        } else if readsDefaults || bundleIdentifier == Self.release {
+            selection = .defaults(xdg: settings, support: Self.directory(applicationSupportDirectory)
+                + (bundleIdentifier ?? Self.release))
         } else {
             // Other bundles pass the Settings file explicitly, bypassing engine discovery.
             let support = Self.directory(homeDirectory) + "Library/Application Support/"
-            selection = .file(Array((support + (bundleIdentifier ?? release) + "/config.yen").utf8))
+            selection = .file(Array((support + (bundleIdentifier ?? Self.release) + "/config.yen").utf8))
         }
     }
 

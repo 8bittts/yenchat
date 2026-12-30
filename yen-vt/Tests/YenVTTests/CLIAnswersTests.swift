@@ -54,6 +54,36 @@ struct CLIAnswersTests {
         }
     }
 
+    /// `mainBundleId` and `usableBundleId` in the engine's `os/macos.zig`: only a plain name is a folder.
+    @Test(arguments: [("com.yenchat.yenverify", "com.yenchat.yenverify"), ("com.Yen-Chat.v2", "com.Yen-Chat.v2"),
+                      (nil, "com.yenchat.yen"), ("", "com.yenchat.yen"), ("..", "com.yenchat.yen"),
+                      ("../../victim", "com.yenchat.yen"), ("com yen", "com.yenchat.yen"), ("café", "com.yenchat.yen")])
+    func anActionOfACopyUsesTheFolderOfThatCopy(_ bundle: String?, _ folder: String) throws {
+        let support = "Library/Application Support"
+        let home = try CLIHome(["\(support)/com.yenchat.yen/config.yen": "installed = 1\n",
+                                "\(support)/com.yenchat.yenverify/config.yen": "copy = 1\n",
+                                "\(support)/com.Yen-Chat.v2/config.yen": "copy = 1\n",
+                                ".config/yen/config.yen": "shared = 1\n", "editor": "#!/bin/sh\nprintf %s \"$1\" > \"$HOME/edited\"\n"])
+        defer { home.remove() }
+        let field = folder == "com.yenchat.yen" ? "installed" : "copy"
+        #expect(home.run(["+validate-config"], bundle: bundle).out == """
+            $HOME/.config/yen/config.yen:1:shared: unknown field
+            $HOME/\(support)/\(folder)/config.yen:1:\(field): unknown field
+
+            """)
+        #expect(home.run(["+edit-config"], ["EDITOR": "$HOME/editor"], bundle: bundle).status == 0)
+        #expect(home.text("edited") == "$HOME/\(support)/\(folder)/config.yen")
+    }
+
+    /// The template goes into the folder of the copy, never into the one of the installed app.
+    @Test func anActionOfACopyWritesNoFileOfTheInstalledApp() throws {
+        let home = try CLIHome([:])
+        defer { home.remove() }
+        #expect(home.run(["+show-config"], ["YEN_CLI_SUPPORT_ACTIONS": "1"], bundle: "com.yenchat.yenverify").status == 0)
+        #expect(home.text("Library/Application Support/com.yenchat.yenverify/config.yen") != nil)
+        #expect(home.text("Library/Application Support/com.yenchat.yen/config.yen") == nil)
+    }
+
     @Test func vtCLIAnswersExist() {
         #expect(Self.plainCases.count > 70)
         #expect(Self.terminalCases.count > 6)
@@ -294,7 +324,8 @@ struct CLIHome {
     }
 
     func run(
-        _ arguments: [String], _ extra: [String: String] = [:], input: Int32? = nil, output: Int32? = nil
+        _ arguments: [String], _ extra: [String: String] = [:], input: Int32? = nil, output: Int32? = nil,
+        bundle: String? = nil
     ) -> (status: Int32?, out: String, err: String) {
         var environment = ["CFFIXED_USER_HOME": path, "HOME": path, "PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh",
                            "TMPDIR": "\(path)/tmp", "XDG_CACHE_HOME": "\(path)/.cache",
@@ -308,6 +339,7 @@ struct CLIHome {
             arguments: arguments.map(place), environment: environment, version: "2.0.0", host: host,
             support: "\(path)/Library/Application Support", resources: environment["YEN_RESOURCES_DIR"]
         )
+        system.bundle = bundle
         system.directory = path
         system.fonts = TextReference.shipped
         let nothing = open("/dev/null", O_RDONLY)

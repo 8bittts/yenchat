@@ -37,16 +37,73 @@ struct HeldTerminalTests {
         try stall.whileStalled {
             try stall.waitUntilWritten()
             let job = try #require(stall.job)
-            func runsSleep(_ pid: pid_t) -> Bool {
-                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-                return proc_pidpath(pid, &path, UInt32(path.count)) > 0 && strcmp(path, "/bin/sleep") == 0
-            }
+            func runsSleep(_ pid: pid_t) -> Bool { StalledTerminal.path(of: pid) == "/bin/sleep" }
             // The background job may be ready while the foreground shell can still handle SIGHUP itself.
             try #require(waitUntil(5) { runsSleep(job) && runsSleep(stall.process.foregroundProcessGroup) })
             #expect(stall.process.terminate()?.signal == SIGHUP)
             #expect(waitUntil(5) { kill(job, 0) == -1 && errno == ESRCH })
         }
         try #require(waitUntil { !stall.process.descriptorIsOpen })
+    }
+
+    /// An ending session leader revokes every terminal that has the number of its own one (xnu bsd/kern/kern_exit.c
+    /// proc_exit, bsd/vfs/vfs_subr.c vn_revoke). The next pane gets the number as soon as nothing has the old one open.
+    @Test(arguments: [
+        // The leader has the terminal open, and its output is unread.
+        "/bin/cat input; : > written; exec /bin/sleep 30",
+        // It has closed its terminal, as it does first when it ends, so only the pane can keep the number.
+        "/bin/cat input; : > written; exec /bin/sleep 30 <&- >&- 2>&-",
+        ": > written; exec /bin/sleep 30 <&- >&- 2>&-",
+    ])
+    func theNextPaneKeepsItsTerminalWhenTheChildOfAClosedOneEnds(script: String) throws {
+        let stall = try StalledTerminal(
+            bytes: 48_000, script: "trap '' HUP; tty > before; \(script)")
+        defer { stall.finish() }
+        let closed = DispatchSemaphore(value: 0)
+        try stall.whileStalled {
+            try stall.waitUntilWritten()
+            try #require(waitUntil(5) { stall.runs("/bin/sleep") })
+            DispatchQueue.global().async {
+                stall.process.terminate(grace: 3)
+                closed.signal()
+            }
+            try #require(waitUntil { stall.process.foregroundProcessGroup == -1 })
+        }
+        // The kernel gives out the lowest free number first. No test can hold a leader between its exit and its revoke,
+        // so no pane may get the number until the child is gone.
+        let number = try #require(stall.text("before"))
+        var next: [StalledTerminal] = []
+        defer { next.forEach { $0.finish() } }
+        while stall.process.exit == nil {
+            if next.count < 12, next.last?.text("before") != number {
+                let pane = try StalledTerminal(bytes: 0, script: "tty > before; read -r line; tty > after; read -r line")
+                next.append(pane)
+                try #require(waitUntil(5) { pane.text("before")?.hasSuffix("\n") == true })
+                if stall.process.exit == nil { #expect(pane.text("before") != number) }
+            }
+            usleep(10_000)
+        }
+        try #require(closed.wait(timeout: .now() + 20) == .success)
+        #expect(stall.process.exit?.signal == SIGKILL)
+        #expect(!next.isEmpty)
+        for pane in next {
+            pane.process.write([10])
+            #expect(waitUntil(5) { pane.text("after")?.hasSuffix("\n") == true })
+            #expect(pane.text("after") == pane.text("before"))
+        }
+        #expect(waitUntil { !stall.process.descriptorIsOpen })
+    }
+
+    /// The child's end waits until its output is read or gone, and the parser takes none.
+    @Test func aCloseDoesNotWaitForAStalledParser() throws {
+        let stall = try StalledTerminal(bytes: 300_000, script: "trap '' HUP; : > written; exec /bin/cat input")
+        defer { stall.finish() }
+        try stall.whileStalled {
+            try #require(waitUntil(5) { stall.runs("/bin/cat") && stall.process.totalBytesRead >= PTYProcess.chunkSize })
+            let start = ContinuousClock.now
+            #expect(stall.process.terminate(grace: 0.3)?.signal == SIGKILL)
+            #expect(.now - start < .seconds(3))
+        }
     }
 
     @Test func foregroundGroupAndTerminalNameStay() throws {
@@ -128,6 +185,13 @@ struct StalledTerminal {
         process.startReading()
         try body()
     }
+
+    static func path(of pid: pid_t) -> String? {
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : nil
+    }
+
+    func runs(_ program: String) -> Bool { Self.path(of: process.pid) == program }
 
     func waitUntilWritten() throws { try #require(waitUntil(5) { text("written") != nil }) }
 
