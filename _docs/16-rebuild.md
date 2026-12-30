@@ -1191,9 +1191,11 @@ One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle 
 - `54` puts only the pinned host tools on `PATH` and passes `CLANG_COVERAGE_MAPPING=NO`, because the scheme's test plan otherwise turns coverage on in a plain build.
 - Xcode signs ad hoc; the Developer ID signature, notarization and the DMG belong to the release scripts.
 - The driver's last phase, `06-sparkle-english.sh`, keeps `Base.lproj` alone of Sparkle's languages and names `en` alone in its Updater's `Info.plist`.
-  Sparkle's windows and AppKit's words in them are then English on every Mac.
+  Sparkle's windows and AppKit's words in them are then English on every Mac, from 2.000 on.
+  The update from 1.313 is the one exception: the running app's own Updater shows it, and that of 1.313 can use the Mac's language.
   Xcode signs its copy of the framework before the phase, which declares that signature as an input; without it both could sign at the same time.
   The phase then signs the Updater and the framework again ad hoc, because Xcode signs only the app after it.
+  After each build `54` runs `codesign --verify --deep --strict` on the app, because Xcode does not check the bundles inside it.
   The package's own files, their pin and the code of the executables do not change.
 
 ## Upstream tracking for the tracked host
@@ -2226,7 +2228,7 @@ This step has its own guest too, and the run prints what to do.
 - Do: click the capsule.
 - See: Settings opens on General with the Updates section first: it names 2.000, shows its notes and has a Download button.
 - Do: press Download, and then Restart to Update.
-- See: YEN asks nothing, because its sessions go on, opens again by itself as 2.000, and shows no capsule.
+- See: YEN asks nothing, because its sessions go on, opens again by itself as 2.000, and shows no capsule; if Sparkle's window appears meanwhile, its words are English.
 
 Delete the guest of steps 1 to 11 when the notes are complete:
 

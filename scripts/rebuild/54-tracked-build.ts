@@ -540,12 +540,23 @@ async function staticLibrary(work: string): Promise<StaticLink> {
 }
 
 /** Refuse a built app that holds another engine than the released library. */
-function checkStaticApp(work: string, config: string): void {
-	const app = join(work, `dd/Build/Products/${config}/YEN.app`);
+function checkStaticApp(app: string): void {
 	const { findings } = staticApp(app, surfaces());
 	if (findings.length > 0)
 		throw new Error(`static link refused: ${findings.join("; ")}`);
 	console.log("RAN|tracked-build|engine=release-static findings=0");
+}
+
+/**
+ * Refuse a built app that holds a file its signatures do not seal. Xcode signs
+ * the app without a look at the bundles inside it, so two steps that sign one
+ * of them at the same time would leave a broken app behind a successful build.
+ */
+function checkSignature(app: string): void {
+	const r = run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
+	if (r.status !== 0)
+		throw new Error(`the built app's signature is not valid: ${r.stderr}`);
+	console.log("RAN|tracked-build|signature=valid");
 }
 
 /** The long parts of a build, which a test replaces. */
@@ -592,12 +603,10 @@ export async function trackedBuild(parts = PARTS): Promise<boolean> {
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
 	if (receipt.findings.length > 0) return false;
-	if (link)
-		verifyDebugHost(
-			join(work, `dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`),
-			link,
-		);
-	if (library) checkStaticApp(work, config);
+	const app = join(work, `dd/Build/Products/${config}/YEN.app`);
+	checkSignature(app);
+	if (link) verifyDebugHost(join(app, "Contents/MacOS/yen"), link);
+	if (library) checkStaticApp(app);
 	stampWork(stamp, inputs, action, scratchOption(process.argv));
 	return true;
 }
