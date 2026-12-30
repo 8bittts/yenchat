@@ -131,6 +131,18 @@ final class LastFrameTests {
         #expect(states().allSatisfy { $0 == .purgeableVolatile })
     }
 
+    @Test func aSurfaceThatArrivesAfterTheHideGoesToo() throws {
+        let layer = PaneLayer()
+        layer.device = try #require(MTLCreateSystemDefaultDevice())
+        layer.drawableSize = CGSize(width: 32, height: 32)
+        layer.show(false)
+        let late = try #require(layer.nextDrawable()?.texture.iosurface)
+        surfaces.withLock { $0 = [late as IOSurface] }
+        #expect(states() == [.purgeableVolatile])
+        layer.show(true)
+        #expect(states() == [[]])
+    }
+
     // The engine's surface is the whole view, so the renderer paints the padding too (renderer/generic.zig drawFrame).
     @Test func paneDrawsItsPaddingToTheEdges() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
