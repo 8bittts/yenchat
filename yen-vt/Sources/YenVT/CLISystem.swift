@@ -13,6 +13,8 @@ public struct CLISystem {
     var directory = FileManager.default.currentDirectoryPath
     /// The user's Application Support folder.
     var support: String
+    /// The app that runs the action. A Debug or verify copy has another name, and a folder of its own in `support`.
+    var bundle: String?
     /// The folder with the themes and the shell integration.
     var resources: String?
     /// The folder with the fonts of `FallbackFonts`.
@@ -32,6 +34,7 @@ public struct CLISystem {
             host: .current(environment: environment, channel: channel), support: support?.path ?? "",
             resources: environment["YEN_RESOURCES_DIR"].flatMap { $0.isEmpty ? nil : $0 } ?? bundled
         )
+        bundle = Bundle.main.bundleIdentifier
     }
 
     init(
