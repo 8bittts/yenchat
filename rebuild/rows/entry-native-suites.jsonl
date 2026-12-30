@@ -1,11 +1,12 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/AgentWorkingDirectoryTests.swift","id":"ENS-AgentWorkingDirectoryTests","owner":"_docs/09-quality.md","suite":"AgentWorkingDirectoryTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/AlertSoundTests.swift","id":"ENS-AlertSoundTests","owner":"_docs/09-quality.md","suite":"AlertSoundTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/AppKeysTests.swift","id":"ENS-AppKeysTests","owner":"_docs/09-quality.md","suite":"AppKeysTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/AppMenuShortcutControllerTests.swift","id":"ENS-AppMenuShortcutControllerTests","owner":"_docs/09-quality.md","suite":"AppMenuShortcutControllerTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Update/UpdateSettingsModelTests.swift","id":"ENS-AutoUpdateConfigTests","owner":"_docs/09-quality.md","suite":"AutoUpdateConfigTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/BackgroundImageScopePreferencesTests.swift","id":"ENS-BackgroundImageScopePreferencesTests","owner":"_docs/09-quality.md","suite":"BackgroundImageScopePreferencesTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/BackgroundImageStoreTests.swift","id":"ENS-BackgroundImageStoreTests","owner":"_docs/09-quality.md","suite":"BackgroundImageStoreTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/ClosedPaneReleaseTests.swift","id":"ENS-ClosedPaneReleaseTests","owner":"_docs/09-quality.md","suite":"ClosedPaneReleaseTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/IntentPermissionTests.swift","id":"ENS-CommandEntityIdentityTests","owner":"_docs/09-quality.md","suite":"CommandEntityIdentityTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/CommandEntityIdentityTests.swift","id":"ENS-CommandEntityIdentityTests","owner":"_docs/09-quality.md","suite":"CommandEntityIdentityTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/CommandPaletteViewTests.swift","id":"ENS-CommandPaletteViewTests","owner":"_docs/09-quality.md","suite":"CommandPaletteViewTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift","id":"ENS-ConfigTests","owner":"_docs/09-quality.md","suite":"ConfigTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/ConflictShortcutCacheTests.swift","id":"ENS-ConflictShortcutCacheTests","owner":"_docs/09-quality.md","suite":"ConflictShortcutCacheTests"}
@@ -18,6 +19,8 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationTests.swift","id":"ENS-DictationTests","owner":"_docs/09-quality.md","suite":"DictationTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationTranslationPreferencesTests.swift","id":"ENS-DictationTranslationPreferencesTests","owner":"_docs/09-quality.md","suite":"DictationTranslationPreferencesTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationTwoDeviceSwitchTests.swift","id":"ENS-DictationTwoDeviceSwitchTests","owner":"_docs/09-quality.md","suite":"DictationTwoDeviceSwitchTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectFrameTests.swift","id":"ENS-DirectFrameTests","owner":"_docs/09-quality.md","suite":"DirectFrameTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectMemoryTests.swift","id":"ENS-DirectMemoryTests","owner":"_docs/09-quality.md","suite":"DirectMemoryTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectSessionTests.swift","id":"ENS-DirectSessionTests","owner":"_docs/09-quality.md","suite":"DirectSessionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectSurfaceTests.swift","id":"ENS-DirectSurfaceTests","owner":"_docs/09-quality.md","suite":"DirectSurfaceTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectWindowTests.swift","id":"ENS-DirectWindowTests","owner":"_docs/09-quality.md","suite":"DirectWindowTests"}
@@ -30,6 +33,7 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/IntentPermissionTests.swift","id":"ENS-IntentPermissionTests","owner":"_docs/09-quality.md","suite":"IntentPermissionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/TokenLimitAlertsTests.swift","id":"ENS-JPTheCatSoundTests","owner":"_docs/09-quality.md","suite":"JPTheCatSoundTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/KeyRecorderBehaviorTests.swift","id":"ENS-KeyRecorderBehaviorTests","owner":"_docs/09-quality.md","suite":"KeyRecorderBehaviorTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Ghostty/KeyboardShortcutTranslationTests.swift","id":"ENS-KeyboardShortcutTranslationTests","owner":"_docs/09-quality.md","suite":"KeyboardShortcutTranslationTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Splits/LayoutPresetTests.swift","id":"ENS-LayoutPresetTests","owner":"_docs/09-quality.md","suite":"LayoutPresetTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSPasteboardTests.swift","id":"ENS-NSPasteboardTypeExtensionTests","owner":"_docs/09-quality.md","suite":"NSPasteboardTypeExtensionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSScreenTests.swift","id":"ENS-NSScreenExtensionTests","owner":"_docs/09-quality.md","suite":"NSScreenExtensionTests"}
