@@ -85,6 +85,39 @@ final class HostFixture {
         return await until { parts().count == 2 } ? String(parts()[0]) : nil
     }
 
+    /// Where the pane and its programs stand, for the text of a failure. `login` holds the program that it starts.
+    var state: String {
+        let child = pane.pane?.childPID ?? 0
+        return """
+            closed \(closed), launched \(pane.hasStarted), child \(child), exit \(String(describing: pane.pane?.exitStatus)), \
+            bytes read \(pane.pane?.bytesRead ?? 0), events \(recorder.events), \
+            text \(pane.text(visibleOnly: false).trimmingCharacters(in: .whitespacesAndNewlines).debugDescription), \
+            processes (pid parent group foreground-group state time name) \(Self.processes(under: child))
+            """
+    }
+
+    private static func processes(under root: pid_t) -> [String] {
+        // Every process of the Mac is under 0.
+        guard root > 0 else { return [] }
+        let ps = Process(), pipe = Pipe()
+        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+        ps.arguments = ["-axo", "pid=,ppid=,pgid=,tpgid=,stat=,time=,ucomm="]
+        ps.standardOutput = pipe
+        do { try ps.run() } catch { return ["ps failed: \(error)"] }
+        let list = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        var rows: [Substring: String] = [:], children: [Substring: [Substring]] = [:]
+        for fields in list.split(separator: "\n").map({ $0.split(separator: " ") }) where fields.count > 6 {
+            rows[fields[0]] = fields.joined(separator: " ")
+            children[fields[1], default: []].append(fields[0])
+        }
+        var family = [Substring("\(root)")], next = 0
+        while next < family.count {
+            family += children[family[next]] ?? []
+            next += 1
+        }
+        return family.compactMap { rows[$0] }
+    }
+
     func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
         let end = ContinuousClock.now + timeout
         while !condition() {

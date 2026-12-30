@@ -23,8 +23,28 @@ struct HostLaunchSettingsTests {
 
     private func output(_ host: HostFixture) async -> String {
         host.pane.start()
-        #expect(await host.until { host.closed == [true] })
+        let hasClosed = await host.until { host.closed == [true] }
+        #expect(hasClosed, "\(host.state)")
         return host.pane.text(visibleOnly: false)
+    }
+
+    /// A pane that neither closes nor shows text says whether its program ran, and which process holds it.
+    @Test func theStateOfAPaneNamesTheProgramThatHoldsIt() async throws {
+        let held = try host("command = /bin/sleep 60\n")
+        defer { held.pane.close() }
+        held.pane.start()
+        #expect(await held.until { held.state.contains(" sleep\"") })
+        let child = try #require(held.pane.pane?.childPID)
+        #expect(held.state.contains("closed [], launched true, child \(child), exit nil"))
+        #expect(held.state.contains(/"\d+ \d+ \d+ \d+ \S+ \S+ login"/))
+
+        let slow = SlowStart(.spawning), unborn = try host("command = /bin/echo ran\n")
+        defer { slow.finish(); unborn.pane.close() }
+        slow.hold(unborn)
+        unborn.pane.start()
+        try #require(await unborn.until { slow.isWaiting })
+        #expect(unborn.state.contains("launched false, child 0, exit nil, bytes read 0"))
+        #expect(unborn.state.hasSuffix("name) []"))
     }
 
     @Test func aNewPaneStartsAsConfigured() async throws {
