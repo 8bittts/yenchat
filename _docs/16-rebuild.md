@@ -1814,6 +1814,10 @@ zmx is the session daemon in the bundle, and it compiles its own copy of the ter
 `tests/476` proves which files the id covers, and `tests/119` fails when the recorded id is not the id of the tree.
 
 `68` classifies the engine that each executable of a bundle links.
+It reads the embedder functions from `host-surface` and the public VT functions from `yen-vt/vt-inputs.json`.
+The vendor step records the declarations from the signed macOS headers.
+The replay and static build check the list against those headers.
+`53` checks the tracked host project, while `54` verifies the library used by the build.
 It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, a zmx that holds the prepared engine, and an engine in any other file.
 `08` runs it on each candidate as the gate `linked-engines`, with `--built <YEN.app>` for the app before the strip, because the names in its executable say which engine it links.
 Before reading symbols from a separate build, require one nonzero arm64 UUID in each app executable and check that they match.

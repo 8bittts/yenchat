@@ -35,7 +35,11 @@ import {
 	surfaceBump,
 	surfacePaths,
 } from "./rebuild/lib/host-surface";
-import { assertCopy, headerDigest } from "./rebuild/lib/vt-inputs";
+import {
+	assertCopy,
+	headerDigest,
+	headerFunctions,
+} from "./rebuild/lib/vt-inputs";
 
 const ROOT = join(import.meta.dir, "..");
 const PIN = join(ROOT, "yen-vt/vt-inputs.json");
@@ -261,6 +265,7 @@ function update(version: string) {
 			macos: {
 				library: digest(join(mac, "libghostty-vt.a")),
 				headers: headerDigest(join(mac, "Headers")),
+				functions: headerFunctions(join(mac, "Headers")),
 			},
 		};
 		const next = join(scratch, "pin.json");

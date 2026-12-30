@@ -31,22 +31,34 @@ import {
 	roleOf,
 	type Surfaces,
 } from "./lib/linked-engines";
+import { vtPin } from "./lib/vt-pin";
 
-/** The released functions and the embedder functions, from upstream's headers at the pin (`host-surface`). */
+/** The engine and the released library have independent pins. */
 export function surfaces(root: string = REPO_ROOT): Surfaces {
 	const rows = setRows(root, "host-surface");
-	const names = (kind: string) =>
-		rows.filter((r) => r.kind === kind).map((r) => String(r.name));
-	const released = new Set(names("vt-function"));
+	const { functions } = vtPin(root).macos;
+	if (
+		!Array.isArray(functions) ||
+		!functions.length ||
+		functions.some(
+			(name, i) =>
+				typeof name !== "string" ||
+				!/^ghostty_[a-z0-9_]+$/.test(name) ||
+				(i > 0 && name <= (functions[i - 1] as string)),
+		)
+	)
+		throw new Error("Invalid released function list");
+	const released = new Set<string>(functions);
 	const embedder = embedderNames(
-		names("app-function").map((name) => ({
-			name,
-			mirror_name: name.replace(/^ghostty_/, "yen_"),
-		})),
+		rows
+			.filter((r) => r.kind === "app-function")
+			.map(({ name }) => ({
+				name: String(name),
+				mirror_name: String(name).replace(/^ghostty_/, "yen_"),
+			})),
 		released,
 	);
-	if (released.size === 0 || embedder.size === 0)
-		throw new Error("host-surface has no functions");
+	if (embedder.size === 0) throw new Error("host-surface has no functions");
 	return { embedder, released };
 }
 

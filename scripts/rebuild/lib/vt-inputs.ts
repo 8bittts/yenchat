@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
+import { extractFunctions } from "./host-surface";
 
 export function assertCopy(root: string) {
 	assert(lstatSync(root).isDirectory(), "Linked or invalid VT source root");
@@ -75,4 +76,16 @@ export function headerDigest(base: string) {
 			.update(`${path}\0`)
 			.update(Buffer.from(sha256(readFileSync(join(base, path))), "hex"));
 	return hash.digest("hex");
+}
+
+export function headerFunctions(base: string) {
+	const names = new Set<string>();
+	for (const file of inventory(join(base, "ghostty"))) {
+		if (!file.endsWith(".h")) continue;
+		const text = readFileSync(join(base, "ghostty", file), "utf8");
+		for (const item of extractFunctions(text, "vt-function", file, true))
+			names.add(item.name);
+	}
+	assert(names.size > 0, "No public functions in the released headers");
+	return [...names].sort();
 }

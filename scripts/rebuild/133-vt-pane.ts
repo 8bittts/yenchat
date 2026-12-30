@@ -234,6 +234,8 @@ function paneInputs() {
 			...[
 				"host",
 				"vt-inputs",
+				"host-surface",
+				"host-git",
 				"vt-debug",
 				"vt-coexist",
 				"vt-comparison",

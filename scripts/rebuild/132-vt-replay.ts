@@ -32,6 +32,7 @@ import {
 	fixtureDigest,
 	frameworkFiles,
 	headerDigest,
+	headerFunctions,
 	verifyInput,
 } from "./lib/vt-inputs";
 
@@ -48,7 +49,7 @@ const pin = JSON.parse(readFileSync(pinPath, "utf8")) as {
 	publicKey: string;
 	signed: Record<string, { sha256: string; signature: string }>;
 	source: Record<string, string>;
-	macos: { library: string; headers: string };
+	macos: { library: string; headers: string; functions: string[] };
 };
 assert.match(pin.version, /^\d+\.\d+\.\d+$/);
 const archive = `ghostty-vt-${pin.version}.xcframework.zip`;
@@ -158,6 +159,7 @@ function intake(root: string, input: string, { release }: Harness) {
 	const lib = join(mac, "libghostty-vt.a");
 	assert.equal(digest(lib), pin.macos.library);
 	assert.equal(headerDigest(headers), pin.macos.headers);
+	assert.deepEqual(headerFunctions(headers), pin.macos.functions);
 	return { xc, headers, lib, facts, sums: digest(sums), zip: digest(zip) };
 }
 const driverPatch = join(import.meta.dir, "lib/vt-driver.patch");
@@ -456,9 +458,14 @@ export function comparisonInputs(release: string, mirror: string[]) {
 	const runner = [
 		import.meta.path,
 		pinPath,
-		...["vt-comparison", "vt-inputs", "host", "vt-cell-probe"].map((name) =>
-			lib(`${name}.ts`),
-		),
+		...[
+			"vt-comparison",
+			"vt-inputs",
+			"host-surface",
+			"host-git",
+			"host",
+			"vt-cell-probe",
+		].map((name) => lib(`${name}.ts`)),
 		patch,
 		driverPatch,
 		join(REPO_ROOT, "scripts/lib/rebuild-data.ts"),

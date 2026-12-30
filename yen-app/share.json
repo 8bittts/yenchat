@@ -6328,7 +6328,7 @@
 		"scripts/lib/engine-prep/patches/nushell-data-path.new": "65f229f8a15ca2209c68f6d4fc52950aba618e2e58353832cea66f811d9a0742",
 		"scripts/lib/engine-prep/patches/nushell-data-path.old": "b8d620c28c7489d06a0670f03b0c8edcdfee442fc064431086f0043493a5173c",
 		"yen-vt/Sources/YenVT/CLITerminfo.swift": "853720999fce16de226f455f1fcfedea134ad01bb297521b00b81f3bc169e5b6",
-		"yen-vt/vt-inputs.json": "e05981e1232908d5cac623165eef0d8137e1397e37eb0c4bb135cfd1dd38dca1"
+		"yen-vt/vt-inputs.json": "a00718da9938b70b00331d432eb7cc510f93db32b90a78fcccf64a2b43a2c7db"
 	},
 	"themes": {
 		"archive": "https://deps.files.ghostty.org/ghostty-themes-release-20261204-190047-9ad0646.tgz",

@@ -18,7 +18,7 @@ export interface VTPin {
 	version: string;
 	publicKey: string;
 	signed: Record<string, { sha256: string; signature: string }>;
-	macos: { library: string; headers: string };
+	macos: { library: string; headers: string; functions: string[] };
 }
 
 export const vtPin = (root = REPO_ROOT): VTPin =>

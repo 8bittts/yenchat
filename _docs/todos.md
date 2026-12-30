@@ -49,16 +49,15 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 8 slices, and this table is the only count of it.
+The work left is these 7 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Close a line only after review, verification and integration on `rebuild`.
 
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
-| 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
 | 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 8](#phases) | now |
-| 10 | Direct panes become the default | [Phase 9](#phases) | after 8 and 9 |
+| 10 | Direct panes become the default | [Phase 9](#phases) | after 9 |
 | 11 | The engine and everything that only it needed go | [Phase 9](#phases) | after 10 |
 | 12 | Line-by-line read and the second, independent audit | [Final audits](#final-audits) | after 11 |
 | 13 | Design round, finished pages and new screenshots | [Final audits](#final-audits), [Public surfaces](#public-surfaces-and-documentation) | after 11 |
@@ -70,7 +69,6 @@ Slice 14 repeats the comparison and both pane runs on that release.
 
 #### Order
 
-Slices 8 and 9 run at the same time.
 Land reviewed commits in batches, and run the full gates once for each batch.
 Keep the engine as the default until slice 10.
 Run the automated checks on the signed build before the hands-on session.
@@ -250,7 +248,6 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Repeat crash comparisons in an isolated guest.
   Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
   Reject new private reports and keep ambiguous or missing evidence open.
-- [ ] Slice 8: a failed read of a process counts as no open terminal in the app tests; make it stop the run.
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
@@ -263,8 +260,6 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Slice 14: run [`146-app-actions`](16-rebuild.md#build-without-the-engine) on the signed app for `169`, `GFB-cli.boo`, `GFB-cli.crash-report`, `GFB-cli.show-config` and family 22.
   Record the 3 rows again with `20 --yen-app`.
   For family 25, find the function of a crash with `atos` and the archived dSYM.
-- [ ] Before direct panes become the default, take the function list of `68` from the pinned release while retaining checks for the engine until removal: its list comes from the engine and lacks 9 functions of the library, 2 of them public.
-  `54`, `86`, `87` and `88` verify the release already; decide whether `53`, which reads nothing of it, needs to.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.

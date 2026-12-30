@@ -65,7 +65,11 @@ beforeEach(() => {
 		version: "9.9.9",
 		publicKey: "",
 		signed: { [ZIP]: { sha256: digest, signature: "" } },
-		macos: { library: sha256("archive\n"), headers: "" },
+		macos: {
+			library: sha256("archive\n"),
+			headers: "",
+			functions: ["ghostty_example"],
+		},
 	};
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));

@@ -15,7 +15,12 @@ import {
 	type Surfaces,
 } from "./linked-engines";
 import { vtConditions } from "./vt-debug";
-import { assertCopy, headerDigest, verifyInput } from "./vt-inputs";
+import {
+	assertCopy,
+	headerDigest,
+	headerFunctions,
+	verifyInput,
+} from "./vt-inputs";
 import { releaseZip, SLICE, type VTPin, vtPin } from "./vt-pin";
 
 /** The one framework that the app ships. */
@@ -53,6 +58,10 @@ export function releaseSlice(pin: VTPin, work: string): string {
 	assertCopy(slice);
 	verifyInput(join(slice, "libghostty-vt.a"), pin.macos.library);
 	assert.equal(headerDigest(join(slice, "Headers")), pin.macos.headers);
+	assert.deepEqual(
+		headerFunctions(join(slice, "Headers")),
+		pin.macos.functions,
+	);
 	return slice;
 }
 
