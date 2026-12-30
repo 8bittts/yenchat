@@ -227,8 +227,14 @@ describe("the direct pane runner", () => {
 	});
 
 	test("a suite that leaves a terminal open fails, and so does one that does not say", () => {
+		for (const name of ["DirectSessionTests", "DirectWindowTests"]) {
+			const only = `^AppTests\\.${name}/`;
+			expect(() => run(complete, only, "Open terminals: 2")).toThrow(
+				`${name} left 2 terminals open`,
+			);
+		}
 		expect(() => run(complete, undefined, "Open terminals: 2")).toThrow(
-			"DirectSessionTests left 2 terminals open",
+			"left 2 terminals open",
 		);
 		expect(() => run(complete, undefined, "")).toThrow("Open terminals");
 	});
