@@ -156,6 +156,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     25.4 of the 30.6 are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps.
     Rows of one repeated character cost 4.0 against 5.6.
 
+  - [ ] Slice 9: explain the time from the last write to its frame before the session.
+    Two smoke runs on a busy Mac gave 6.0 and 9.7 ms for a direct pane against 1.5 and 3.5 in the engine, but the tool times the two sides differently and can only show the direct pane too slow.
+    Make the final picture of a direct frame readable first, then time each step.
+  - [ ] Slice 9: a pane that closes some milliseconds after a split takes the keys from the new pane.
+
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
@@ -209,6 +214,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Open a window of an app built with the [engine tree absent](16-rebuild.md#build-without-the-engine) in that guest run, with the default configuration: its first start had the window turned off and showed only the menus, so no pane of it has been seen.
   - [ ] Slice 11: the [theme review](02-design-system.md#upstream-theme-review) takes the package hash of the current themes from the engine tree; give it another verified source.
     Keep the question about every changed collection and the check of the direct pin.
+  - [ ] Slice 11: decide what replaces the Ghostty route of the vendor phase in `/update-yen`: the library route alone, or that route plus a read of Ghostty's changes in an upstream clone without the mirror.
+    [The security rules](04-security.md) say that the audit reads both projects.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
@@ -244,6 +251,11 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Repeat crash comparisons in an isolated guest.
   Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
   Reject new private reports and keep ambiguous or missing evidence open.
+- [ ] Slice 8: give the lost folder of a split its two missing tests, for a window and for a tab that are opened before the first program runs, and see each one fail once.
+- [ ] Slice 8: run `TerminalViewContainerTests` in the app test tool, which leaves it out of its list, and make the tool refuse a suite that is missing from that list.
+- [ ] Slice 8: a failed read of a process counts as no open terminal in the app tests; make it stop the run.
+- [ ] Slice 8: a split that is closed before its program runs does not come back with Undo in a direct pane, and in an engine pane it does.
+  Bring it back, or record the difference on purpose.
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
@@ -253,7 +265,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Slice 9: 1 of the 25 test families due before direct panes become the default still lacks a part:
   - speed and memory: every number against stock Ghostty.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
-- [ ] Before direct panes become the default, adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
+- [ ] Before direct panes become the default, take the function list of `68` from the pinned release while retaining checks for the engine until removal: its list comes from the engine and lacks 9 functions of the library, 2 of them public.
+  `54`, `86`, `87` and `88` verify the release already; decide whether `53`, which reads nothing of it, needs to.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
@@ -280,6 +293,21 @@ The operator asked for these audits before `2.000` ships ([Decisions](00-foundat
 This work makes YEN worse if a refactor changes what a user sees or loses without a test that would notice, or if a cleanup of an inherited file makes the next engine bump harder to merge.
 
 - [ ] After phase 9, read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
+  A first read has begun, because this code stays when the engine goes; the lines of phase 9 are read again afterward.
+  Each fault below was seen in a run and needs its fix on `rebuild`:
+  - [ ] Copying text that looks like a color name of the HTML export ends the app.
+  - [ ] A new pane ignores `image-storage-limit` until the settings are reloaded.
+  - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
+  - [ ] The time to read key bindings grows with the square of their number, so a theme with thousands of them holds the launch.
+
+  Each of these comes from reading only; write a failing test first, or drop it:
+  - [ ] An image placement of extreme size, a pane wider than 16384 pixels, a line style at a tiny font size, or an extreme number in a key sequence of a `+action` ends the app or stops its drawing.
+  - [ ] A folder that a program reports with a null byte in its name keeps a new split or tab from opening.
+  - [ ] A flood of bells, titles or folder reports fills the main queue without a limit.
+  - [ ] A `+action` ends with 0 when its output cannot be written.
+  - [ ] `+edit-config` leaves some characters of the folder name to the shell.
+  - [ ] Two hosts that are added to the SSH cache at once lose one of them.
+  - [ ] A pointer over a link in a prompt colors the padding, an inverse full block has another color than in the engine, and the cursor shows no lock at a password prompt.
 - [ ] After phase 9, **finish the second, independent audit of `2.000`**: fresh reviewers read every change made since the first audit, the whole new backend included, and each finding closes before the build.
   A reviewer reads only code that it did not write.
   Check [the agreed removals](00-foundation.md#decisions) against `tests/fixtures/removed-names.ts` and the final bundle.
