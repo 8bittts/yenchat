@@ -76,7 +76,10 @@ private extension YEN {
 
 /// Keys that no pane takes: YEN's own answer beside the engine's, for each key of a Mac keyboard.
 @MainActor
-struct AppKeysTests {
+struct AppKeysTests: DirectAppTests {
+    let app: YEN.App
+
+    init() throws { app = try Self.testedApp() }
 
     private static let modifiers: [CGEventFlags] = (0..<32).map { bits in
         [CGEventFlags.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskAlphaShift].enumerated()
@@ -155,6 +158,130 @@ struct AppKeysTests {
     @Test(arguments: ["super+key_j=redo", "global:super+key_j=undo", "super+key_j=undo\nchain=redo", "super+key_k=undo"])
     func theComparisonFindsOneKeyThatDiffers(_ own: String) throws {
         #expect(try compare("clear\nsuper+key_j=undo", own: "clear\n\(own)").differences.isEmpty == false)
+    }
+
+    // MARK: Shortcuts of the app's own menu commands
+
+    private final class Target: NSObject {
+        var ran: [String] = []
+        @objc func run(_ item: NSMenuItem) { ran.append(item.representedObject as? String ?? item.title) }
+    }
+
+    /// The items that the app adds to its menus itself. Each controller does that once.
+    private static let added: [NSMenuItem] = {
+        let menu = NSMenu(), before = NSApp.mainMenu
+        for title in ["File", "View"] {
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = NSMenu(title: title)
+            menu.items.last?.submenu?.addItem(withTitle: "Split Up", action: nil, keyEquivalent: "")
+        }
+        NSApp.mainMenu = menu
+        defer { NSApp.mainMenu = before }
+        LayoutShortcutController.shared.setup()
+        TabSidebarController.shared.setup()
+        ScratchpadController.shared.installScratchpadMenuItem()
+        return menu.items.flatMap { $0.submenu?.items ?? [] }.filter { $0.action != nil }
+    }()
+
+    /// An item of the main menu as its file has it, by the delegate's name for it.
+    private func item(_ outlet: String) throws -> NSMenuItem {
+        let file = URL(fileURLWithPath: #filePath + "/../../../Sources/App/MainMenu.xib").standardizedFileURL
+        let document = try XMLDocument(contentsOf: file)
+        let id = try #require(document.nodes(forXPath: "//outlet[@property='\(outlet)']/@destination").first?.stringValue)
+        let element = try #require(document.nodes(forXPath: "//menuItem[@id='\(id)']").first as? XMLElement)
+        func attribute(_ name: String) -> String { element.attribute(forName: name)?.stringValue ?? "" }
+        let selector = try #require(element.nodes(forXPath: "connections/action/@selector").first?.stringValue)
+        let item = NSMenuItem(title: attribute("title"), action: Selector(selector), keyEquivalent: attribute("keyEquivalent"))
+        if let mask = try element.nodes(forXPath: "modifierMask").first as? XMLElement {
+            let flags: [(String, NSEvent.ModifierFlags)] = [("command", .command), ("shift", .shift), ("option", .option), ("control", .control)]
+            item.keyEquivalentModifierMask = flags.reduce(into: []) { if mask.attribute(forName: $1.0) != nil { $0.insert($1.1) } }
+        }
+        return item
+    }
+
+    /// No engine knows these commands. A pane must leave their keys to the menu, and Option-Space to dictation.
+    @Test(arguments: [true, false]) func eachOwnShortcutRunsItsCommandFromAPane(direct: Bool) async throws {
+        let delegate = try #require(NSApp.delegate as? AppDelegate), target = Target()
+        let menu = NSMenu(), commands = NSMenu(title: "Commands")
+        commands.autoenablesItems = false
+        menu.addItem(withTitle: "Commands", action: nil, keyEquivalent: "").submenu = commands
+        let settings = try item("menuSettings"), browser = try item("menuOpenFileBrowser")
+        for item in Self.added.compactMap({ $0.copy() as? NSMenuItem }) + [settings, browser] {
+            item.representedObject = "\(item.title), \(item.action.map(NSStringFromSelector) ?? "") \(item.tag)"
+            (item.target, item.action) = (target, #selector(Target.run))
+            commands.addItem(item)
+        }
+        let before = NSApp.mainMenu
+        NSApp.mainMenu = menu
+        delegate.setValue(settings, forKey: "menuSettings")
+        // Command-comma is also the engine's key for the configuration file, which must not open in an editor.
+        nonisolated(unsafe) var opened = 0
+        let open: @convention(block) (NSWorkspace, NSArray, NSURL, AnyObject, AnyObject?) -> Void = { _, _, _, _, _ in opened += 1 }
+        let restore = try replace(NSWorkspace.self, Selector(("openURLs:withApplicationAtURL:configuration:completionHandler:")), open)
+        UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
+        defer {
+            NSApp.mainMenu = before
+            delegate.setValue(nil, forKey: "menuSettings")
+            restore()
+            UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey)
+        }
+
+        func load(_ lines: String) throws {
+            try configure(lines)
+            delegate.perform(Selector(("yenConfigDidChange:")), with: Notification(
+                name: .yenConfigDidChange, userInfo: [Notification.Name.YENConfigChangeKey: app.config]))
+        }
+        func key(_ code: CGKeyCode, _ flags: CGEventFlags) throws -> CGEvent {
+            let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+            key.flags = flags
+            return key
+        }
+        try load("")
+        let comma = try #require(NSEvent(cgEvent: try key(0x2B, .maskCommand)))
+        #expect(await until { delegate.yenMenuActionSelector(for: comma) != nil })
+
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sh -c 'stty raw -echo; printf READY; exec cat -v'"
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: .titled, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let pane = YEN.SurfaceView(app, baseConfig: config)
+        window.contentView = pane
+        pane.sizeDidChange(pane.frame.size)
+        #expect((pane.surfaceModel is YEN.DirectSurface) == direct)
+        func shown() -> String { pane.surfaceModel?.contents(visibleOnly: false).components(separatedBy: "READY").last ?? "" }
+        #expect(await until { pane.surfaceModel?.contents(visibleOnly: false).contains("READY") == true })
+        pane.focusDidChange(true)
+
+        let dictation = DictationHotKey(isSpaceDown: { true }, isSecureInputOn: { false })
+        /// The event tap of dictation comes first, then the views of the window, then the menu.
+        func press(_ code: CGKeyCode, _ flags: CGEventFlags) throws -> String? {
+            let key = try key(code, flags), event = try #require(NSEvent(cgEvent: key))
+            target.ran = []
+            if dictation.consumes(.keyDown, key) { return "dictation" }
+            if pane.performKeyEquivalent(with: event) { return target.ran.first ?? "pane" }
+            return menu.performKeyEquivalent(with: event) ? target.ran.first : nil
+        }
+        let digits: [CGKeyCode] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19, 0x1D]
+        #expect(LayoutTemplate.allCases.count == digits.count)
+        for (index, code) in digits.enumerated() {
+            #expect(try press(code, [.maskCommand, .maskAlternate])
+                == "\(LayoutTemplate.allCases[index].displayName), applyLayoutAction: \(index)")
+        }
+        let shifted: CGEventFlags = [.maskCommand, .maskShift]
+        #expect(try press(0x2B, .maskCommand) == "Settings…, showSettings: 0")
+        #expect(try press(0x0B, shifted) == "Toggle Tab Sidebar, toggleAction: 0")
+        #expect(try press(0x26, shifted) == "Toggle Scratchpad, toggleAction: 0")
+        #expect(try press(0x1F, shifted) == "Open File Browser, showFileBrowser: 0")
+        #expect(try press(0x31, .maskAlternate) == "dictation")
+        #expect(opened == 0)
+        // The program got none of the keys.
+        pane.surfaceModel?.sendText("end")
+        #expect(await until { shown().contains("end") })
+        #expect(shown().trimmingCharacters(in: .whitespacesAndNewlines) == "end")
+
+        // The control: a key that the file binds stays with the pane.
+        try load("keybind = super+shift+o=ignore")
+        #expect(await until { (try? press(0x1F, shifted)) == "pane" })
+        window.contentView = nil
     }
 }
 #endif

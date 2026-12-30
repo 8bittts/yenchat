@@ -1,20 +1,24 @@
 import Foundation
 @testable import YEN
-@testable import YENKit
 
-class TemporaryConfig: YEN.Config {
-    let temporaryFile: URL
-
-    init(_ configText: String) throws {
-        let temporaryFile = FileManager.default.temporaryDirectory
+/// The app's configuration from these lines alone, read as the app reads its own file.
+@MainActor
+final class TemporaryConfig: YEN.Config {
+    convenience init(_ configText: String) throws {
+        let file = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("yen")
-        try configText.write(to: temporaryFile, atomically: true, encoding: .utf8)
-        self.temporaryFile = temporaryFile
-        super.init(config: Self.loadConfig(at: temporaryFile.path(), finalize: true))
+        try configText.write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        self.init(at: file.path)
     }
 
-    deinit {
-        try? FileManager.default.removeItem(at: temporaryFile)
+    /// What the app shows in its window of configuration errors.
+    var shownErrors: [String] {
+        #if YEN_VT_DEBUG
+        allErrors
+        #else
+        errors
+        #endif
     }
 }

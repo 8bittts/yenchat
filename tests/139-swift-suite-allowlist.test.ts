@@ -130,10 +130,12 @@ describe("Swift suite allowlist drift", () => {
 			),
 		);
 		expect(direct.length).toBeGreaterThan(0);
-		expect(
-			[...SUITES, HELPERS].map((path) => path.split("/Tests/")[1]).sort(),
-		).toEqual(direct.sort());
-		expect(readFileSync(HELPERS, "utf8")).not.toMatch(/@Test\b/);
+		const taken = [...SUITES, ...HELPERS].map(
+			(path) => path.split("/Tests/")[1],
+		);
+		expect(direct.filter((path) => !taken.includes(path))).toEqual([]);
+		for (const file of HELPERS)
+			expect(readFileSync(file, "utf8")).not.toMatch(/@Test\b/);
 	});
 });
 

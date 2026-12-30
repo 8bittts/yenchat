@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 @testable import YEN
 
+@MainActor
 struct TerminalCommandPalettePresentationTests {
     @Test func emptyQueryKeepsLauncherActions() {
         let actions = [

@@ -29,6 +29,10 @@ import { type DebugLink, vtConditions } from "./lib/vt-debug";
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 export const SUITES = [
+	"Tests/App/AppMenuShortcutControllerTests.swift",
+	"Tests/Ghostty/ConfigTests.swift",
+	"Tests/Ghostty/KeyboardShortcutTranslationTests.swift",
+	"Tests/Settings/TerminalCommandPalettePresentationTests.swift",
 	"Tests/Terminal/AppKeysTests.swift",
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
@@ -36,7 +40,10 @@ export const SUITES = [
 	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
 /** What the suites share. */
-export const HELPERS = join(OVERLAYS, "Tests/Terminal/DirectAppTests.swift");
+export const HELPERS = [
+	"Tests/Helpers/TemporaryConfig.swift",
+	"Tests/Terminal/DirectAppTests.swift",
+].map((path) => join(OVERLAYS, path));
 const FEATURES = [
 	"DisableOutwardActorInference",
 	"GlobalActorIsolatedTypesUsability",
@@ -184,7 +191,7 @@ async function build(root: string, link: DebugLink) {
 			"Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
 		),
 		...SUITES,
-		HELPERS,
+		...HELPERS,
 		join(root, "main.swift"),
 		"objc.o",
 		join(root, "engine/macos-arm64/libyen-internal.a"),
