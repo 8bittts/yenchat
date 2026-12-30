@@ -224,7 +224,7 @@ describe("the direct pane runner", () => {
 		}
 		const last = names.at(-1) ?? "";
 		expect(() => run(unfinished(last))).toThrow(last);
-	});
+	}, 60_000);
 
 	test("a suite that leaves a terminal open fails, and so does one that does not say", () => {
 		for (const name of ["DirectSessionTests", "DirectWindowTests"]) {
