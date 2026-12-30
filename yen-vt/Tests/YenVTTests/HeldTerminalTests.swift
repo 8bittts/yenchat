@@ -50,20 +50,14 @@ struct HeldTerminalTests {
     /// proc_exit, bsd/vfs/vfs_subr.c vn_revoke). The next pane gets the number as soon as nothing has the old one open.
     @Test(arguments: [
         // The leader has the terminal open, and its output is unread.
-        ("/bin/cat input; : > written; exec /bin/sleep 30", true),
+        "/bin/cat input; : > written; exec /bin/sleep 30",
         // It has closed its terminal, as it does first when it ends, so only the pane can keep the number.
-        ("/bin/cat input; : > written; exec /bin/sleep 30 <&- >&- 2>&-", true),
-        (": > written; exec /bin/sleep 30 <&- >&- 2>&-", true),
-        (": > written; exec /bin/sleep 30 <&- >&- 2>&-", false),
+        "/bin/cat input; : > written; exec /bin/sleep 30 <&- >&- 2>&-",
+        ": > written; exec /bin/sleep 30 <&- >&- 2>&-",
     ])
-    func theNextPaneKeepsItsTerminalWhenTheChildOfAClosedOneEnds(script: String, opens: Bool) throws {
+    func theNextPaneKeepsItsTerminalWhenTheChildOfAClosedOneEnds(script: String) throws {
         let stall = try StalledTerminal(
-            bytes: 48_000, script: "trap '' HUP; tty > before; \(script)",
-            openChildSide: { master in
-                if opens { return yen_vt_pty_open_child_side(master) }
-                errno = EMFILE
-                return -1
-            })
+            bytes: 48_000, script: "trap '' HUP; tty > before; \(script)")
         defer { stall.finish() }
         let closed = DispatchSemaphore(value: 0)
         try stall.whileStalled {

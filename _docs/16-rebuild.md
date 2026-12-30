@@ -744,12 +744,11 @@ It closes that descriptor when nothing is left to read, because the output canno
 Darwin also keeps an exiting child from being reaped until its terminal drains.
 A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.
 
-A pane that closes opens a child-side descriptor too, and keeps it until its child is reaped.
-An ending session leader waits for unread output and then takes away every terminal with its number, so a pane that got the number too early lost its terminal.
-When no descriptor can be opened, the pane keeps its own end instead and the hangup comes from `terminate`.
-`terminate` throws unread output away, so a child's end never waits for the parser, and it sends SIGKILL after its grace.
-A stopped child or a job that lives on therefore cannot hold a number for long.
-Only a program that YEN may not end, such as one of another user, can hold it until it ends by itself.
+A pane that closes keeps its own end of the terminal until its child is reaped, in the same order as Ghostty.
+An ending session leader takes away every terminal with its number, so a pane that got the number too early lost its terminal.
+`terminate` hangs up the child's group and throws unread output away, so a child's end never waits for the parser.
+After its grace it sends SIGKILL, so a stopped child or one that ignores the hangup cannot keep a terminal.
+If the child belongs to another user and refuses the signal, the pane closes its end first, which hangs it up.
 As in the engine, a reader that itself does not run in those 0.6 seconds can lose at most the last 1 KiB.
 The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
 Parsing starts only after the pane wires the reply path.

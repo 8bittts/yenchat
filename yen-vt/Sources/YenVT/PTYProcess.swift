@@ -98,7 +98,6 @@ private final class OutputWindow: @unchecked Sendable {
     private let descriptor: Descriptor
     /// The descriptor stays open until everything in it has left.
     private let users: DispatchGroup
-    private let childIsGone: DispatchGroup
     private weak var process: PTYProcess?
     private let consume: @Sendable (UnsafeRawBufferPointer) -> Void
     private let openChildSide: @Sendable (Int32) -> Int32
@@ -108,13 +107,11 @@ private final class OutputWindow: @unchecked Sendable {
     private var parsing = 0
     private var childSide: Descriptor?
     private var opening = false
-    private var closing = false
-    private var keepsMaster = false
     private var failed = false
     private var checksExit = false
 
     init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue,
-         descriptor: Descriptor, users: DispatchGroup, childIsGone: DispatchGroup, process: PTYProcess,
+         descriptor: Descriptor, users: DispatchGroup, process: PTYProcess,
          openChildSide: @escaping @Sendable (Int32) -> Int32, onFailure: @escaping @Sendable (String) -> Void,
          consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
         self.parser = parser
@@ -122,7 +119,6 @@ private final class OutputWindow: @unchecked Sendable {
         self.reader = reader
         self.descriptor = descriptor
         self.users = users
-        self.childIsGone = childIsGone
         self.process = process
         self.openChildSide = openChildSide
         self.onFailure = onFailure
@@ -164,22 +160,19 @@ private final class OutputWindow: @unchecked Sendable {
     // If that close already waits for its output, the open waits for the close,
     // so the reader must go on reading and no lock may be held.
     private func holdChildSide() {
-        guard childSide == nil, !opening, closing || !source.isCancelled else { return }
+        guard childSide == nil, !opening, !source.isCancelled else { return }
         opening = true
         users.enter()
         DispatchQueue.global().async { [self] in
             let fd = openChildSide(descriptor.number), code = errno
-            reader.async { [self] in
-                opened(fd, code)
-                users.leave()
-            }
+            users.leave()
+            reader.async { [self] in opened(fd, code) }
         }
     }
 
     private func opened(_ fd: Int32, _ code: Int32) {
         opening = false
         guard fd >= 0 else {
-            if closing { return keepMaster() }
             // The next read tries again, and one report is enough.
             if !failed { onFailure("Cannot hold the terminal of a busy program: errno \(code)") }
             failed = true
@@ -193,37 +186,12 @@ private final class OutputWindow: @unchecked Sendable {
         }
     }
 
-    /// The pane closes. An ending session leader waits for unread output and then takes away every terminal with the
-    /// number of its own (xnu bsd/kern/kern_exit.c, vfs_subr.c vn_revoke), so the next pane must not get that number
-    /// until the child is gone. The master must close at once to hang up the terminal, so a child side keeps the number.
-    func keepNumber() {
-        closing = true
-        holdChildSide()
-    }
-
-    /// Without a child side only the master keeps the number.
-    private func keepMaster() {
-        keepsMaster = true
-        users.enter()
-        childIsGone.notify(queue: reader) { [self] in letGoOfMaster() }
-    }
-
-    func letGoOfMaster() {
-        guard keepsMaster else { return }
-        keepsMaster = false
-        users.leave()
-    }
-
     /// Without ours the output can end. Closing the last one waits for unread
-    /// output, so it must not hold up the reader. After a close it keeps the number.
+    /// output, so it must not hold up the reader.
     func releaseChildSide() {
         guard let held = childSide else { return }
         childSide = nil
-        if closing || source.isCancelled {
-            childIsGone.notify(queue: .global()) { held.close() }
-        } else {
-            DispatchQueue.global().async { held.close() }
-        }
+        DispatchQueue.global().async { held.close() }
     }
 
     // An exiting child waits for its terminal to drain, so its status would wait
@@ -301,8 +269,11 @@ final class PTYProcess: @unchecked Sendable {
     /// cancel handler, and entered while the child side is being opened. The descriptor closes only when the group is
     /// empty: closed earlier, a handler that is still running could use a
     /// number the kernel has given to another pane (dispatch_source_create(3)).
+    /// The child is in it too, as the reference closes its terminal after the child (src/termio/Exec.zig threadExit).
+    /// An ending session leader takes away every terminal with the number of its own (xnu bsd/kern/kern_exit.c,
+    /// vfs_subr.c vn_revoke), so the next pane must not get that number before.
     private let sources = DispatchGroup()
-    private let childIsGone = DispatchGroup()
+    private var waitsForChild = true
     private let onOutput: @Sendable (UnsafeRawBufferPointer) -> Void
     private let onEnd: @Sendable () -> Void
     private let openChildSide: @Sendable (Int32) -> Int32
@@ -382,7 +353,7 @@ final class PTYProcess: @unchecked Sendable {
         self.openChildSide = openChildSide
         self.onFailure = onFailure
         let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
-        childIsGone.enter()
+        sources.enter()
         exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: exitQueue)
         // The reader must be registered independently of the host wiring the reply path.
         delivery.suspend()
@@ -409,7 +380,7 @@ final class PTYProcess: @unchecked Sendable {
     deinit {
         exitSource.cancel()
         releaseChildSide()
-        if exit == nil { childIsGone.leave() }
+        stopWaitingForChild()
         if !delivering { delivery.resume() }
         // A pane always terminates first; this covers a process dropped
         // without it. Nothing else can reach the sources by now.
@@ -456,7 +427,7 @@ final class PTYProcess: @unchecked Sendable {
             writer.signal(start: self?.isClosed == false && mayLaunch())
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
-                                  descriptor: descriptor, users: sources, childIsGone: childIsGone, process: self,
+                                  descriptor: descriptor, users: sources, process: self,
                                   openChildSide: openChildSide, onFailure: onFailure, consume: onOutput)
         source.setEventHandler { window.readAvailable() }
         sources.enter()
@@ -677,10 +648,18 @@ final class PTYProcess: @unchecked Sendable {
         exitStatus = result
         lock.unlock()
         reapLock.unlock()
-        childIsGone.leave()
+        stopWaitingForChild()
         exitSource.cancel()
         onExit(result)
         return result
+    }
+
+    private func stopWaitingForChild() {
+        lock.lock()
+        let waited = waitsForChild
+        waitsForChild = false
+        lock.unlock()
+        if waited { sources.leave() }
     }
 
     /// Close the descriptor once every dispatch source on it has finished
@@ -712,13 +691,6 @@ final class PTYProcess: @unchecked Sendable {
         lock.unlock()
         if !wasClosed {
             startReading()
-            if exit == nil {
-                sources.enter()
-                readQueue.async { [window, sources] in
-                    window?.keepNumber()
-                    sources.leave()
-                }
-            }
             reader?.cancel()
             releaseChildSide()
             writeQueue.sync {
@@ -742,8 +714,8 @@ final class PTYProcess: @unchecked Sendable {
                 switch send(SIGKILL) {
                 case 0: break
                 case ESRCH: return exit
-                // Another user's program: only the hangup of the terminal can end it.
-                default: readQueue.async { [window] in window?.letGoOfMaster() }
+                // Another user's program: only the end of its terminal can end it.
+                default: stopWaitingForChild()
                 }
             }
             usleep(10_000)
