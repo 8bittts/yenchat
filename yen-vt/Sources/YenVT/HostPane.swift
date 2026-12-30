@@ -259,7 +259,12 @@ public final class HostPane {
         view.setFrameSize(size)
         startIfLaidOut()
         content?.setFrameSize(size)
-        return pane.map { ($0.geometry.cols, $0.geometry.rows) }
+        return gridSize
+    }
+
+    public var gridSize: (columns: UInt16, rows: UInt16)? {
+        guard let grid = pane?.geometry else { return nil }
+        return (grid.cols, grid.rows)
     }
 
     public func setFocused(_ focused: Bool) {

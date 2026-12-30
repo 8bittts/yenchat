@@ -28,6 +28,11 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .cellSize(let width, let height):
             view.cellSize = view.convertFromBacking(NSSize(width: Int(width), height: Int(height)))
             if let size = host.configuredSize { view.initialSize = size }
+            // Changing the font can resize the terminal without resizing its view.
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let view, view.surfaceModel === self, let grid = host.gridSize else { return }
+                view.surfaceSize = TerminalGridSize(columns: grid.columns, rows: grid.rows)
+            }
         case .resizeWindow(let width, let height):
             _ = (controller as? TerminalController)?
                 .resizeWindow(view, to: NSSize(width: Int(width), height: Int(height)))

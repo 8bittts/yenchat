@@ -88,10 +88,10 @@ private extension Pane {
             try core.applyTheme(settings.theme)
             try core.applyImageStorageLimit(UInt64(settings.values.imageStorageLimit))
             try effects.apply(ProgramSettings(settings.values), to: core)
+            let changed = effects.colorScheme != scheme
             effects.colorScheme = scheme
             effects.enquiryReply = ReplyBytes(settings.values.enquiryResponse.string)
-            // A program that asked for reports learns that its colors can have changed.
-            if try mode(2031) { reply(try schemeReport(scheme)) }
+            if changed, try mode(2031) { reply(try schemeReport(scheme)) }
         }
         display.request()
     }
