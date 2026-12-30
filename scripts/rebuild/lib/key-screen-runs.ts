@@ -90,17 +90,22 @@ export function trialIds(ledger: string, count: number): number[] {
 	});
 }
 
-/** The program of the pane. It outlives the target, so the last frame stays. */
+function completionFile(out: string, trial: number): string {
+	return join(out, `observed-${trial}`);
+}
+
+/** The pane must stay open after the target has restored the terminal. */
 export function targetScript(
 	tool: string,
 	out: string,
 	delay: number,
 	trial: number,
+	keys = KEYS,
 ): string {
 	for (const path of [tool, out])
 		if (path.includes("'")) throw new Error(`${path} holds a quote`);
 	return [
-		`'${tool}' target ${delay} ${trial}`,
+		`YEN_MARKER_COUNT=${keys} YEN_MARKER_DONE='${completionFile(out, trial)}' '${tool}' target ${delay} ${trial}`,
 		`echo $? > '${join(out, "target-exit")}'`,
 		"exec /bin/sleep 120",
 		"",
@@ -125,17 +130,32 @@ export interface ScreenReceipt {
 	samples: { index: number; posted: number; displayed: number }[];
 }
 
+type KeyPlan = { trial: number; keys: number; delay: number };
+
+function checkReceipt(receipt: ScreenReceipt, plan: KeyPlan): void {
+	if (receipt.trialID !== plan.trial) throw new Error("unexpected trial ID");
+	if (receipt.samples.length === 0) throw new Error("no answer to a key");
+	measure(receipt, plan.delay, undefined, plan.keys);
+}
+
+export function confirmObserver(
+	out: string,
+	receipt: ScreenReceipt,
+	plan: KeyPlan,
+): void {
+	checkReceipt(receipt, plan);
+	writeFileSync(completionFile(out, plan.trial), "", { flag: "wx" });
+}
+
 export function keyValuesOf(
 	receipt: ScreenReceipt,
-	plan: { trial: number; keys: number; delay: number },
+	plan: KeyPlan,
 	targetExit: string,
 ): Record<string, number> {
 	if (targetExit.trim() !== "0")
 		throw new Error("the key target must exit zero");
-	if (receipt.trialID !== plan.trial) throw new Error("unexpected trial ID");
+	checkReceipt(receipt, plan);
 	const { numer, denom, samples } = receipt;
-	if (samples.length === 0) throw new Error("no answer to a key");
-	measure(receipt, plan.delay, undefined, plan.keys);
 	const times = samples
 		.map((s) => ((s.displayed - s.posted) * numer) / denom / 1e6)
 		.sort((a, b) => a - b);

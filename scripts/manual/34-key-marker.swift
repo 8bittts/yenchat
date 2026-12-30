@@ -11,6 +11,8 @@ enum KeyMarker {
         case hold = "The requested marker delay did not complete."
         case timeout = "The expected key response did not arrive within one second."
         case sequence = "The marker disappeared, moved, was ambiguous or did not match the trial and sequence."
+        case restore = "Could not restore the terminal settings."
+        case completion = "The observer did not confirm the last marker."
         case event = "Could not create a key event."
         var errorDescription: String? { rawValue }
     }
@@ -64,26 +66,58 @@ enum KeyMarker {
         throw Failure.terminal
     }
 
+    private struct Completion {
+        let keys: Int
+        let path: String
+
+        init?(trial: UInt32) throws {
+            let env = ProcessInfo.processInfo.environment
+            let count = env["YEN_MARKER_COUNT"]
+            let file = env["YEN_MARKER_DONE"]
+            if count == nil && file == nil { return nil }
+            guard let count, let keys = Int(count), (1...255).contains(keys),
+                  let file, file.hasSuffix("/observed-\(trial)"),
+                  !FileManager.default.fileExists(atPath: file) else { throw Failure.input }
+            self.keys = keys
+            path = file
+        }
+
+        func waitForObserver() throws {
+            let start = ProcessInfo.processInfo.systemUptime
+            while !FileManager.default.fileExists(atPath: path) {
+                guard ProcessInfo.processInfo.systemUptime - start < 10 else { throw Failure.completion }
+                usleep(20_000)
+            }
+        }
+    }
+
     static func target(delay: UInt16, trialID: UInt32) throws {
         var original = termios()
         guard isatty(STDOUT_FILENO) == 1, tcgetattr(STDIN_FILENO, &original) == 0 else {
             throw Failure.terminal
         }
+        let completion = try Completion(trial: trialID)
         try waitForGrid()
         var raw = original
         cfmakeraw(&raw)
         guard tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw) == 0 else { throw Failure.terminal }
         let out = FileHandle.standardOutput
-        defer {
-            tcsetattr(STDIN_FILENO, TCSAFLUSH, &original)
-            try? out.write(contentsOf: Data("\u{1B}[0m\u{1B}[?25h\u{1B}[?1049l".utf8))
+        let result = Result {
+            try showMarkers(delay: delay, trialID: trialID, completion: completion, out: out)
         }
+        let restored = tcsetattr(STDIN_FILENO, TCSAFLUSH, &original)
+        try out.write(contentsOf: Data("\u{1B}[0m\u{1B}[?25h\u{1B}[?1049l".utf8))
+        guard restored == 0 else { throw Failure.restore }
+        try result.get()
+    }
+
+    private static func showMarkers(delay: UInt16, trialID: UInt32, completion: Completion?, out: FileHandle) throws {
         try out.write(contentsOf: Data("\u{1B}[?1049h\u{1B}[?25l\u{1B}[2J".utf8))
         for index in 0...255 {
             if index > 0 {
                 var byte: UInt8 = 0
                 guard read(STDIN_FILENO, &byte, 1) == 1 else { throw Failure.input }
-                if byte == 113 || byte == 3 { return }
+                if completion == nil && (byte == 113 || byte == 3) { return }
                 guard byte == 97 else { throw Failure.input }
             }
             let frame = Self.frame(delay: delay, index: index, trialID: trialID)
@@ -91,6 +125,10 @@ enum KeyMarker {
                 guard usleep(useconds_t(delay)) == 0 else { throw Failure.hold }
             }
             try out.write(contentsOf: Data((frame + "\u{1B}[0m").utf8))
+            if let completion, index == completion.keys {
+                try completion.waitForObserver()
+                return
+            }
         }
         // Keep the last response visible until the operator finishes the run.
         var quit: UInt8 = 0

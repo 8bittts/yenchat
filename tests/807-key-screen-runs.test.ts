@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	accessProblems,
+	confirmObserver,
 	controlOf,
 	keyConfig,
 	keyValuesOf,
@@ -123,6 +124,20 @@ test("the pane runs the target, keeps its exit code and stays open for the last 
 });
 
 const plan = { trial: 1, delay: 0, keys: 150 };
+test("only a complete matching observer receipt releases this trial once", () => {
+	const out = mkdtempSync(join(dir, "observed-"));
+	const valid = receipt(1, 0, 8);
+	for (const wrong of [
+		receipt(2, 0, 8),
+		receipt(1, 8333, 12),
+		{ ...valid, samples: valid.samples.slice(1) },
+	]) {
+		expect(() => confirmObserver(out, wrong, plan)).toThrow();
+	}
+	confirmObserver(out, valid, plan);
+	expect(readFileSync(join(out, "observed-1"), "utf8")).toBe("");
+	expect(() => confirmObserver(out, valid, plan)).toThrow();
+});
 test("each measured pane has the requested markers and both processes succeeded", () => {
 	const r = receipt(1, 0, 8);
 	for (const bad of [

@@ -54,6 +54,7 @@ import { failureExitCode, waitFor, watchSignals } from "./lib/interrupt";
 import {
 	accessProblems,
 	type ControlRun,
+	confirmObserver,
 	controlOf,
 	KEYS,
 	type KeyRun,
@@ -154,13 +155,13 @@ async function observeKeys(
 		((after?.cpuSeconds ?? Number.NaN) - (before?.cpuSeconds ?? Number.NaN)) /
 		seconds;
 	const busy = Math.max(0, mac() - own);
-	mustRun(plan.tool, ["quit", String(state.pid)]);
+	const receipt: ScreenReceipt = JSON.parse(readFileSync(path, "utf8"));
+	confirmObserver(fixture.out, receipt, plan);
 	const exit = join(fixture.out, "target-exit");
 	if (
 		!(await waitFor(() => existsSync(exit) && statSync(exit).size > 0, 10_000))
 	)
 		throw new Error("the target in the pane did not end");
-	const receipt: ScreenReceipt = JSON.parse(readFileSync(path, "utf8"));
 	const targetExit = readFileSync(exit, "utf8");
 	const values = keyValuesOf(receipt, plan, targetExit);
 	control.push({
@@ -199,7 +200,7 @@ async function measured(
 				const script = join(home, "target.sh");
 				writeFileSync(
 					script,
-					targetScript(plan.tool, out, plan.delay, plan.trial),
+					targetScript(plan.tool, out, plan.delay, plan.trial, plan.keys),
 				);
 				return keyConfig(script);
 			},

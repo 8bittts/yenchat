@@ -141,6 +141,9 @@ Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug 
 ### Key to screen
 
 [`146-key-screen.ts`](16-rebuild.md#acceptance-budgets) does all of this for a YEN app and a stock Ghostty: the windows, the trial IDs, the order, the control and the quit.
+The automated target holds its final marker until the observer exits successfully and the runner validates the receipt.
+Only then does the runner create a completion file for that trial.
+The target must restore the terminal and exit successfully before its samples count.
 The steps below are for another terminal or a trial by hand.
 
 Build the tool in an ignored audit folder with `swiftc -O -parse-as-library -o "$AUDIT/key-latency" scripts/manual/34-*.swift`.
