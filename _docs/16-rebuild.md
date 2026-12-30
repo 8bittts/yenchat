@@ -988,6 +988,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
 `AppKeysTests` compares the work of each key that no pane takes with the engine's, and runs the app's own shortcuts from a pane.
+It leaves out key repeat, the modifiers of the right side, a second keyboard layout and input methods.
 The other suites are native suites that open panes or read the settings, so both engines pass the same tests.
 Run them without launching the app or using the screen:
 
