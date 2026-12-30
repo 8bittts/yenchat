@@ -181,8 +181,8 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 	const INNER = "Contents/Frameworks/Inner.app";
 	const DEEP = `${INNER}/Contents/Frameworks/Deep.app`;
 
-	/** The parts of a build that makes and signs an app from this C source, and the parts that ran. */
-	function parts(code: string) {
+	/** The parts of a build that makes and signs an app from this C source, which names its library, and the parts that ran. */
+	function parts(code: string, says = "  - VT library    : 1.1.0") {
 		const ran: string[] = [];
 		return {
 			ran,
@@ -200,7 +200,10 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 				const folder = join(contents, "MacOS");
 				mkdirSync(folder, { recursive: true });
 				const source = join(work, "app.c");
-				writeFileSync(source, `${code}\nint main(void) { return 0; }\n`);
+				writeFileSync(
+					source,
+					`#include <stdio.h>\n${code}\nint main(void) { puts(${JSON.stringify(says)}); return 0; }\n`,
+				);
 				mustRun("/usr/bin/clang", [
 					...["-target", "arm64-apple-macosx27.0"],
 					...[source, "-o", join(folder, "yen")],
@@ -278,6 +281,15 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 			"the built app's signature is not valid",
 		);
 		expect(existsSync(stamp())).toBe(false);
+	});
+
+	test("refuses an app whose library is not the pinned one, or that does not name it, and leaves no stamp", async () => {
+		for (const says of ["  - VT library    : 1.0.2", "YEN 1.1.0"]) {
+			await expect(trackedBuild(parts(OWN, says))).rejects.toThrow(
+				"the built app's library is not 1.1.0",
+			);
+			expect(existsSync(stamp())).toBe(false);
+		}
 	});
 
 	test("refuses an app that holds a hidden second engine, and leaves no stamp", async () => {
