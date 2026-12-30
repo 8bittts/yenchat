@@ -200,9 +200,9 @@ nonisolated func milliseconds(_ from: UInt64, _ to: UInt64) -> Double { (Double(
     return result
 }
 
-/// paint <one|all|words|mixed|pictures|shader> <seconds>
+/// paint <one|all|words|mixed|pictures|shader> <changes> <interval ms>
 @MainActor func paint(_ host: Host, _ arguments: [String]) async throws -> Result {
-    let (pane, path) = host.open("paint", arguments[0], arguments[1])
+    let (pane, path) = host.open("paint", arguments[0], arguments[1], arguments[2])
     try await host.ready(pane)
     try await host.settle(1)
     let clock = arguments[0] == "one" ? try await Ticks.perSecond() : nil
@@ -238,18 +238,19 @@ nonisolated func milliseconds(_ from: UInt64, _ to: UInt64) -> Double { (Double(
     return (pane, report, try await number("scroll_to_bottom") { $0.last } - first + 1)
 }
 
-/// scroll <numbered file> <events>
+/// scroll <numbered file> <events> <interval ms>
 @MainActor func scroll(_ host: Host, _ arguments: [String]) async throws -> Result {
     let (pane, report, history) = try await fill(host, arguments[0])
     try await host.settle(1)
     let bottom = pane.text
     let before = cpuTime(getpid()), graphics = Graphics.milliseconds, started = now(), events = Int(arguments[1])!
+    let interval = Int(arguments[2])!
     var main = 0.0
     for _ in 0..<events {
         let call = now()
         pane.scroll(120)
         main += milliseconds(call, now())
-        try await Task.sleep(for: .milliseconds(8))
+        try await Task.sleep(for: .milliseconds(interval))
     }
     let elapsed = milliseconds(started, now()) / 1000, cost = Cost("scroll-event", since: before, graphics: graphics)
     let frames = Frames.since(started).count

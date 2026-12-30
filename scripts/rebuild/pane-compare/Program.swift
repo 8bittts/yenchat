@@ -163,13 +163,13 @@ private func line(_ words: [Substring], styled: Bool, _ seed: Int, _ columns: In
     return out + "\u{1B}[0m\u{1B}[K"
 }
 
-/// Change one row, every row, every row in plain words or in mixed text, or one row beside pictures, 125 times a second.
+/// Change one row, every row, every row in plain words or in mixed text, or one row beside pictures.
 private func paint(_ rest: [String], _ report: inout Report, _ path: String) throws {
     let columns = Int(report.grid.split(separator: "x")[0])!, rows = Int(report.grid.split(separator: "x")[1])!
     if rest[0] == "pictures" { pictures() }
     _ = take()
     report.start = now()
-    let changes = Int(rest[1])! * 125
+    let changes = Int(rest[1])!, interval = UInt32(rest[2])! * 1000
     for change in 0..<changes {
         let same = String(repeating: String(change % 10), count: columns)
         let text = switch rest[0] {
@@ -182,7 +182,7 @@ private func paint(_ rest: [String], _ report: inout Report, _ path: String) thr
         // Synchronized output, so no frame holds half a change.
         put("\u{1B}[?2026h\u{1B}[H" + text.joined(separator: "\r\n") + "\u{1B}[?2026l")
         report.updates += 1
-        usleep(8000)
+        guard usleep(interval) == 0 else { throw Failure("paint interval interrupted") }
     }
     report.end = now()
     report.cpu = cpuTime(getpid()).cpu

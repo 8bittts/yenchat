@@ -15,7 +15,7 @@ export interface Size {
 	bigRepeat: number;
 	historyLines: number;
 	keys: number;
-	paintSeconds: number;
+	paintChanges: number;
 	scrolls: number;
 	starts: number;
 	idleSeconds: number;
@@ -30,7 +30,7 @@ export const FULL: Size = {
 	bigRepeat: 32,
 	historyLines: 900_000,
 	keys: 40,
-	paintSeconds: 8,
+	paintChanges: 1000,
 	scrolls: 500,
 	starts: 10,
 	idleSeconds: 12,
@@ -45,7 +45,7 @@ export const SMOKE: Size = {
 	bigRepeat: 2,
 	historyLines: 100_000,
 	keys: 5,
-	paintSeconds: 1,
+	paintChanges: 125,
 	scrolls: 30,
 	starts: 2,
 	idleSeconds: 2,
@@ -58,6 +58,9 @@ export const SMOKE: Size = {
 
 /** One 60 Hz frame, which the control case adds to every answer. */
 export const DELAY_US = 16_667;
+
+// A change needs a full 60 Hz refresh plus time to submit the frame.
+const EVENT_INTERVAL_MS = 20;
 
 const WORDS =
 	"the quick brown fox jumps over a lazy dog while seven wizards mix liquor in quart jugs".split(
@@ -167,11 +170,17 @@ export function caseArguments(dir: string, size: Size): string[][] {
 		...["one", "all", "words", "mixed", "pictures", SHADER].map((what) => [
 			"paint",
 			what,
-			String(size.paintSeconds),
+			String(size.paintChanges),
+			String(EVENT_INTERVAL_MS),
 		]),
 		["last", file("plain"), String(size.prints)],
 		["small", String(size.smallWrites)],
-		["scroll", file("history"), String(size.scrolls)],
+		[
+			"scroll",
+			file("history"),
+			String(size.scrolls),
+			String(EVENT_INTERVAL_MS),
+		],
 		["start", String(size.starts)],
 		...["1", "20"].flatMap((count) =>
 			["visible", "hidden"].map((state) => [
