@@ -154,7 +154,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     25.4 of the 30.6 are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps.
     Rows of one repeated character cost 4.0 against 5.6.
 
-  - [ ] Slice 9: a pane that closes some milliseconds after a split takes the keys from the new pane.
+  - [ ] Slice 9: in the running verify copy, close the neighboring pane immediately after a split and again after a short delay.
+    Type into the new pane and check that it keeps the keys.
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
@@ -184,14 +185,12 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both panes of the signed verify copy.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  With a real session daemon, check a helper saved before a later `2.x` update, a missing helper, and a quoted shell command with and without an account.
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
-  In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
-  - [ ] Slice 9: verify actual shell loaders keep disabled features off when the parent sets `YEN_SHELL_FEATURES=path,title`.
+  Confirm that the original process still answers after the sweep of unused sessions.
 
   These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
-  - A guest account: the whole login path with the username, hushlogin, logical directory and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
+  - A guest account: the whole login path with the username, hushlogin, logical directory, a quoted command and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
   - The second Mac, in [signed acceptance](#acceptance-matrix) over the existing trusted connection: stall only one test session's link, then check the output made while detached, a fresh reply from the same process and the restored remote pane.
   - A person: the signed Hosts checks, which a disconnect from the command line leaves open.
   Stop: a session of `2.000` is lost at quit or at a later update.

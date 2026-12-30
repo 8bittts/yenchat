@@ -43,7 +43,10 @@ The CLI has no update command; updates live in Settings > General ([13-desktop-f
 
 ## Shell Integration
 
-YEN-launched shells get the engine's integration automatically (`shell-integration = detect`); zsh and bash also get YEN's `y` and `browse` functions.
+YEN detects supported shells by default (`shell-integration = detect`).
+For Elvish, detection adds the module to the search path.
+Run `use yen-integration` in an Elvish pane or add it to `$XDG_CONFIG_HOME/elvish/rc.elv` for YEN sessions.
+Integrated zsh and Bash shells also get YEN's `y` and `browse` functions.
 macOS's own `/bin/bash` 3.2 gets no automatic integration; source `$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash` from `~/.bash_profile` there, because YEN starts a login shell and a login bash does not read `.bashrc`.
 `yen init zsh` and `yen init bash` print code for external shells; they do not install or evaluate it.
 Review the output and add it to the matching startup file; neither init output defines `y`.

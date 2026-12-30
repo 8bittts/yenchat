@@ -714,7 +714,8 @@ The loader receives the startup flags and the file selected by the last `--rcfil
 An explicit POSIX mode or a command option cancels the rewrite.
 For zsh, save any prior `ZDOTDIR`.
 For fish, Elvish and Nushell, prepend the shared integration directory to `XDG_DATA_DIRS`.
-The loader takes that whole entry out again and keeps the others in their order.
+The loader removes that entry and keeps the others in order.
+In Elvish this happens when the user [imports the module](12-commands.md#shell-integration).
 Nushell also imports the module at startup, except in command and language server modes.
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
@@ -1550,7 +1551,11 @@ caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <Y
   So no window comes to the front of a person who is back; `lib/quiet-watch.ts` owns this watch, and the ended part cleans up first.
 - It reads the refresh rate, names it, and stops when the display's mode changes between two parts. The operator sets 60 Hz and puts the rate back.
 - Every part uses the engine of this repository. `--old-engine <folder>` adds a last part of about 60 minutes against another one, such as the engine of 1.313.
-- A part counts only with its receipt, its files and no `ABSENT` line. A part that fails on a quiet Mac stays open, and the next one still runs.
+- A part counts only with its receipt, complete result files, no `ABSENT` line and no failed control.
+  The key comparison also needs a positive result for the one-frame delay.
+  The runner waits for a fresh screen reading after each host check, both before starting a part and before saving its result.
+  A part that fails on a quiet Mac stays open, and the next one still runs.
+  On resume, the runner checks the required files and the log against the saved digests and reads the receipt again.
 - The same command keeps finished parts and starts an open one anew. Another app, library, commit, macOS or number of runs needs a new folder.
 - `--check` only says whether the Mac is ready. `--dry` goes through every part with a stand-in that starts no app.
 
