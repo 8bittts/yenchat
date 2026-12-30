@@ -78,7 +78,7 @@ struct HostExitTests {
         #expect(host.pane.text(visibleOnly: false).contains("$c>"))
     }
 
-    @Test(arguments: ["/nonexistent-folder", "/etc/hosts", "relative"])
+    @Test(arguments: ["/nonexistent-folder", "/etc/hosts", "relative", "/tmp\0x"])
     func anUnusableFolderFallsBackToHome(_ folder: String) async throws {
         let host = try HostFixture("printf '<%s>' \"$PWD\"") {
             $0.workingDirectory = folder
