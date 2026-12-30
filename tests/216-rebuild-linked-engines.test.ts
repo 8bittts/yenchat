@@ -86,6 +86,28 @@ describe("linked-engine verifier", () => {
 		expect([...embedder].filter((n) => released.has(n))).toEqual([]);
 	});
 
+	test("the signed release declares Win32 key events absent from the embedder snapshot", () => {
+		const current = surfaces();
+		const names = [
+			"ghostty_key_event_get_win32",
+			"ghostty_key_event_set_win32",
+		];
+		for (const name of names) {
+			const linked = classify(
+				{
+					path: "main",
+					role: "app-main",
+					markers: [],
+					dylibs: [],
+					symbols: parseNm(` U _${name}\n`),
+				},
+				current,
+			);
+			expect(linked.private_imports).toEqual([]);
+			expect(linked.families).toEqual(["release-dynamic"]);
+		}
+	});
+
 	test("the parsers read nm and otool output", () => {
 		const nm = parseNm(NM_EMBEDDER);
 		expect([...nm.defined].sort()).toEqual(["main", "yen_surface_new"]);

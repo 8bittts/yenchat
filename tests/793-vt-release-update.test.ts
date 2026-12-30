@@ -98,6 +98,7 @@ function pinOf(version: string) {
 		macos: {
 			library: digest(join(mac, "libghostty-vt.a")),
 			headers: headerDigest(join(mac, "Headers")),
+			functions: Array.from({ length: 10 }, (_, i) => `ghostty_vt_f${i}`),
 		},
 	};
 }

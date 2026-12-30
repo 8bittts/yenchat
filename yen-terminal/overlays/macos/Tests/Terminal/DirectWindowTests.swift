@@ -912,6 +912,10 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { controller.surfaceTree.count == 1 && new.window == nil })
     }
 
+    @Test func anUnreadableProcessHasNoTerminalCount() {
+        #expect(terminalCount(of: .max) == nil)
+    }
+
     enum Closed: String, CaseIterable { case pane, tab, window, windowOfTabs }
 
     /// All processes of a Mac share 511 terminals. Undo holds a closed pane until its time is over.
