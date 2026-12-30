@@ -16,6 +16,8 @@ const replay = new SwiftProgram(
 );
 
 const observerChecks = [
+	["lost-before-post", 125, 3, 0, 10, "focus before", 20],
+	["lost-after-post", 125, 3, 0, 10, "focus after", 20],
 	["missing-time", 125, 3, 8333, 199_992, "sequence"],
 	["missing-image", 125, 3, 8333, 199_992, "sequence"],
 	["before-initial", 125, 3, 8333, 199_992, "sequence"],
@@ -66,6 +68,17 @@ const observerChecks = [
 ] as const;
 
 const cases = {
+	"focus terminal": "front",
+	"focus title": "front",
+	"focus changed": "blocked",
+	"focus diagnostic": "blocked",
+	"focus missing": "blocked",
+	"focus another app": "blocked",
+	"focus another terminal": "blocked",
+	"focus extra": "blocked",
+	"focus crop": "blocked",
+	"focus outside": "blocked",
+	"focus unknown": "blocked",
 	"target arguments": "valid",
 	"screen arguments": "valid",
 	"trial full sequence": "complete",

@@ -192,6 +192,12 @@ func measureScreen(pid: pid_t, count: Int, frames: Frames, frontmost: () -> Bool
     return result
 }
 
+func targetInFront(_ list: [[String: Any]], pid: pid_t, id: UInt32, titleHeight: CGFloat, sameFocus: () -> Bool) -> Bool {
+    let front = list.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
+    return (front?[kCGWindowOwnerPID as String] as? pid_t) == pid &&
+        (front?[kCGWindowNumber as String] as? UInt32) == id
+}
+
 @main
 struct Latency {
     static func main() async {
@@ -259,9 +265,7 @@ struct Latency {
             // without a run loop cannot trust NSWorkspace's cached answer.
             func frontmost() -> Bool {
                 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-                let front = list.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
-                return (front?[kCGWindowOwnerPID as String] as? pid_t) == pid &&
-                    (front?[kCGWindowNumber as String] as? UInt32) == windowID
+                return targetInFront(list, pid: pid, id: windowID, titleHeight: area.minY, sameFocus: { false })
             }
             if screen {
                 do {

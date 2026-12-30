@@ -50,6 +50,7 @@ struct MarkerReplay {
     }
 
     mutating func replay(_ name: String) -> String {
+        if name.hasPrefix("focus ") { return focusReplay(name) }
         if CommandLine.arguments.count == 7 { return ObserverReplay.run(name) }
         let first = Band(), next = Band(index: 1)
         let id: UInt32 = 0x800001
@@ -325,7 +326,7 @@ enum ObserverReplay {
                 send(sample(initial, at: posted + 1))
             case "ready-future", "ready-equal", "ready-prior", "repeat-future", "repeat-equal", "repeat-prior",
                  "reply-regresses", "reply-repeats": break
-            case "timing": break
+            case "timing", "lost-before-post", "lost-after-post": break
             default: fatalError("unknown replay")
             }
             send(sample(reply, at: posted + elapsed))
@@ -338,7 +339,13 @@ enum ObserverReplay {
         }
         defer { onKey = { fatalError("extra post") } }
         do {
-            let run = try measureScreen(pid: 0, count: 1, frames: frames, frontmost: { true })
+            var checks = 0
+            let run = try measureScreen(pid: 0, count: 1, frames: frames) {
+                checks += 1
+                if mode == "lost-before-post" { return checks < 2 }
+                if mode == "lost-after-post" { return !didPost }
+                return true
+            }
             guard try frames.snapshot().canPost(2), run.samples.count == 1, run.trialID == 42,
                   run.delayMicroseconds == delay, run.numer == clock.numer, run.denom == clock.denom,
                   run.samples[0].index == 1, run.samples[0].posted == posted,
@@ -349,7 +356,33 @@ enum ObserverReplay {
             return "sequence"
         }
         catch KeyMarker.Failure.hold { return "hold" }
+        catch KeyMarker.Failure.focus { return didPost ? "focus after" : "focus before" }
         catch KeyMarker.Failure.timeout { return "timeout" }
         catch { return "unexpected error" }
     }
+}
+
+private func focusReplay(_ name: String) -> String {
+    func row(_ pid: pid_t, _ id: UInt32, _ rect: CGRect) -> [String: Any] {
+        [kCGWindowLayer as String: 0, kCGWindowOwnerPID as String: pid,
+         kCGWindowNumber as String: id, kCGWindowBounds as String: rect.dictionaryRepresentation]
+    }
+    let terminal = row(42, 7, CGRect(x: 0, y: 394, width: 964, height: 656))
+    let inset = CGRect(x: 9, y: 404, width: 66, height: 20)
+    let buttons = row(42, 8, inset)
+    var list = [buttons, terminal]
+    switch name {
+    case "focus terminal": list = [terminal, buttons]
+    case "focus title", "focus changed", "focus diagnostic": break
+    case "focus missing": list = [buttons]
+    case "focus another app": list[0] = row(44, 8, inset)
+    case "focus another terminal": list[0] = row(42, 8, CGRect(x: 0, y: 394, width: 964, height: 656))
+    case "focus extra": list.insert(row(42, 9, inset), at: 0)
+    case "focus crop": list[0] = row(42, 8, inset.offsetBy(dx: 0, dy: 15))
+    case "focus outside": list[0] = row(42, 8, inset.offsetBy(dx: -10, dy: 0))
+    case "focus unknown": list[0].removeValue(forKey: kCGWindowBounds as String)
+    default: return "invalid case"
+    }
+    let height: CGFloat = name == "focus diagnostic" ? 0 : 44
+    return targetInFront(list, pid: 42, id: 7, titleHeight: height, sameFocus: { name != "focus changed" }) ? "front" : "blocked"
 }
