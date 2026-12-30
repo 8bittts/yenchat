@@ -561,6 +561,7 @@ The library reads no files until the caller requests a load.
 The [root selector](../yen-vt/Sources/YenVT/ConfigurationRoots.swift) captures the host directories and bundle identifier at startup.
 A nonempty `YEN_CONFIG_PATH` selects a single explicit file after trimming whitespace.
 The release bundle otherwise reads `config` and `config.yen` under the XDG directory, then under Application Support.
+The `+actions` do the same in every bundle, with the folder of that bundle in Application Support, so a Debug or verify copy never writes the installed app's file.
 In Application Support, a nonempty regular `config` takes precedence over an unavailable or empty `config.yen`.
 Other bundles read their own Settings file.
 Each full reload rechecks the files and starts from fresh defaults.

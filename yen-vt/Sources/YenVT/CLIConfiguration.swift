@@ -56,11 +56,11 @@ struct CLIConfiguration {
             environment["YEN_CONFIG_PATH"] = nil
             roots = ConfigurationRoots(
                 environment: environment, homeDirectory: system.home,
-                applicationSupportDirectory: system.support, bundleIdentifier: "com.yenchat.yen",
-                resourcesDirectory: system.resources, currentDirectory: system.directory
+                applicationSupportDirectory: system.support, bundleIdentifier: system.folder,
+                resourcesDirectory: system.resources, currentDirectory: system.directory, readsDefaults: true
             )
             user = (system.variable("XDG_CONFIG_HOME") ?? system.home + "/.config") + "/yen"
-            support = system.support + "/com.yenchat.yen"
+            support = system.support + "/" + system.folder
         }
 
         var themes: String { roots.themes.user }
@@ -79,6 +79,14 @@ struct CLIConfiguration {
 extension CLISystem {
     var home: String { environment["HOME"] ?? String(decoding: host.home, as: UTF8.self) }
     var state: String { variable("XDG_STATE_HOME") ?? home + "/.local/state" }
+
+    /// The app's folder in `support`. The engine and the shell's `yen` use the name of the release for any other text.
+    var folder: String {
+        guard let bundle, bundle != ".", bundle != "..", bundle.wholeMatch(of: /[A-Za-z0-9.-]+/) != nil else {
+            return ConfigurationRoots.release
+        }
+        return bundle
+    }
 }
 
 // MARK: Errors
