@@ -24,11 +24,13 @@ import { paneTestNames, prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
 import { provideShare } from "./lib/app-share";
 import { REPO_ROOT } from "./lib/host";
+import { pageBytes } from "./lib/render-compare";
 import { type DebugLink, vtConditions } from "./lib/vt-debug";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 export const SUITES = [
+	"Tests/Terminal/DirectFrameTests.swift",
 	"Tests/Terminal/DirectMemoryTests.swift",
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
@@ -152,6 +154,7 @@ async function build(root: string, link: DebugLink) {
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
 	writeFileSync(join(contents, "Info.plist"), appTestPlist());
 	await installResources(contents);
+	writeFileSync(join(contents, "Resources/frame-page"), pageBytes());
 	installWindows(contents);
 	const flags = toolFlags(root, link, sparkle);
 	const run = (tool: string, args: string[]) =>

@@ -886,7 +886,7 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | Family | Tests | Control |
 | --- | --- | --- |
 | 1 Terminal streams | `733`, `PaneStreamTests.randomOutputLeavesTheStateOfTheLibrary`, `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` | Library 1.0.2 crashes in `733`; `734` refuses a changed input; a reader that loses the last byte of a large read fails `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` |
-| 2 Frames against Ghostty | Open: the app's page beside stock Ghostty (script 129). `TextReferenceTests.plainTextMatchesTheEngine`, `RenderReferenceTests.ligatureCrossesABackgroundChange`, `CustomShaderPassTests.timeAndCursorShadersMatchTheEngine` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
+| 2 Frames against Ghostty | `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines`, `TextReferenceTests.plainTextMatchesTheEngine`, `RenderReferenceTests.ligatureCrossesABackgroundChange`, `CustomShaderPassTests.timeAndCursorShadersMatchTheEngine` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
 | 3 Fonts | `TextReferenceTests.fallbackTextMatchesTheEngine`, `TextReferenceTests.emojiMatchTheEngine`, `TextReferenceTests.wideLigaturesMatchTheEngine`, `TextReferenceTests.spritesMatchTheEngine`, `770` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
 | 4 Colors, padding and background | `ColorBlendingTests.contrastMeasuresTheConfiguredColorSpace`, `BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine`, `BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent`, `PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell`, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` | Without the minimum contrast, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` fails |
 | 5 Keys on other layouts | `KeyMatrixTests.eachLayoutSendsTheBytesOfTheEngine`, `DirectSurfaceTests.optionAsAltReachesTheInputMethodAsAPlainKey` | `KeyMatrixTests.theReversedOptionSettingChangesTheBytes`, `KeyTests.negativeControlSkippedReapplyLosesOptionAsAlt` |
@@ -899,7 +899,7 @@ The numbers are those of the 27 families; 22 (actions of the executable) and 25 
 | 12 Life of a program | `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 and 100 panes), `SessionPreparationTests.injectedBashEntersLoginAfterEitherWrapperAndPreservesArguments`, `ExitTailTests.realPaneKeepsTheLastWriteWhileTheParserIsBlocked` | When terminals with a descriptor above 90 stay open, the case of 100 panes of `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` fails |
 | 13 Resize and reflow | `733`, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary`, `ResizeConsistencyTests.overlappingResizesAgreeWithChildAndSizeReport`, `HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding` | Library 1.0.2 crashes in `733`; when a pane stops at 8 columns, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary` fails |
 | 14 Scrollback | `DirectSurfaceTests.aLimitKeepsTheSameHistoryOnBothEngines`, `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 panes of 5,000 rows), `HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed` | `ScrollbackTests.negativeControlDefaultLimitKeepsLittle` |
-| 15 Images | Open: the images on the app's page beside stock Ghostty (script 129). `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | None yet |
+| 15 Images | `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines`, `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | An image one pixel further changes its row in `DirectFrameTests.thePageOfTheFrameComparisonIsTheSameOnBothEngines` |
 | 16 Clipboard | `HostClipboardTests.anAllowedReadServesTypesAndTheirList`, `HostClipboardTests.aWriteWaitsForThePerson`, `HostClipboardTests.aDeniedWriteChangesNothing`, `HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard` | `ClipboardTests.negativeControlClipboardWaitingForTheHostIsCaught` |
 | 17 Query replies | `HostProgramSettingsTests.aFreshPaneAnswersEachQueryAsTheReferenceRelease`, `HostSessionReplyTests.aProgramGetsEachReplyOnce` (with and without a session) | `IdentityTests.negativeControlLibraryDefaultsDiffer`; when only a pane in a session names another version, the session case of `HostSessionReplyTests.aProgramGetsEachReplyOnce` fails |
 | 18 Synchronized output | `RenderHoldTests.holdKeepsThePreviousFrame`, `RenderHoldTests.holdTimesOut`, `RenderWorkerTests.heldFrameWakesAtDeadline` | `RenderHoldTests.negativeControlNoCallbackShowsHalfFrame` |
@@ -959,6 +959,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
+`DirectFrameTests` draws the page of `129` with both engines and compares the pictures that they hand to macOS.
 `DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
 Run these suites without launching the app or using the screen:
@@ -1600,8 +1601,21 @@ Keep its `RAN|published-rows` receipt with the release evidence.
 
 `129` compares the text of the verify copy with the text of Ghostty at the engine pin, for `IAC-renderer-text`.
 Both apps get the same config and print the same page, and each cell must be equal.
+The page holds text, colors and 5 images.
 The reference runs again unchanged and must be equal; another font size and a run without ligatures must differ.
 It opens 5 windows in turn, sends no key, and needs an unlocked screen and the screen recording permission of the terminal that runs it.
+
+`DirectFrameTests` compares the same page without the screen, with YEN's engine as the reference.
+The patch plan of that engine changes no font code and no shader, and in the renderer only what happens to a background image that does not decode.
+With `window-colorspace = display-p3` every cell is equal within 2 steps of 255, but for these two:
+
+- The edge of an emoji differs by up to 14 steps.
+- U+0378 is a larger replacement sign than in Ghostty, where it gets the size of the private characters before it: Ghostty's glyph cache does not keep the two sizes apart.
+
+With the default color space, a full color is equal on the screen, and `129` must expect these differences on direct panes:
+
+- A translucent edge in a strong color differs by up to 27 steps, because Ghostty mixes the colors in Display P3 and YEN in sRGB.
+- An image is less saturated on a Display P3 screen, because Ghostty shows its sRGB values as Display P3.
 
 The Ghostty installed on a Mac is another commit, so build the reference in a scratch folder from the archive that the pin names.
 

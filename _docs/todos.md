@@ -159,6 +159,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
+    Decide first whether YEN mixes translucent colors in Display P3 as Ghostty does; [the known differences](16-rebuild.md#text-against-stock-ghostty) depend on it.
     Include ink outside the cell, selection across styled, inverse and wide cells, a block cursor on emoji, mixed direction, and text under SGR 5.
   - [ ] Slice 9: change font size, styles, families and a selection color in a running pane, also during synchronized output, and check the grid, the shell size and the restored colors.
 - [ ] **Decide after slice 9 by the measurements.**
@@ -252,9 +253,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Before direct panes become the default, 5 of the 25 test families due then still lack a part:
+- [ ] Before direct panes become the default, 3 of the 25 test families due then still lack a part:
   - the library pin: one terminal library in a Release build, with its version;
-  - frame comparison and images: the app's page beside stock Ghostty (`129`);
   - key bindings: the keys that no pane takes;
   - speed and memory: every number against stock Ghostty.
 - [ ] Before direct panes become the default, finish the planned rewrites with a gap: `ConfigTests`, `KeyboardShortcutTranslationTests`, the inspector's window, the 15 shortcuts of the app's own menu commands and the 3 palette rows.
