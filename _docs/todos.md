@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 10 slices, and this table is the only count of it.
+The work left is these 9 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 2 through 8 before starting another fix.
@@ -58,7 +58,6 @@ Close a line only after review, verification and integration on `rebuild`.
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
 | 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
 | 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 7](#phases) | after 1 to 5 |
 | 10 | Direct panes become the default | [Phase 9](#phases) | after 1 to 9 |
@@ -69,7 +68,7 @@ Close a line only after review, verification and integration on `rebuild`.
 | 15 | The hands-on session, then the release | [Order](#order), [Publication](#publication) | after 14 |
 
 Outside these slices, the release waits for a signed `libghostty-vt` release with the fix of upstream issue 15464.
-Slices 7 and 14 repeat the comparison and both pane runs on that release.
+Slice 14 repeats the comparison and both pane runs on that release.
 
 #### Order
 
@@ -201,17 +200,15 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 7: start the app that `54 --without-engine` builds, with the engine tree absent ([Build without the engine](16-rebuild.md#build-without-the-engine)).
-  - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
-    The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
-    The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
     Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
+    Open a window of an app built with the [engine tree absent](16-rebuild.md#build-without-the-engine) in that guest run: it started with its menus and no window, so no pane of it has been seen.
   - [ ] Slice 11: the [theme review](02-design-system.md#upstream-theme-review) takes the package hash of the current themes from the engine tree; give it another verified source.
     Keep the question about every changed collection and the check of the direct pin.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
+    Then `08` must pass on an app without the engine: `notice-pins` is the only gate that refuses it.
     Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
   This phase and the work after it do not wait for the fix of upstream issue 15464, but the release does: `2.000` ships only when a signed release holds the fix and a stream of that issue passes in the comparison and in both pane runs.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
@@ -242,8 +239,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
   Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
-- [ ] Before direct panes become the default, 5 of the 25 test families due then still lack a part:
-  - the library pin: one terminal library in a Release build, with its version;
+- [ ] Before direct panes become the default, 4 of the 25 test families due then still lack a part:
   - frame comparison and images: the app's page beside stock Ghostty (`129`);
   - key bindings: the keys that no pane takes;
   - speed and memory: every number against stock Ghostty.

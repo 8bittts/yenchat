@@ -1170,8 +1170,12 @@ The generator never rewrites those pins.
   `88` passes it only for the release that `yen-vt/vt-inputs.json` pins, as the only engine.
 - `87` reads from the root's record which of the two it audits.
   Without the engine it compares each unpacked file with the pinned archive, requires that library in the app's link and refuses an engine tree, and `--controls` needs no `--vt-header`.
+  Zig then builds the history decoder alone, whose cache names its inputs relative to Zig's own folders, so the audit wants a manifest there and no absolute input.
 - `08` then stages the pinned release in the engine's place, and its 4 engine controls change that release.
   Its `notice-pins` gate still fails there, because the component notice names the engine's libraries.
+  The unchanged candidate and the 9 controls of the input gates then report it too, and nothing else may differ.
+- The released library was built in a home folder of its public build, which the app's symbol table repeats until `strip` removes it.
+  Gate `13` therefore judges the stripped app, as a release does.
 - `86 --without-engine --trace-tools` writes its trace into the root and leaves the pinned host tools.
 
 ### Bundle
