@@ -716,7 +716,7 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.5 })
     }
 
-    /// What hears of new settings can ask for newer ones. The app and its panes then keep the newest.
+    /// What hears of new settings can ask for newer ones. The app, its panes and what hears of them later then keep the newest.
     @Test func aReloadDuringAReloadKeepsTheNewestSettings() async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
@@ -733,10 +733,17 @@ struct DirectSurfaceTests: DirectAppTests {
             }
         }
         defer { NotificationCenter.default.removeObserver(token) }
+        nonisolated(unsafe) var heard: [Double] = []
+        let late = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            guard $0.object == nil, let config = $0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config else { return }
+            heard.append(config.backgroundOpacity)
+        }
+        defer { NotificationCenter.default.removeObserver(late) }
         try load("background-opacity = 0.2\n")
         #expect(newer == nil)
         #if YEN_TYPED_CONFIG
         #expect(app.config.backgroundOpacity == 0.3)
+        #expect(heard.last == 0.3, "heard \(heard)")
         #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.3 })
         // An older value that arrives later would show by now.
         try await Task.sleep(for: .milliseconds(300))
