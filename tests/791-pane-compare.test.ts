@@ -27,6 +27,7 @@ import {
 	skippedFrames,
 	writeInput,
 } from "../scripts/rebuild/lib/pane-cases";
+import { buildSwift, SWIFT_BUILD_LIMIT_MS } from "./fixtures/swift-program";
 
 const dir = mkdtempSync(join(tmpdir(), "pane-compare-"));
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -104,12 +105,31 @@ describe("a cost", () => {
 	test("is refused without an event", () => {
 		expect(() => of(500, 0)).toThrow("not a number");
 	});
-	test("is asked for by both a scroll and a paint case", () => {
-		const cases = caseArguments("/in", FULL).map((args) => args.join(" "));
-		expect(cases).toContain("scroll /in/history 500");
-		expect(cases).toContain("paint mixed 8");
-		// Rows of one repeated character hit every shortcut of a layout.
-		expect(cases).toContain("paint words 8");
+	test("all seven costs give a 60 Hz display time for every event", () => {
+		for (const [size, changes, scrolls] of [
+			[FULL, 1000, 500],
+			[SMOKE, 125, 30],
+		] as const) {
+			const cases = caseArguments("/in", size).filter(
+				([name]) => name === "paint" || name === "scroll",
+			);
+			expect(cases.map(([, what]) => what)).toEqual([
+				"one",
+				"all",
+				"words",
+				"mixed",
+				"pictures",
+				"shader",
+				"/in/history",
+			]);
+			expect(cases.map(([, , count]) => Number(count))).toEqual([
+				...Array(6).fill(changes),
+				scrolls,
+			]);
+			const waits = cases.map(([, , , ms]) => Number(ms));
+			expect(new Set(waits).size).toBe(1);
+			expect(waits[0]).toBeGreaterThan(1000 / 60);
+		}
 	});
 });
 
@@ -210,7 +230,7 @@ test("a full run prints 1 GiB, opens and closes 100 panes and idles with 1 and 2
 
 test("a full run times a shader, the last write of a print and many small writes", () => {
 	const cases = caseArguments("/in", FULL).map((args) => args.join(" "));
-	expect(cases).toContain("paint shader 8");
+	expect(cases).toContain("paint shader 1000 20");
 	expect(cases).toContain("last /in/plain 20");
 	expect(cases).toContain("small 40000");
 });
@@ -280,4 +300,40 @@ print(time([red, red, red, green]) ?? 0)
 		expect(ran.stdout.trim().split("\n")).toEqual(["3", "2", "0", "0", "0"]);
 	},
 	60000,
+);
+
+test.skipIf(process.platform !== "darwin")(
+	"the paint program leaves enough time for a 60 Hz display to meet the frame threshold",
+	() => {
+		const binary = buildSwift(
+			dir,
+			["scripts/rebuild/pane-compare/Program.swift"],
+			{
+				"main.swift": `
+import Darwin
+func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+try program(Array(CommandLine.arguments.dropFirst()))
+`,
+			},
+		);
+		const events = 125;
+		const paint = caseArguments(dir, SMOKE).find(
+			([name, what]) => name === "paint" && what === "one",
+		);
+		if (!paint) throw new Error("no paint case");
+		const path = join(dir, `report-${events}`);
+		const result = spawnSync(binary, ["paint", path, ...paint.slice(1)], {
+			encoding: "utf8",
+			input: "g",
+			timeout: 10000,
+		});
+		expect(result.status, result.stderr).toBe(0);
+		const report = JSON.parse(readFileSync(path, "utf8"));
+		expect(report.updates).toBe(events);
+		expect(result.stdout.split("\x1b[?2026l")).toHaveLength(events + 1);
+		const ticks = Math.floor(((report.end - report.start) * 60) / 1e9);
+		const values = { "update-one-frames": Math.min(ticks, events) / events };
+		expect(skippedFrames([run(1, values)])).toEqual([]);
+	},
+	SWIFT_BUILD_LIMIT_MS,
 );
