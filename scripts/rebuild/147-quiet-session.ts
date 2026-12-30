@@ -60,7 +60,7 @@ const ENDED =
 
 const script = (name: string) => join(REPO_ROOT, "scripts/rebuild", name);
 
-function steps(inputs: Inputs, runs: number): SessionStep[] {
+export function steps(inputs: Inputs, runs: number): SessionStep[] {
 	const { app, reference, release, allocator, oldEngine, verifyDir } = inputs;
 	const shown = [
 		"--app",

@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { steps } from "../scripts/rebuild/147-quiet-session";
 import {
 	type Check,
 	runSession,
@@ -195,6 +196,32 @@ describe("a Mac that is disturbed during a step", () => {
 		expect(ended).toBe(1);
 	});
 
+	test("rejects a disturbance in the final check before recording a result", async () => {
+		const s = session();
+		let disturb: (reason: string) => void = () => undefined;
+		const watch: Watch = (_left, stop) => {
+			disturb = stop;
+			return () => undefined;
+		};
+		const check: Check = async (display) => {
+			if (display) disturb("the screen was locked");
+			return {
+				at: "",
+				busy_cores: 0,
+				cores: 1,
+				display: "d",
+				hz: 60,
+				load: [0],
+			};
+		};
+		await expect(s.run([good("one")], { watch, check })).rejects.toThrow(
+			"locked",
+		);
+		expect(
+			JSON.parse(readFileSync(join(s.work, "session.json"), "utf8")).steps,
+		).toEqual({});
+	});
+
 	test("knows when the person was told that they can leave", async () => {
 		const s = session();
 		let left: () => number | undefined = () => undefined;
@@ -231,6 +258,21 @@ describe("a step without its result", () => {
 			"is only a smoke run",
 			`echo {} > "$1/result.json"; echo 'RAN|x|label=not a measurement'`,
 			"no receipt",
+		],
+		[
+			"wrote an empty file",
+			`: > "$1/result.json"; echo 'RAN|x|label=measured'`,
+			"result.json",
+		],
+		[
+			"wrote a partial file",
+			`echo '{' > "$1/result.json"; echo 'RAN|x|label=measured'`,
+			"result.json",
+		],
+		[
+			"failed the control",
+			`echo '{}' > "$1/result.json"; echo 'CONTROL|not held|one frame'; echo 'RAN|x|label=measured'`,
+			"CONTROL|not held",
 		],
 		["wrote no file", "echo 'RAN|x|label=measured'", "result.json"],
 		[
@@ -293,6 +335,104 @@ const command = (...args: string[]) =>
 	});
 
 describe("the command", () => {
+	function keyStep() {
+		const plan = steps(
+			{
+				app: "a",
+				reference: "b",
+				release: "vt",
+				allocator: "alloc",
+				verifyDir: "copy",
+				oldEngine: undefined,
+			},
+			5,
+		);
+		const keys = plan.find((part) => part.name === "keys");
+		if (!keys) throw new Error("no key step");
+		return keys;
+	}
+
+	test("the key result requires the one-frame control to measure slower", () => {
+		const keys = keyStep();
+		const ran =
+			"RAN|key-screen|label=measured runs=5 sides=3 out=<work>/keys.json";
+		expect(keys.receipt.test(ran)).toBe(false);
+		expect(
+			keys.receipt.test(`CONTROL|not held|one frame of 60 Hz {}\n${ran}`),
+		).toBe(false);
+		expect(
+			keys.receipt.test(`CONTROL|held|one frame of 60 Hz {}\n${ran}`),
+		).toBe(true);
+	});
+
+	test("the recorded comparison and delay control must agree with the measured run", async () => {
+		const control = {
+			verdict: "slower",
+			runsPerSide: 5,
+			hz: 60,
+			baselineMs: [1, 2],
+			delayedMs: [17, 19],
+		};
+		const runs = Array.from({ length: 5 }, (_, index) => ({
+			index,
+			reported: true,
+			receipt: "seen",
+			values: { ms: 1 },
+		}));
+		const subject = {
+			runs,
+			summary: { ms: { runs: 5, median: 1, range: [1, 1] } },
+		};
+		const keys = {
+			kind: "keys",
+			label: "measured",
+			subjects: {
+				direct: subject,
+				engine: subject,
+				stock: subject,
+				delayed: subject,
+			},
+		};
+		const receipt = `CONTROL|held|one frame of 60 Hz ${JSON.stringify(control)}\nRAN|key-screen|label=measured runs=5 sides=3 out=<work>/keys.json`;
+		const run = (file: object, judgment: object) =>
+			session().run([
+				{
+					...keyStep(),
+					command: (dir) => {
+						writeFileSync(join(dir, "keys.json"), JSON.stringify(file));
+						writeFileSync(join(dir, "control.json"), JSON.stringify(judgment));
+						return ["/usr/bin/printf", "%s\n", receipt];
+					},
+				},
+			]);
+		expect(await run(keys, control)).toEqual([]);
+		for (const bad of [
+			{},
+			{ ...keys, label: "not a measurement" },
+			{ ...keys, kind: "runtime" },
+			{ ...keys, subjects: { direct: subject } },
+			{
+				...keys,
+				subjects: {
+					...keys.subjects,
+					stock: { ...subject, runs: runs.slice(1) },
+				},
+			},
+		])
+			expect(await run(bad, control)).toEqual([
+				expect.stringContaining("keys.json"),
+			]);
+		for (const bad of [
+			{},
+			{ ...control, verdict: "inconclusive" },
+			{ ...control, runsPerSide: 4 },
+			{ ...control, delayedMs: [1, 2] },
+		])
+			expect(await run(keys, bad)).toEqual([
+				expect.stringContaining("control.json"),
+			]);
+	});
+
 	test("goes through every step without an app, and never calls that a measurement", () => {
 		// The person names a folder that does not exist yet.
 		const work = join(scratch, "new", "dry");
@@ -324,6 +464,24 @@ describe("the command", () => {
 			"set the refresh rate back",
 		);
 		expect(summary).not.toContain("--engine ");
+	}, 60_000);
+
+	test("resume needs the full set of results even when the saved file list is incomplete", () => {
+		const work = join(scratch, "partial");
+		const dry = command("--dry", "--work", work);
+		expect(dry.status, dry.stderr).toBe(0);
+		const path = join(work, "session.json");
+		const state = JSON.parse(readFileSync(path, "utf8"));
+		const files = state.steps.keys.files;
+		const control = Object.keys(files).find((f) => f.endsWith("/control.json"));
+		if (!control) throw new Error("missing initial control");
+		rmSync(join(work, control));
+		delete files[control];
+		writeFileSync(path, JSON.stringify(state));
+		const again = command("--dry", "--work", work);
+		expect(again.status).toBe(1);
+		expect(again.stderr).toContain("control.json");
+		expect(again.stdout).not.toContain("Finished");
 	}, 60_000);
 
 	test("compares with an older engine only when one is given", () => {
