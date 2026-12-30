@@ -212,3 +212,83 @@ test(
 	},
 	SWIFT_BUILD_LIMIT_MS + 30_000,
 );
+
+test(
+	"the target holds its last frame until its own observer finishes without another key",
+	() => {
+		const folder = mkdtempSync(join(dir, "finish-"));
+		const tool = buildSwift(
+			folder,
+			[
+				"scripts/manual/34-key-marker.swift",
+				"scripts/manual/34-measure-key-latency.swift",
+			],
+			{},
+			["-j1", "-O", "-parse-as-library"],
+		);
+		for (const [mode, keys] of [
+			["normal", 1],
+			["normal", 255],
+			["early", 2],
+			["stale", 1],
+		] as const) {
+			const out = mkdtempSync(join(folder, mode));
+			const script = join(out, "target.sh");
+			writeFileSync(script, targetScript(tool, out, 0, 42, keys));
+			const trial = spawnSync(
+				"/usr/bin/python3",
+				[
+					"-c",
+					String.raw`
+import os,pty,sys,subprocess,termios,select,struct,fcntl,time
+from pathlib import Path
+out=Path(sys.argv[1])
+mode,n=sys.argv[2],int(sys.argv[3])
+done=out/'observed-42'
+code=out/'target-exit'
+if mode=='stale': done.touch()
+master,slave=pty.openpty()
+fcntl.ioctl(slave,termios.TIOCSWINSZ,struct.pack("HHHH",24,80,0,0))
+original=termios.tcgetattr(slave)
+p=subprocess.Popen(['/bin/bash',str(out/'target.sh')],stdin=slave,stdout=slave,stderr=slave)
+def frame():
+ data=b''
+ while b'\x1b[0m' not in data:
+  assert select.select([master],[],[],1)[0],"no frame"
+  data+=os.read(master,4096)
+ assert data.count(b'\x1b[48;2;')==49
+try:
+ if mode!='stale':
+  frame()
+  if mode=='early': os.write(master,b'q')
+  else:
+   for _ in range(n):
+    os.write(master,b'a')
+    frame()
+   (out/'observed-43').touch()
+   assert not select.select([master],[],[],0.1)[0]
+   assert not code.exists() and termios.tcgetattr(slave)!=original
+   done.touch()
+ deadline=time.monotonic()+2
+ while not code.exists() or not code.stat().st_size:
+  assert time.monotonic()<deadline,"missing target exit after observer completion"
+  time.sleep(.01)
+ assert int(code.read_text())==(0 if mode=='normal' else 1)
+ assert termios.tcgetattr(slave)==original
+finally:
+ p.kill()
+ p.wait(timeout=1)
+ os.close(master)
+ os.close(slave)
+`,
+					out,
+					mode,
+					String(keys),
+				],
+				{ encoding: "utf8", timeout: 9000 },
+			);
+			expect(trial.status, trial.stderr).toBe(0);
+		}
+	},
+	SWIFT_BUILD_LIMIT_MS + 30_000,
+);

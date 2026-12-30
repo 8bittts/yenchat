@@ -168,7 +168,11 @@ import Foundation
 extension KeyMarker {
     static func isatty(_ fd: Int32) -> Int32 { 1 }
     static func tcgetattr(_ fd: Int32, _ value: inout termios) -> Int32 { 0 }
-    static func tcsetattr(_ fd: Int32, _ action: Int32, _ value: inout termios) -> Int32 { 0 }
+    static var changes = 0
+    static func tcsetattr(_ fd: Int32, _ action: Int32, _ value: inout termios) -> Int32 {
+        changes += 1
+        return changes == 2 && ProcessInfo.processInfo.environment["FAIL_RESTORE"] == "1" ? -1 : 0
+    }
     static func ioctl(_ fd: Int32, _ request: UInt, _ size: inout winsize) -> Int32 {
         size.ws_col = 80
         size.ws_row = 24
@@ -205,6 +209,13 @@ extension KeyMarker {
 			expect(rejected.stdout).not.toContain("\x1b");
 			expect(rejected.stderr).toBe("");
 		}
+		const failedRestore = spawnSync(cli, ["target", "0", "42"], {
+			env: { NODE_ENV: "test", FAIL_RESTORE: "1" },
+			encoding: "utf8",
+			timeout: 5000,
+		});
+		expect(failedRestore.stdout).toContain("\x1b[?25h\x1b[?1049l");
+		expect(failedRestore.status).toBe(1);
 		let trialID = 0;
 		function produce(delay: number, interruptAt: number) {
 			trialID += 1;
