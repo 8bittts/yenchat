@@ -165,28 +165,42 @@ describe("05-detect-failures.sh", () => {
 		expect(r.status).toBe(1);
 	});
 
+	// tests/801 judges the check itself.
 	test("fails on an app that macOS would show in more than English", () => {
-		const issue = "The app is not English alone";
-		const verdict = (keys: string) => {
-			const { out } = withHostApp(
-				{
-					"Contents/Info.plist": `<?xml version="1.0"?><plist version="1.0"><dict>${keys}</dict></plist>\n`,
-				},
-				detect,
-			);
-			expect(out).toContain("Bundle ID incorrect");
-			return out.includes(issue);
-		};
+		const issue = "X The app is not English alone";
+		const plist = (keys: string) =>
+			`<?xml version="1.0"?><plist version="1.0"><dict>${keys}</dict></plist>\n`;
 		const region = (code: string) =>
 			`<key>CFBundleDevelopmentRegion</key><string>${code}</string>`;
-		expect(verdict(region("en"))).toBe(false);
-		for (const keys of [
-			"",
-			region("de"),
-			`${region("en")}<key>CFBundleLocalizations</key><array><string>de</string></array>`,
-			`${region("en")}<key>CFBundleAllowMixedLocalizations</key><true/>`,
-		])
-			expect(verdict(keys), keys).toBe(true);
+		const english = Object.fromEntries(
+			[
+				"",
+				...[
+					"Resources",
+					"Updater.app/Contents",
+					"XPCServices/Downloader.xpc/Contents",
+					"XPCServices/Installer.xpc/Contents",
+				].map((path) => `Frameworks/Sparkle.framework/Versions/B/${path}/`),
+			].map((path) => [`Contents/${path}Info.plist`, plist(region("en"))]),
+		);
+		const verdict = (files: Record<string, string>) => {
+			const { out } = withHostApp({ ...english, ...files }, detect);
+			expect(out).toContain("Bundle ID incorrect");
+			return out;
+		};
+		const passed = verdict({});
+		expect(passed).not.toContain(issue);
+		expect(passed).toMatch(/^RAN\|build-artifacts\|.* english_bundles=5 /m);
+		const german = "Contents/Resources/de.lproj";
+		for (const [files, reason] of [
+			[{ "Contents/Info.plist": plist("") }, "Contents/Info.plist"],
+			[{ "Contents/Info.plist": plist(region("de")) }, "Contents/Info.plist"],
+			[{ [`${german}/Localizable.strings`]: "x\n" }, german],
+		] as const) {
+			const out = verdict(files);
+			expect(out).toContain(issue);
+			expect(out).toContain(`English alone: ${reason}`);
+		}
 	});
 
 	test("accepts YEN's icon, and fails on a bundle check that passes without a count", () => {
@@ -220,6 +234,12 @@ describe("05-detect-failures.sh", () => {
 				"verify_bundle_modes",
 				"Bundle mode check passed but printed no count",
 				"bundle_modes",
+			],
+			[
+				"bundle-english",
+				"verify_bundle_english",
+				"English check passed but printed no count",
+				"english_bundles",
 			],
 			[
 				"shell-integration-files",
