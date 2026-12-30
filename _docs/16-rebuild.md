@@ -1449,7 +1449,7 @@ The copy has no secure timestamp and no notarization ticket, is uploaded nowhere
 
 ## Acceptance budgets
 
-Four runners measure what an app costs to ship and run.
+Five runners measure what an app costs to ship and run.
 They hold no threshold; `rebuild/measurements/1.313.json` keeps the numbers of that release for context.
 The first three take one `--app` or more and compare the first with each other one, so give the candidate first, then 1.313, then stock Ghostty.
 `142-pane-compare.ts` compares one direct pane with one pane of the engine library.
@@ -1457,14 +1457,16 @@ The first three take one `--app` or more and compare the first with each other o
 | Runner | Measures | Writes |
 |--------|----------|--------|
 | `80-app-size.ts` | The DMG, the app, its executable, frameworks, plug-ins and resources, and each bundled tool | `<dir>/size.json` |
-| `83-app-runtime.ts` | Launch to the first window and first prompt, a key-latency proxy, scroll throughput with sessions on and off in each pane style, a new pane to its first prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups | `<dir>/runtime.json` |
+| `83-app-runtime.ts` | Launch to the first window and first prompt, a key-latency proxy, scroll throughput with sessions on and off in each pane style, a new pane to its first prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups, also with 4 hidden tabs | `<dir>/runtime.json` |
+| `146-key-screen.ts` | [Key to screen](09-quality.md#key-to-screen) in new windows, with a run that is one frame late as its control | `<dir>/keys.json` |
 | `84-shell-startup.ts` | What the bundled shell scripts add to the first prompt of zsh and bash, with no window | `<dir>/shell.json` |
-| `142-pane-compare.ts` | Output of 5 kinds, key to frame, frame cost, scrolling in a full history, the start of a pane, idle CPU and wakeups with 1 and 20 panes, and memory, with no window | `<dir>/pane.json` |
+| `142-pane-compare.ts` | Output of 5 kinds, small writes, the last write to its frame, key to frame, frame cost with CPU and GPU time, also with pictures and a shader, scrolling in a full history, the start of a pane, idle CPU and wakeups with 1 and 20 panes, and memory, with no window | `<dir>/pane.json` |
 
 ```bash
 bun scripts/rebuild/80-app-size.ts --work <dir> --app <2.000> --dmg <its DMG> --app <1.313> --dmg <its DMG> --app <Ghostty.app>
-caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --app <1.313> --app <Ghostty.app> [--smoke]
-bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313> --app <Ghostty.app>
+caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --engine-panes --app <Ghostty.app> --may-sign --verify-dir <folder-for-copy> [--smoke]
+caffeinate -di bun scripts/rebuild/146-key-screen.ts --work <dir> --app <2.000> --app <Ghostty.app> --may-sign --verify-dir <folder-for-copy> [--smoke]
+bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --engine-panes --app <Ghostty.app>
 caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <dir> [--smoke]
 ```
 
@@ -1473,9 +1475,13 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - A comparison is `inconclusive` when the ranges overlap or a side names no limiter.
 - A record says `not a measurement` for a `--smoke` run, and for a run where other work used more than `--max-busy` cores (2 by default).
   `83` and `84` wait up to 2 minutes for a quiet Mac before each run, then fail.
-- `83` measures a YEN app as its signed verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
+- `83` measures a YEN app as its verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
   Every number without a suffix has those settings.
 - The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
+- Use `--may-sign` only with approval for the Developer ID signature of the private verify copy.
+  Use the same `--verify-dir <folder>` for both smoke runs and the quiet session so all runs use one signed copy.
+- `--engine-panes` measures the first app of `83` twice, with `YENDirectPanes` on and off; `146` always does. Both sides run one copy.
+- `146` turns YEN's sessions off, because a stock Ghostty has none.
 - A print ends when the terminal answers a query sent after it, so output that sessions still hold counts as time.
 - The keys arrive through the app's scripting dictionary, so the key number leaves out the HID path, the window server and drawing.
   Use the [numbered marker](09-quality.md#key-to-screen) separately to include the visible response.
@@ -1487,9 +1493,9 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - `83` marks the first-launch setup of 1.313 as done, because its setup window takes the focus and an unfocused terminal uses less memory and wakes less often.
 - Quit every YENVerify and Ghostty first; the run refuses to start while one runs.
 - A stock copy has the preference domain of the operator's own Ghostty, so `83` saves that domain and puts it back after each launch.
-- macOS lets the terminal control an app only after the operator allows it, and `83` never raises that question.
-  An app without the permission gets no key latency, no new-pane time and no 10-pane memory, and an `ABSENT` line names each one.
-  To measure them, the operator runs `osascript -e 'tell application "<app path>" to count windows'` in the same terminal, answers the question, quits the app and runs `83` again.
+- macOS lets the terminal control an app only after the operator allows it, and `83` raises that question only with `--allow`, which starts each app once before the runs and ends at a refusal.
+  Without `--allow`, an app without the permission gets no key latency, no new-pane time and no 10-pane memory, and an `ABSENT` line names each one.
+  To measure them, the operator runs `83` with `--allow` and answers macOS.
 - Control-C ends the copy and puts the preferences back before the runner exits.
 
 `142` builds the same program twice in release mode, with YenVT and with the engine library that `yen-app/engine.json` names, and runs each case in a new process.
@@ -1505,12 +1511,54 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - `update-all` repeats one character, which hits every shortcut of a layout; `update-words` is the cost of ordinary text.
 - A frame counts when its GPU work is done, so the numbers leave out the display's refresh, the window server and the HID path.
   Use the [numbered marker](09-quality.md#key-to-screen) for the time to the screen.
-- Each run holds two controls, and a full run fails when one does not hold: a key answered one 60 Hz frame late measures slower, and an update of every row takes more instructions than an update of one.
-- It has no case for a custom shader and prints an `ABSENT` line for it.
+- Each run holds three controls, and a full run fails when one does not hold: a key answered one 60 Hz frame late measures slower, an update of every row takes more instructions than an update of one, and an update under a shader takes more GPU time than one without.
+  Its numbers then go to `pane-refused.json` and are no result.
+- The shader blurs with 64 samples and reads no time, so only a change of the program draws a frame.
+- The GPU time is the sum of the process's own command buffers, whose clock the GPU sets by its load.
+- For keys and final writes, both panes alternate red and green in the first cell.
+  The first completed frame with the expected color counts, and the last frame before the next trial must still have that color.
+  An unreadable surface or missing answer stops the comparison.
+  An idle direct pane captures the change at once.
+  When output has a frame in flight or has just finished one, `RenderWorker` waits for the display link before the next capture.
+  `MetalPaneOutput` then waits for an available drawable before encoding the frame.
+  A print can therefore finish parsing well before its last frame, even when a single key has no such wait.
+  Use the key-to-screen comparison to decide whether to change pacing.
+- `small-write` is the cost of each write of 64 bytes while 40,000 of them arrive without a break.
+- `memory-hidden-pane-mib` is read 30 seconds or more after the panes went out of sight.
 - `--engine <folder>` measures another engine library, such as one built from the 1.313 sources; the run file names its digest.
 - Every input is copied to the work folder, because macOS asks the operator before a program under a debugger reads the Documents folder.
 
-`tests/595` and `tests/791` prove the runners offline.
+`tests/595`, `tests/791`, `tests/807` and `tests/808` check the runners offline.
+
+### Quiet session
+
+`147-quiet-session.ts` runs every timing that needs a quiet Mac: `83` and `146` with their windows, then `142` and the comparison of the two memory allocators without one.
+It needs a `ReleaseLocal` app with direct panes, the stock Ghostty of [the text comparison](#text-against-stock-ghostty), and a library release.
+
+```bash
+caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <YEN.app> --reference <Ghostty.app> --release <libghostty-vt release> --allocator <folder> --may-sign --verify-dir <folder-for-copy>
+```
+
+- Before and after each part it requires mains power, a cool Mac, one awake display in an unchanged mode, no simulator, virtual machine, agent, build tool or measured app, and at most 2 cores of other work.
+  `lib/quiet-mac.ts` owns these checks.
+- It stops with the reason and closes nothing, changes no setting and empties no cache. Only its first part lets macOS ask for the permission to control the measured apps.
+- During every part it stops at once when the screen locks, the display goes dark, the Mac sleeps, or somebody uses the keyboard or the pointer 30 seconds after "You can leave now".
+  So no window comes to the front of a person who is back; `lib/quiet-watch.ts` owns this watch, and the ended part cleans up first.
+- It reads the refresh rate, names it, and stops when the display's mode changes between two parts. The operator sets 60 Hz and puts the rate back.
+- Every part uses the engine of this repository. `--old-engine <folder>` adds a last part of about 60 minutes against another one, such as the engine of 1.313.
+- A part counts only with its receipt, its files and no `ABSENT` line. A part that fails on a quiet Mac stays open, and the next one still runs.
+- The same command keeps finished parts and starts an open one anew. Another app, library, commit, macOS or number of runs needs a new folder.
+- `--check` only says whether the Mac is ready. `--dry` goes through every part with a stand-in that starts no app.
+
+For the person at the Mac:
+
+1. Plug in the power cable and disconnect other displays. Quit agents, simulators, virtual machines and Ghostty.
+2. Choose 60 Hz in System Settings > Displays, and turn on Do Not Disturb. A message over a window ends that part.
+3. Paste the command, and click Allow if macOS asks whether the terminal may control an app. Wait until it says "You can leave now", after about 10 minutes.
+4. Leave the Mac alone for about 2 hours, unlocked and with the lid open. Windows open and close by themselves.
+5. At the end it says "Finished", or what stopped it. Set the refresh rate back.
+
+To get the Mac back, use it: the session stops within seconds and says "Stopped". One part at most is lost.
 
 ## Acceptance data
 

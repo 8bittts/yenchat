@@ -16,7 +16,12 @@ export interface Variant {
 	shell: "zsh" | "bash";
 	/** The whole workload, or only its first step. */
 	full: boolean;
+	/** Idle behind new tabs instead of printing. */
+	tabs: boolean;
 }
+
+/** The tabs a window has while it idles; all but the last one are hidden. */
+export const TABS = 5;
 
 const SHIPPED: Variant = {
 	key: "shipped",
@@ -25,6 +30,7 @@ const SHIPPED: Variant = {
 	pane: "comfortable",
 	shell: "zsh",
 	full: true,
+	tabs: false,
 };
 const part = (key: string, change: Partial<Variant>): Variant => ({
 	...SHIPPED,
@@ -33,6 +39,8 @@ const part = (key: string, change: Partial<Variant>): Variant => ({
 	suffix: `-${key}`,
 	...change,
 });
+
+const TABBED = { tabs: true, suffix: `-${TABS}-tabs` };
 
 /**
  * The launches of one app. The first has the release's defaults and does the
@@ -44,6 +52,7 @@ export function variantsFor(copy: "verify" | "as-is"): Variant[] {
 		return [
 			{ ...SHIPPED, sessions: false },
 			part("bash", { sessions: false, shell: "bash" }),
+			part("tabs", { sessions: false, ...TABBED }),
 		];
 	return [
 		SHIPPED,
@@ -51,6 +60,7 @@ export function variantsFor(copy: "verify" | "as-is"): Variant[] {
 		part("compact", { pane: "compact" }),
 		part("compact-sessions-off", { pane: "compact", sessions: false }),
 		part("bash", { shell: "bash" }),
+		part("tabs", TABBED),
 	];
 }
 
@@ -62,8 +72,18 @@ export function variantsFor(copy: "verify" | "as-is"): Variant[] {
  */
 export function launchPreferences(
 	variant: Variant,
+	panes?: "direct" | "engine",
 ): [name: string, type: "-bool" | "-string", value: string][] {
 	return [
+		...(panes
+			? [
+					["YENDirectPanes", "-bool", String(panes === "direct")] satisfies [
+						string,
+						"-bool",
+						string,
+					],
+				]
+			: []),
 		["com.yenchat.yen.persistentSessions", "-bool", String(variant.sessions)],
 		["com.yenchat.yen.paneStyle", "-string", variant.pane],
 		["com.yenchat.yen.hasCompletedSetup", "-bool", "true"],
@@ -98,6 +118,9 @@ export function absentLines(
 		"pane-first-prompt-zsh",
 		"memory-10-panes",
 		"pane-first-prompt-bash",
+		`idle-cpu-${TABS}-tabs`,
+		`idle-wakeups-${TABS}-tabs`,
+		`memory-${TABS}-tabs`,
 		...(copy === "verify" ? ["memory-sessions-10-panes"] : []),
 	].map((metric) => `ABSENT|${name}|${metric}|${reason}`);
 }
@@ -334,6 +357,18 @@ export function frontSamples(
 			return other ? `front=0 ${other}\n` : "front=1\n";
 		})
 		.join("");
+}
+
+/** The number of the terminal window in front in the last reading; a new tab is a window of its own. */
+export function frontWindow(watch: string, pid: number): number {
+	const line = watch.split("\n").slice(0, -1).at(-1);
+	if (!line) throw new Error("the watch gave no reading");
+	const { windows }: ScreenReading = JSON.parse(line);
+	const window = windows.find(
+		(w) => w.pid === pid && w.layer === 0 && w.alpha > 0,
+	);
+	if (!window) throw new Error("no terminal window after the new tabs");
+	return window.id;
 }
 
 /** Why the watch does not prove that the window stayed in front; empty when it does. */

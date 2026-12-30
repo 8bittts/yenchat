@@ -8,45 +8,87 @@ nonisolated func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
 
 /// When each finished frame reached the compositor, from every pane of this process.
 enum Frames {
-    /// `corner` is the color of the first cell. Only the engine's frames can be read.
-    struct Frame { let time: UInt64, corner: UInt32? }
+    /// `corner` is the color of the first cell.
+    typealias Frame = FinishedFrame
     private static let all = Mutex<[Frame]>([])
     static func add(corner: UInt32? = nil) { all.withLock { $0.append(Frame(time: now(), corner: corner)) } }
     static func since(_ start: UInt64) -> [Frame] { all.withLock { $0.filter { $0.time >= start } } }
 }
 
+/// The time that the graphics processor spent on the finished command buffers of this process.
+enum Graphics {
+    private static let seconds = Mutex(0.0)
+    static var milliseconds: Double { seconds.withLock { $0 * 1000 } }
+    static func add(_ buffer: any MTLCommandBuffer) {
+        seconds.withLock { $0 += buffer.gpuEndTime - buffer.gpuStartTime }
+    }
+}
+
 private func corner(_ surface: IOSurface) -> UInt32 {
-    surface.lock(options: .readOnly, seed: nil)
+    guard surface.width > 8, surface.height > 12, surface.bytesPerElement == 4,
+          surface.lock(options: .readOnly, seed: nil) == 0 else { stop("no readable first cell") }
     defer { surface.unlock(options: .readOnly, seed: nil) }
     return surface.baseAddress.loadUnaligned(fromByteOffset: 12 * surface.bytesPerRow + 8 * 4, as: UInt32.self)
 }
 
 private typealias Contents = @convention(c) (CALayer, Selector, AnyObject?) -> Void
+private typealias Commit = @convention(c) (AnyObject, Selector) -> Void
 private typealias Present = @convention(c) (AnyObject, Selector, AnyObject) -> Void
 
 /// Count a frame where its GPU work is done: the engine then gives its layer an IOSurface, and a direct
 /// pane's command buffer completes. Call this before the first pane.
-func installHooks() {
+func installHooks(readMarker: Bool) {
     let set = NSSelectorFromString("setContents:")
     let method = class_getInstanceMethod(CALayer.self, set)!
     nonisolated(unsafe) let assign = unsafeBitCast(method_getImplementation(method), to: Contents.self)
     let contents: @convention(block) @Sendable (CALayer, AnyObject?) -> Void = { layer, value in
         if let surface = value as? IOSurface, NSStringFromClass(type(of: layer)) == "IOSurfaceLayer" {
-            Frames.add(corner: corner(surface))
+            Frames.add(corner: readMarker ? corner(surface) : nil)
         }
         assign(layer, NSSelectorFromString("setContents:"), value)
     }
     method_setImplementation(method, imp_implementationWithBlock(contents))
 
+    if readMarker {
+        typealias Next = @convention(c) (CAMetalLayer, Selector) -> (any CAMetalDrawable)?
+        let selector = #selector(CAMetalLayer.nextDrawable)
+        let method = class_getInstanceMethod(CAMetalLayer.self, selector)!
+        nonisolated(unsafe) let original = unsafeBitCast(method_getImplementation(method), to: Next.self)
+        let next: @convention(block) @Sendable (CAMetalLayer) -> (any CAMetalDrawable)? = { layer in
+            layer.framebufferOnly = false
+            return original(layer, #selector(CAMetalLayer.nextDrawable))
+        }
+        method_setImplementation(method, imp_implementationWithBlock(next))
+    }
     let show = NSSelectorFromString("presentDrawable:")
     let buffer = MTLCreateSystemDefaultDevice()!.makeCommandQueue()!.makeCommandBuffer()!
     let presenting = class_getInstanceMethod(type(of: buffer), show)!
     nonisolated(unsafe) let present = unsafeBitCast(method_getImplementation(presenting), to: Present.self)
     let count: @convention(block) @Sendable (AnyObject, AnyObject) -> Void = { commands, drawable in
-        (commands as! any MTLCommandBuffer).addCompletedHandler { _ in Frames.add() }
+        let buffer = commands as! any MTLCommandBuffer
+        if readMarker {
+            guard let texture = (drawable as? any CAMetalDrawable)?.texture,
+                  let surface = texture.iosurface else { stop("no readable drawable") }
+            let pixels = surface as IOSurface
+            buffer.addCompletedHandler { done in
+                guard done.status == .completed else { stop("a frame failed") }
+                Frames.add(corner: corner(pixels))
+            }
+        } else {
+            buffer.addCompletedHandler { _ in Frames.add() }
+        }
         present(commands, NSSelectorFromString("presentDrawable:"), drawable)
     }
     method_setImplementation(presenting, imp_implementationWithBlock(count))
+
+    let commit = NSSelectorFromString("commit")
+    let committing = class_getInstanceMethod(type(of: buffer), commit)!
+    nonisolated(unsafe) let submit = unsafeBitCast(method_getImplementation(committing), to: Commit.self)
+    let time: @convention(block) @Sendable (AnyObject) -> Void = { commands in
+        (commands as! any MTLCommandBuffer).addCompletedHandler { Graphics.add($0) }
+        submit(commands, NSSelectorFromString("commit"))
+    }
+    method_setImplementation(committing, imp_implementationWithBlock(time))
 
     // The display link of a view never ticks while its window is not on a screen.
     let link = class_getInstanceMethod(NSView.self, #selector(NSView.displayLink(target:selector:)))!

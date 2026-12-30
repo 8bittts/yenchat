@@ -3,7 +3,14 @@
 // slower. Nothing here starts a pane.
 
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MeasuredRun } from "../scripts/rebuild/lib/measure";
@@ -72,12 +79,13 @@ test("two sides with another grid or another history are not compared", () => {
 });
 
 describe("a cost", () => {
-	const cost = { name: "scroll-event", cpuMs: 480, minstr: 6000 };
+	const cost = { name: "scroll-event", cpuMs: 480, gpuMs: 100, minstr: 6000 };
 	const of = (frames: number, events = 500) =>
 		caseResult(0, answer({ values: {}, cost, frames, events })).values;
 	test("is per event that the pane was given, whatever frames it drew", () => {
 		expect(of(500)).toEqual({
 			"scroll-event-cpu-ms": 0.96,
+			"scroll-event-gpu-ms": 0.2,
 			"scroll-event-minstr": 12,
 			"scroll-event-frames": 1,
 		});
@@ -85,6 +93,13 @@ describe("a cost", () => {
 		expect(of(720)["scroll-event-cpu-ms"]).toBe(0.96);
 		expect(of(720)["scroll-event-minstr"]).toBe(12);
 		expect(of(720)["scroll-event-frames"]).toBe(1.44);
+	});
+	test("also names the time of the graphics processor", () => {
+		const values = caseResult(
+			0,
+			answer({ values: {}, cost: { ...cost, gpuMs: 250 }, events: 500 }),
+		).values;
+		expect(values["scroll-event-gpu-ms"]).toBe(0.5);
 	});
 	test("is refused without an event", () => {
 		expect(() => of(500, 0)).toThrow("not a number");
@@ -124,6 +139,8 @@ describe("the controls", () => {
 		"key-to-frame-delayed-ms": 19,
 		"update-one-minstr": 1,
 		"update-all-minstr": 3,
+		"update-one-gpu-ms": 0.1,
+		"update-shader-gpu-ms": 0.4,
 	};
 	test("hold when every slower run is above every faster one", () => {
 		expect(failedControls([run(0, {}), run(1, good), run(2, good)])).toEqual(
@@ -138,6 +155,12 @@ describe("the controls", () => {
 		const { "update-all-minstr": _, ...missing } = good;
 		expect(failedControls([run(1, missing)])).toHaveLength(1);
 		expect(() => failedControls([run(0, good)])).toThrow("no reported run");
+	});
+	test("fail when a shader costs the graphics processor nothing, so it did not run", () => {
+		const plain = { ...good, "update-shader-gpu-ms": 0.1 };
+		expect(failedControls([run(1, good), run(2, plain)])).toEqual([
+			"update-shader-gpu-ms 0.25 is not above update-one-gpu-ms 0.1",
+		]);
 	});
 });
 
@@ -160,14 +183,18 @@ test("counters, footprints and the clock name why they have no limiter", () => {
 			"idle-wakeups-per-s-1-hidden": 1,
 			"memory-empty-pane-mib": 2,
 			"screen-clock-per-s": 120,
+			"scroll-event-gpu-ms": 1,
 			"scroll-event-minstr": 4,
+			"small-write-kinstr": 9,
 		}),
 	]);
 	expect(Object.keys(limiters).sort()).toEqual([
 		"idle-wakeups-per-s-1-hidden",
 		"memory-empty-pane-mib",
 		"screen-clock-per-s",
+		"scroll-event-gpu-ms",
 		"scroll-event-minstr",
+		"small-write-kinstr",
 	]);
 });
 
@@ -175,10 +202,17 @@ test("a full run prints 1 GiB, opens and closes 100 panes and idles with 1 and 2
 	const cases = caseArguments("/in", FULL).map((args) => args.join(" "));
 	expect(FULL.fileMiB * FULL.bigRepeat).toBe(1024);
 	expect(cases).toContain("output output-1gib-mib-per-s /in/plain 32");
-	expect(cases).toContain("memory /in/history 100 5");
+	expect(cases).toContain("memory /in/history 100 5 30");
 	for (const idle of ["1 visible", "1 hidden", "20 visible", "20 hidden"])
 		expect(cases).toContain(`idle ${idle} 12`);
 	expect(caseArguments("/in", SMOKE)).toHaveLength(cases.length);
+});
+
+test("a full run times a shader, the last write of a print and many small writes", () => {
+	const cases = caseArguments("/in", FULL).map((args) => args.join(" "));
+	expect(cases).toContain("paint shader 8");
+	expect(cases).toContain("last /in/plain 20");
+	expect(cases).toContain("small 40000");
 });
 
 describe("an input file", () => {
@@ -212,3 +246,38 @@ describe("an input file", () => {
 		expect(statSync(path).size).toBeGreaterThan(0);
 	});
 });
+
+test.skipIf(process.platform !== "darwin")(
+	"only the first completed frame with a stable answer counts",
+	() => {
+		const source = join(
+			import.meta.dir,
+			"../scripts/rebuild/pane-compare/Marker.swift",
+		);
+		const main = join(dir, "main.swift");
+		const binary = join(dir, "marker");
+		writeFileSync(
+			main,
+			`
+let red: UInt32 = 0xffff0000, green: UInt32 = 0xff00ff00
+func time(_ colors: [UInt32?]) -> UInt64? {
+    let frames = colors.enumerated().map { FinishedFrame(time: UInt64($0.offset), corner: $0.element) }
+    return answer(frames, after: 1, before: 5, red: true)?.time
+}
+print(time([red, red, green, red, red, green]) ?? 0)
+print(time([red, green, red, red, red]) ?? 0)
+print(time([green, green, nil, nil]) ?? 0)
+print(time([red, red, green, green, green, red]) ?? 0)
+print(time([red, red, red, green]) ?? 0)
+`,
+		);
+		const compiled = spawnSync("swiftc", [source, main, "-o", binary], {
+			encoding: "utf8",
+		});
+		expect(compiled.status, compiled.stderr).toBe(0);
+		const ran = spawnSync(binary, [], { encoding: "utf8" });
+		expect(ran.status, ran.stderr).toBe(0);
+		expect(ran.stdout.trim().split("\n")).toEqual(["3", "2", "0", "0", "0"]);
+	},
+	60000,
+);

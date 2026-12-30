@@ -250,7 +250,7 @@ export interface Subject {
 }
 
 export interface Measurement {
-	kind: "size" | "runtime" | "shell" | "pane";
+	kind: "size" | "runtime" | "shell" | "pane" | "keys";
 	script: string;
 	smoke: boolean;
 	maxBusy: number;

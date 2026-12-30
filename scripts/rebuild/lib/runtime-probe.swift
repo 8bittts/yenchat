@@ -14,6 +14,8 @@
 //   Prints permission=<status>: whether the process may be sent any Apple
 //   event, from AEDeterminePermissionToAutomateTarget. It never raises the
 //   system's question. Exits 3 when the answer takes longer than the limit.
+// ask <pid> <limit ms>
+//   As permission, but macOS asks the person at the Mac when nobody answered yet.
 // keys <script text> <count> <interval ms> <limit ms>
 //   Compiles the script text once (83 passes `tell application "<copy>" to if
 //   it is running then send key "a" to terminal 1 of window 1`, which passed
@@ -90,10 +92,10 @@ func limit(_ ms: Int) {
     }
 }
 
-func permission(_ pid: pid_t) -> Int32 {
+func permission(_ pid: pid_t, ask: Bool) -> Int32 {
     let target = NSAppleEventDescriptor(processIdentifier: pid)
     guard let address = target.aeDesc else { print("no address"); return 1 }
-    let status = AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, false)
+    let status = AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, ask)
     print("permission=\(status)")
     return 0
 }
@@ -165,9 +167,9 @@ let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
 case "window" where args.count == 4:
     exit(waitWindow(app: args[2], timeoutMs: Int(args[3]) ?? 30000))
-case "permission" where args.count == 4:
+case "permission" where args.count == 4, "ask" where args.count == 4:
     limit(Int(args[3]) ?? 30000)
-    exit(permission(pid_t(args[2]) ?? 0))
+    exit(permission(pid_t(args[2]) ?? 0, ask: args[1] == "ask"))
 case "keys" where args.count == 6:
     limit(Int(args[5]) ?? 30000)
     exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
@@ -176,6 +178,6 @@ case "usage" where args.count >= 3:
 case "watch" where args.count == 2:
     watch()
 default:
-    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | permission <pid> <limit ms> | keys <script text> <count> <interval ms> <limit ms> | usage <pid>... | watch\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | permission <pid> <limit ms> | ask <pid> <limit ms> | keys <script text> <count> <interval ms> <limit ms> | usage <pid>... | watch\n".data(using: .utf8)!)
     exit(2)
 }

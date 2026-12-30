@@ -54,10 +54,12 @@ import {
 	CONTROLS,
 	caseArguments,
 	caseResult,
+	configurationOf,
 	FULL,
 	failedControls,
 	higherIsBetter,
 	paneLimiters,
+	SHADER_SOURCE,
 	SMOKE,
 	sameWork,
 	skippedFrames,
@@ -86,8 +88,7 @@ interface Engine {
 }
 
 /** The engine's library. The one in the repository must be the one `yen-app/engine.json` names. */
-function engineLibrary(): Engine {
-	const named = argValue("--engine");
+export function engineLibrary(named?: string): Engine {
 	const manifest = JSON.parse(
 		readFileSync(join(REPO_ROOT, "yen-app/engine.json"), "utf8"),
 	) as { artifact: string; files: { path: string; sha256: string }[] };
@@ -135,7 +136,9 @@ function swift(work: string, args: string[]): void {
 }
 
 const program = (side: string) =>
-	["main", "Hooks", "Program", side].map((f) => join(SOURCES, `${f}.swift`));
+	["main", "Hooks", "Marker", "Program", side].map((f) =>
+		join(SOURCES, `${f}.swift`),
+	);
 
 async function buildDirect(work: string, release: string): Promise<string> {
 	const parent = join(REPO_ROOT, ".security-audit/vt-replay");
@@ -218,7 +221,14 @@ function stage(work: string): string {
 	for (const file of new Bun.Glob("*.ttf").scanSync({ cwd: fonts }))
 		copyFileSync(join(fonts, file), join(dir, "fonts", file));
 	// A blinking cursor would add frames that no input asked for.
-	writeFileSync(join(dir, "config"), "cursor-style-blink = false\n");
+	const config = "cursor-style-blink = false\n";
+	const shader = join(dir, "shader.glsl");
+	writeFileSync(shader, SHADER_SOURCE);
+	writeFileSync(join(dir, "config"), config);
+	writeFileSync(
+		join(dir, "config-shader"),
+		`${config}custom-shader = ${shader}\ncustom-shader-animation = false\n`,
+	);
 	return dir;
 }
 
@@ -234,7 +244,7 @@ async function launch(app: string, dir: string, args: string[]) {
 			HOME: home,
 			CFFIXED_USER_HOME: home,
 			TMPDIR: home,
-			YEN_CONFIG_PATH: join(dir, "config"),
+			YEN_CONFIG_PATH: join(dir, configurationOf(args)),
 		},
 		stdin: "ignore",
 		stdout: "pipe",
@@ -284,7 +294,7 @@ async function main(): Promise<void> {
 		throw new Error("--release <libghostty-vt release folder> is required");
 	const opts = parseOptions(process.argv, checkWorkDir(argValue("--work")));
 	watchSignals();
-	const engine = engineLibrary();
+	const engine = engineLibrary(argValue("--engine"));
 	const work = freshDir(opts.work, "pane-compare");
 	try {
 		const apps = [
@@ -317,9 +327,6 @@ async function main(): Promise<void> {
 				(why) => `${names[i]}: ${why}`,
 			),
 		);
-		// A smoke run has too few samples for its ranges to part on a loaded Mac, which also skips frames.
-		if (failed.length > 0 && !opts.smoke)
-			throw new Error(`a control did not hold: ${failed.join("; ")}`);
 		const measurement: Measurement = {
 			kind: "pane",
 			script: SCRIPT,
@@ -340,13 +347,18 @@ async function main(): Promise<void> {
 				"No window is shown, so the window server's work and memory are not in any number.",
 			],
 		};
-		cpSync(writeRunFile(work, measurement), join(opts.work, "pane.json"));
+		// A smoke run has too few samples for its ranges to part on a loaded Mac, which also skips frames.
+		const refused = failed.length > 0 && !opts.smoke;
+		// The numbers of a refused run show what went wrong, and cost an hour.
+		cpSync(
+			writeRunFile(work, measurement),
+			join(opts.work, refused ? "pane-refused.json" : "pane.json"),
+		);
 		const lines = reportLines(measurement);
 		for (const line of lines) console.log(line);
 		for (const why of failed) console.log(`CONTROL|not held|${why}`);
-		console.log(
-			"ABSENT|both|update-cpu-shader-ms|no case draws a custom shader",
-		);
+		if (refused)
+			throw new Error(`a control did not hold: ${failed.join("; ")}`);
 		console.log(
 			`RAN|pane-compare|label=${lines.at(-1)?.split("|")[1]} runs=${opts.runs} cases=${cases.length} out=<work>/pane.json`,
 		);

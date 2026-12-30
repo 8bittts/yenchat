@@ -1,0 +1,135 @@
+// The order, the trial IDs, the pane's program and the judges of the
+// key-to-screen runs (`146-key-screen.ts`). `_docs/09-quality.md` → Key to
+// screen says what a valid run is.
+
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT, run } from "./host";
+import { rotation } from "./measure";
+
+/** The keys of a run, which `134-key-screen-control.ts` requires. */
+export const KEYS = 150;
+
+export interface KeyRun {
+	round: number;
+	/** Its place among the sides; 0 also runs with the delay. */
+	side: number;
+	delayed: boolean;
+}
+
+/**
+ * Every side once a round, each first in turn. The delayed run of the first
+ * side follows its own run at once, so the two alternate over the session.
+ */
+export function order(rounds: number, sides: number): KeyRun[] {
+	return Array.from({ length: rounds }, (_, round) =>
+		rotation(sides, round).flatMap((side) =>
+			(side === 0 ? [false, true] : [false]).map((delayed) => ({
+				round,
+				side,
+				delayed,
+			})),
+		),
+	).flat();
+}
+
+const SERIALS = 4096;
+
+/**
+ * New trial IDs. The ledger holds the next serial number, so no later session
+ * gets an ID again; each ID has 12 bits set, so all markers have one length.
+ */
+export function trialIds(ledger: string, count: number): number[] {
+	const text = existsSync(ledger) ? readFileSync(ledger, "utf8").trim() : "0";
+	if (!/^\d+$/.test(text))
+		throw new Error(`the record of the trial IDs holds "${text}"`);
+	const next = Number(text);
+	if (next + count > SERIALS)
+		throw new Error(`only ${SERIALS} trial IDs exist, and ${next} are used`);
+	writeFileSync(`${ledger}.part`, `${next + count}\n`);
+	renameSync(`${ledger}.part`, ledger);
+	return Array.from({ length: count }, (_, i) => {
+		const serial = next + i;
+		return (serial << 12) | (SERIALS - 1 - serial);
+	});
+}
+
+/** The program of the pane. It outlives the target, so the last frame stays. */
+export function targetScript(
+	tool: string,
+	out: string,
+	delay: number,
+	trial: number,
+): string {
+	for (const path of [tool, out])
+		if (path.includes("'")) throw new Error(`${path} holds a quote`);
+	return [
+		`'${tool}' target ${delay} ${trial}`,
+		`echo $? > '${join(out, "target-exit")}'`,
+		"exec /bin/sleep 120",
+		"",
+	].join("\n");
+}
+
+/** One font size, opaque cells and no blinking cursor, which would draw frames of its own. */
+export const keyConfig = (script: string): string =>
+	[
+		"font-size = 13",
+		"background-opacity = 1",
+		"cursor-style-blink = false",
+		`command = direct:/bin/bash ${script}`,
+		"",
+	].join("\n");
+
+export interface ScreenReceipt {
+	trialID: number;
+	delayMicroseconds: number;
+	numer: number;
+	denom: number;
+	samples: { index: number; posted: number; displayed: number }[];
+}
+
+export function keyValuesOf(receipt: ScreenReceipt): Record<string, number> {
+	const { numer, denom, samples } = receipt;
+	if (samples.length === 0) throw new Error("no answer to a key");
+	const times = samples
+		.map((s) => ((s.displayed - s.posted) * numer) / denom / 1e6)
+		.sort((a, b) => a - b);
+	return {
+		"key-to-screen-ms": times.reduce((sum, t) => sum + t, 0) / times.length,
+		"key-to-screen-p90-ms": times[Math.floor(times.length * 0.9)] as number,
+	};
+}
+
+export interface ControlRun {
+	targetExit: number;
+	observerExit: number;
+	receipt: ScreenReceipt;
+}
+
+/** Whether one frame of delay measured slower. Invalid evidence is an error, not an answer. */
+export function controlOf(
+	mac: { hz: number; cores: number; load: number },
+	runs: ControlRun[],
+): { held: boolean; answer: Record<string, unknown> } {
+	const judged = run(
+		process.execPath,
+		[join(REPO_ROOT, "scripts/rebuild/134-key-screen-control.ts")],
+		{ input: JSON.stringify({ ...mac, runs }) },
+	);
+	if (judged.status !== 0 && judged.status !== 1)
+		throw new Error(judged.stderr.trim() || "the delay control gave no answer");
+	return { held: judged.status === 0, answer: JSON.parse(judged.stdout) };
+}
+
+/** What the person must allow before a run, from the tool's `access` line. */
+export function accessProblems(text: string): string[] {
+	const found = /^screen=(true|false) post=(true|false)$/m.exec(text);
+	if (!found) throw new Error("the key tool did not name its permissions");
+	const allow = (part: string) =>
+		`allow this terminal in System Settings, Privacy & Security, ${part}`;
+	return [
+		found[1] === "true" ? "" : allow("Screen & System Audio Recording"),
+		found[2] === "true" ? "" : allow("Accessibility"),
+	].filter(Boolean);
+}

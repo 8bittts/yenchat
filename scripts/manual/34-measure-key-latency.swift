@@ -11,10 +11,14 @@ import ScreenCaptureKit
 // Use the same fresh decimal trial ID (1 through 16777215) on both ends.
 // Usage:  key-latency target <delay-us> <trial-id>
 //         key-latency screen <pid> <window-id> <count> <new-output.json> <delay-us> <trial-id>
+//         key-latency access
+//         key-latency quit <pid>
 //         key-latency probe
 //         key-latency list <pid>
 //         key-latency run <pid> <window-id> <count> <out-file> [prelude]
 //
+// - `access` says whether screen capture and event posting are allowed, and never asks for them.
+// - `quit` types `q` in the process, which ends a target after its run.
 // - `probe` reports whether screen capture and event posting are allowed for the calling terminal.
 // - `list` prints the process's capturable windows; use the visible layer-0 terminal window.
 // - `run` types `a` `count` times and writes one latency in milliseconds per line. `prelude` is
@@ -197,6 +201,17 @@ struct Latency {
             if args.dropFirst().first == "target" {
                 guard let trial else { throw KeyMarker.Failure.trial }
                 try KeyMarker.target(delay: trial.delay, trialID: trial.id)
+                return
+            }
+            if args.count == 2, args[1] == "access" {
+                print("screen=\(CGPreflightScreenCaptureAccess()) post=\(CGPreflightPostEventAccess())")
+                return
+            }
+            if args.count >= 2, args[1] == "quit" {
+                guard args.count == 3, let pid = pid_t(args[2]), pid > 0, CGPreflightPostEventAccess() else {
+                    throw KeyMarker.Failure.input
+                }
+                key(12, to: pid)
                 return
             }
             _ = CGMainDisplayID()

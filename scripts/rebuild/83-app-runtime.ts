@@ -1,12 +1,13 @@
 // Runtime of one to three apps in one session: launch to the first window and
 // to the first prompt, a key-latency proxy, scroll throughput with sessions
 // off and on and in each pane style, the time from a new pane to its first
-// prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups.
+// prompt in zsh and in bash, memory with 1 and 10 panes, idle CPU and wakeups,
+// also with 4 hidden tabs.
 //
 // Each `--app` names a YEN app or a stock Ghostty. A YEN app is measured as the
 // signed verify copy (com.yenchat.yenverify) that
-// scripts/manual/18-make-verify-copy.sh makes of it in this run's own
-// YEN_VERIFY_DIR; a stock Ghostty is measured as an unchanged copy in the work
+// scripts/manual/18-make-verify-copy.sh makes of it for the session.
+// A stock Ghostty is measured as an unchanged copy in the work
 // folder. All read the same config and run the same fixture shell. The apps
 // take turns, and the first `--app` is compared with each other one.
 //
@@ -23,10 +24,15 @@
 //
 // An app macOS does not let the terminal control gets no Apple event, because
 // the event would raise a question only the operator may answer. Its numbers
-// for keys and new panes are then absent, each named by an ABSENT line.
+// for keys and new panes are then absent, each named by an ABSENT line. With
+// --allow a person is at the Mac: each app is started once before the runs, so
+// macOS can ask, and a refusal ends the run at once.
 //
 // Usage: bun scripts/rebuild/83-app-runtime.ts --app <app> [--app <app>]... --work <scratch>
-//   [--runs 5] [--smoke] [--max-busy 2]
+//   [--runs 5] [--smoke] [--max-busy 2] [--engine-panes] [--may-sign] [--verify-dir <folder>] [--allow]
+// --engine-panes measures the first app twice, with direct panes and with
+// panes of the engine it still links. --may-sign is the operator's word for
+// the Developer ID signature of the verify copy; without it a YEN app is refused.
 // Writes <scratch>/runtime.json. Prints a VALUE line per number, a VERDICT line
 // per comparison and RAN|app-runtime|label=<measured|not a measurement>
 // apps=<n> runs=<n> launches=<n>, or FAIL and exit 1 (128 and the signal's
@@ -53,6 +59,7 @@ import {
 	type RecordedProc,
 	recordProc,
 } from "./lib/capture-cleanup";
+import { manifestSha256 } from "./lib/capture-input";
 import {
 	exportDomainState,
 	procIdentity,
@@ -138,6 +145,7 @@ import {
 	BASHRC,
 	focusProblem,
 	frontSamples,
+	frontWindow,
 	higherIsBetter,
 	keyLatencies,
 	keyValues,
@@ -148,6 +156,7 @@ import {
 	scrollText,
 	stampMs,
 	sweepWait,
+	TABS,
 	type Variant,
 	variantsFor,
 	ZSHRC,
@@ -158,6 +167,8 @@ const KEYS = 40;
 const KEY_INTERVAL_MS = 100;
 /** The longest the probe may wait for an app's or the system's answer. */
 const ANSWER_LIMIT_MS = 30_000;
+/** The longest a person may take to answer macOS. */
+const PERSON_LIMIT_MS = 120_000;
 const SCROLL_MIB = 32;
 // One print lasts about 0.14 s, so a single scheduling gap would move the rate
 // by a fifth; 8 prints of the same file span about a second.
@@ -203,7 +214,52 @@ export function measuredApp(app: string): MeasuredApp {
 	);
 }
 
-interface Ctx {
+type Panes = "direct" | "engine";
+
+/** One side of the comparison: an app, and the kind of pane when an app gives two sides. */
+export interface Side {
+	app: string;
+	name: string;
+	panes?: Panes;
+}
+
+/** An app with no direct pane ignores the preference, so both its sides would be the engine. */
+function linksDirectPanes({ app }: Side): boolean {
+	const main = join(app, "Contents/MacOS", appFacts(app).executable);
+	return readFileSync(main).includes("YenVT");
+}
+
+/** The sides of a run. With `both`, the first app is measured with each kind of pane. */
+export function sidesOf(
+	apps: Side[],
+	both: boolean,
+	links: (side: Side) => boolean = linksDirectPanes,
+): Side[] {
+	const [first, ...others] = apps;
+	if (!both || !first) return apps;
+	if (!links(first))
+		throw new Error(`${first.name} links no direct pane, so it has one side`);
+	const side = (panes: Panes): Side => ({
+		...first,
+		name: `${first.name}-${panes}`,
+		panes,
+	});
+	return [side("direct"), side("engine"), ...others];
+}
+
+/** The verify copy of a YEN app is signed with the release's identity, which only the operator allows. */
+export function requireSigningWord(
+	targets: MeasuredApp[],
+	argv: string[],
+): void {
+	if (argv.includes("--may-sign")) return;
+	if (targets.some((target) => target.copy === "verify"))
+		throw new Error(
+			"a YEN app runs as a copy signed with the release's Developer ID; ask the operator, then pass --may-sign",
+		);
+}
+
+export interface Ctx {
 	opts: Options;
 	work: string;
 	target: MeasuredApp;
@@ -213,6 +269,8 @@ interface Ctx {
 	/** The copy's preference domain as it was before the session. */
 	backup: string;
 	domain: "present" | "absent";
+	/** The kind of pane a YEN app with both kinds opens. */
+	panes?: Panes;
 	/** The operator's state no launch may change. */
 	roots: readonly string[];
 	/**
@@ -229,7 +287,7 @@ interface Ctx {
 const TARGET_OPTIONS = { sharedMac: true };
 
 /** One launch's guard session and the copy it started, once recorded. */
-interface RunState {
+export interface RunState {
 	session: GuardSession;
 	pid: number;
 	/** The number of the terminal window the launch opened. */
@@ -286,14 +344,77 @@ function preflight(name: string): void {
 function makeCopy(work: string, app: string, target: MeasuredApp): string {
 	if (run("xattr", ["-p", "com.apple.quarantine", app]).status === 0)
 		throw new Error(`${app} is quarantined; measure a copy that is not`);
-	if (target.copy === "verify") return makeVerifyCopy(work, app);
+	if (target.copy === "verify") {
+		const folder = argValues("--verify-dir")[0];
+		if (!folder) return makeVerifyCopy(work, app, freshDir(work, "verify"));
+		checkWorkDir(dirname(folder));
+		const copy = sharedVerifyCopy(folder, app, () =>
+			makeVerifyCopy(work, app, folder),
+		);
+		mustRun("bash", [
+			join(REPO_ROOT, "scripts/lib/verify-check-only-copy.sh"),
+			copy,
+		]);
+		const team = mustRun("/bin/bash", [
+			"-euc",
+			'source "$1"; printf "%s" "$TEAM_ID"',
+			"verify",
+			join(REPO_ROOT, "scripts/lib/signing-constants.sh"),
+		]);
+		mustRun("/usr/bin/codesign", [
+			"--verify",
+			`-R=anchor apple generic and identifier "com.yenchat.yenverify" and certificate leaf[subject.OU] = "${team}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists`,
+			copy,
+		]);
+		return copy;
+	}
 	const copy = join(realpathSync(freshDir(work, "copy")), "Measured.app");
 	mustRun("/usr/bin/ditto", [app, copy]);
 	return copy;
 }
 
-function makeVerifyCopy(work: string, source: string): string {
-	const verifyDir = freshDir(work, "verify");
+export function sharedVerifyCopy(
+	folder: string,
+	source: string,
+	sign: () => string,
+): string {
+	const receipt = join(folder, "signed.json");
+	const app = join(folder, "YENVerify.app");
+	const original = manifestSha256(source);
+	if (!existsSync(folder)) {
+		mkdirSync(folder);
+		if (realpathSync(sign()) !== realpathSync(app))
+			throw new Error("unexpected location of verify copy");
+		writeFileSync(
+			receipt,
+			JSON.stringify({ original, copy: manifestSha256(app) }),
+			{ flag: "wx" },
+		);
+	} else {
+		if (!existsSync(receipt))
+			throw new Error(
+				"incomplete verify copy; check the previous signing attempt",
+			);
+		const saved = JSON.parse(readFileSync(receipt, "utf8"));
+		if (saved.original !== original || saved.copy !== manifestSha256(app))
+			throw new Error("the app or its signed copy changed");
+	}
+	return realpathSync(app);
+}
+
+export function unregisterVerifyCopies(contexts: Ctx[]): void {
+	for (const app of new Set(
+		contexts.filter((c) => c.target.copy === "verify").map((c) => c.app),
+	)) {
+		unregisterUnder(app);
+	}
+}
+
+function makeVerifyCopy(
+	work: string,
+	source: string,
+	verifyDir: string,
+): string {
 	const result = run(
 		"bash",
 		[join(REPO_ROOT, "scripts/manual/18-make-verify-copy.sh"), "--app", source],
@@ -326,11 +447,11 @@ function prepareDomain(ctx: Ctx, variant: Variant): void {
 	if (ctx.target.copy !== "verify") return;
 	const { domain } = ctx.target;
 	run("defaults", ["delete", domain]);
-	for (const preference of launchPreferences(variant))
+	for (const preference of launchPreferences(variant, ctx.panes))
 		mustRun("defaults", ["write", domain, ...preference]);
 }
 
-function compileProbe(work: string): string {
+export function compileProbe(work: string): string {
 	const out = join(work, "runtime-probe");
 	mustRun("swiftc", [
 		"-O",
@@ -503,7 +624,7 @@ export function parseUsage(text: string, pids: number[]): Usage[] {
 	});
 }
 
-function usage(ctx: Ctx, pids: number[]): Usage[] {
+export function usage(ctx: Ctx, pids: number[]): Usage[] {
 	if (pids.length === 0) return [];
 	return parseUsage(mustRun(ctx.probe, ["usage", ...pids.map(String)]), pids);
 }
@@ -660,7 +781,7 @@ function stepCores(
 	return cores;
 }
 
-interface Observed {
+export interface Observed {
 	values: Record<string, number>;
 	cores: Record<string, Record<string, number>>;
 	busy: number[];
@@ -734,7 +855,11 @@ async function keyStep(
 }
 
 /** CPU and wakeups of a focused window that prints nothing, and other work on the Mac. */
-async function idleStep(step: Step, seen: Observed): Promise<void> {
+async function idleStep(
+	step: Step,
+	suffix: string,
+	seen: Observed,
+): Promise<void> {
 	await pause(IDLE_SETTLE_MS);
 	const mac = startBusyReading();
 	const at = nowMs();
@@ -745,39 +870,34 @@ async function idleStep(step: Step, seen: Observed): Promise<void> {
 	const cores = stepCores(step, first, last, seconds);
 	const own = Object.values(cores).reduce((sum, n) => sum + n, 0);
 	seen.busy.push(Math.max(0, mac() - own));
-	seen.cores["idle-cpu"] = cores;
-	seen.values["idle-cpu"] = (cores[step.ctx.target.process] as number) * 100;
-	seen.values["idle-wakeups"] = wakeupRate(
+	seen.cores[`idle-cpu${suffix}`] = cores;
+	seen.values[`idle-cpu${suffix}`] =
+		(cores[step.ctx.target.process] as number) * 100;
+	seen.values[`idle-wakeups${suffix}`] = wakeupRate(
 		first.app.wakeups,
 		last.app.wakeups,
 		seconds,
 	);
 }
 
-/** Split panes one at a time; each time runs from the event to the new shell's prompt. */
-async function splitStep(
-	step: Step,
+/** Send each command, which opens one pane; each time runs from the event to the new shell's prompt. */
+async function openPanes(
+	{ ctx, state }: Step,
 	fixture: Fixture,
-	shell: Variant["shell"],
-	count: number,
-	seen: Observed,
-): Promise<void> {
-	const { ctx, state } = step;
-	if (!state.mayScript) return;
-	const metric = `pane-first-prompt-${shell}`;
+	commands: string[],
+): Promise<number[]> {
+	if (!state.mayScript) throw new Error("no permission to open a pane");
 	const prompts = () =>
 		readdirSync(fixture.out).filter((f) => f.startsWith("pane-"));
 	const known = new Set(prompts());
 	if (known.size > 0)
 		throw new Error(`${known.size} panes opened that the run did not ask for`);
 	const times: number[] = [];
-	const first = stepUsage({ ...step, zmx: [] });
-	const at = nowMs();
-	for (const split of SPLITS.slice(0, count)) {
+	for (const command of commands) {
 		const refused = refusal(state, ctx.app);
 		if (refused || !state.target)
-			throw new Error(`target guard before a split: ${refused}`);
-		const script = appCommandScript(state.target, split);
+			throw new Error(`target guard before a new pane: ${refused}`);
+		const script = appCommandScript(state.target, command);
 		const sent = mustRun(ctx.probe, [
 			"keys",
 			script,
@@ -790,12 +910,27 @@ async function splitStep(
 			throw new Error(`pane ${times.length + 2} had no prompt`);
 		const [name, ...more] = added();
 		if (!name || more.length > 0)
-			throw new Error("one split opened more than one pane");
+			throw new Error("one command opened more than one pane");
 		known.add(name);
 		times.push(
 			promptLatency(stampMs(join(fixture.out, name)), Number(sent[1])),
 		);
 	}
+	return times;
+}
+
+async function splitStep(
+	step: Step,
+	fixture: Fixture,
+	shell: Variant["shell"],
+	count: number,
+	seen: Observed,
+): Promise<void> {
+	if (!step.state.mayScript) return;
+	const metric = `pane-first-prompt-${shell}`;
+	const first = stepUsage({ ...step, zmx: [] });
+	const at = nowMs();
+	const times = await openPanes(step, fixture, SPLITS.slice(0, count));
 	const last = stepUsage({ ...step, zmx: [] });
 	seen.values[metric] = median(times);
 	seen.cores[metric] = stepCores(
@@ -804,6 +939,21 @@ async function splitStep(
 		last,
 		(nowMs() - at) / 1000,
 	);
+}
+
+/** Hide the first pane behind new tabs; the newest one is then the window that must stay in front. */
+async function tabStep(step: Step, fixture: Fixture): Promise<void> {
+	const { ctx, state } = step;
+	if (!state.mayScript) return;
+	const command = "new tab in window 1";
+	await openPanes(step, fixture, Array(TABS - 1).fill(command));
+	const watch = startProbe(ctx, ["watch"]);
+	try {
+		await pause(SETTLE_MS);
+		state.window = frontWindow(watch.output(), state.pid);
+	} finally {
+		await uninterrupted(() => stopProbe(watch));
+	}
 }
 
 /** Sessions must be as the launch asked, or its numbers belong to another launch. */
@@ -845,6 +995,23 @@ async function launchToWindow(
 	}
 }
 
+/** Launch the copy and record it as the one process that the run may drive and end. */
+export async function openWindow(
+	ctx: Ctx,
+	state: RunState,
+	fixture: Fixture,
+	runDir: string,
+	keys: number,
+): Promise<{ win: Record<string, string>; openMs: number }> {
+	const opened = await launchToWindow(ctx, state, fixture, runDir, keys);
+	const pid = Number(opened.win.pid);
+	state.pid = pid;
+	state.window = Number(opened.win.id);
+	recordStarted(state.session, pid);
+	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
+	return opened;
+}
+
 async function firstWindow(
 	ctx: Ctx,
 	state: RunState,
@@ -854,18 +1021,8 @@ async function firstWindow(
 	seen: Observed,
 ): Promise<void> {
 	const keys = variant.full ? KEYS : 0;
-	const { win, openMs } = await launchToWindow(
-		ctx,
-		state,
-		fixture,
-		runDir,
-		keys,
-	);
-	const pid = Number(win.pid);
-	state.pid = pid;
-	state.window = Number(win.id);
-	recordStarted(state.session, pid);
-	state.target = recordTarget(pid, ctx.app, TARGET_OPTIONS);
+	const { win, openMs } = await openWindow(ctx, state, fixture, runDir, keys);
+	const { pid } = state;
 	const prompt = join(fixture.out, "prompt");
 	if (!(await waitFor(() => existsSync(prompt), 30000)))
 		throw new Error("the first pane had no prompt");
@@ -899,6 +1056,19 @@ async function tenPanesMemory(
 		seen.values["memory-sessions-10-panes"] = memoryMiB(all);
 }
 
+/** What a window with hidden tabs uses while it prints nothing. */
+async function tabsIdle(
+	{ ctx, state }: Step,
+	fixture: Fixture,
+	variant: Variant,
+	seen: Observed,
+): Promise<void> {
+	if (!state.mayScript) return;
+	const zmx = requireSessions(ctx, fixture, variant, TABS);
+	await idleStep({ ctx, state, zmx }, variant.suffix, seen);
+	seen.values[`memory${variant.suffix}`] = memoryMiB([state.pid]);
+}
+
 async function observe(
 	ctx: Ctx,
 	state: RunState,
@@ -917,17 +1087,20 @@ async function observe(
 	await firstWindow(ctx, state, fixture, runDir, variant, seen);
 	await pause(SETTLE_MS);
 	askPermission(ctx, state);
+	const zmx = requireSessions(ctx, fixture, variant, 1);
+	const step: Step = { ctx, state, zmx };
+	if (variant.tabs) await tabStep(step, fixture);
 	const watch = startProbe(ctx, ["watch"]);
 	const watched = nowMs();
 	try {
-		const zmx = requireSessions(ctx, fixture, variant, 1);
-		const step: Step = { ctx, state, zmx };
-		if (variant.shell === "zsh") await scrollStep(step, fixture, variant, seen);
+		if (variant.tabs) await tabsIdle(step, fixture, variant, seen);
+		else if (variant.shell === "zsh")
+			await scrollStep(step, fixture, variant, seen);
 		else await splitStep(step, fixture, "bash", BASH_SPLITS, seen);
 		if (variant.full) {
 			await keyStep(step, fixture, runDir, seen);
 			seen.values["memory-1-pane"] = memoryMiB([state.pid]);
-			await idleStep(step, seen);
+			await idleStep(step, "", seen);
 			await splitStep(step, fixture, "zsh", SPLITS.length, seen);
 			if (state.mayScript) await tenPanesMemory(step, fixture, variant, seen);
 		}
@@ -955,7 +1128,7 @@ function windowFields(text: string): Record<string, string> {
 	);
 }
 
-function writeFixture(variant: Variant): Fixture {
+function writeFixture(configOf: Workload["configOf"]): Fixture {
 	const fixture = makeFixture();
 	writeFileSync(join(fixture.zdotdir, ".zshrc"), ZSHRC);
 	writeFileSync(join(fixture.home, "bashrc"), BASHRC);
@@ -963,7 +1136,7 @@ function writeFixture(variant: Variant): Fixture {
 	writeRuntimeConfig(
 		SHARED_MAC_ENV,
 		fixture.home,
-		RUNTIME_CONFIG + paneConfig(variant, fixture.home),
+		RUNTIME_CONFIG + configOf(fixture),
 	);
 	return fixture;
 }
@@ -999,17 +1172,31 @@ async function afterSessionCheck(): Promise<void> {
 	throwIfInterrupted();
 }
 
+/** What a launch does between the start of the copy and its end. */
+export interface Workload {
+	/** Lines after `RUNTIME_CONFIG`. */
+	configOf: (fixture: Fixture) => string;
+	observe: (
+		ctx: Ctx,
+		state: RunState,
+		fixture: Fixture,
+		runDir: string,
+		variant: Variant,
+	) => Promise<Observed>;
+}
+
 /** One launch of one app. Its cleanup runs to the end also after a signal. */
-async function oneRun(
+export async function oneRun(
 	ctx: Ctx,
 	i: number,
 	variant: Variant,
+	{ configOf, observe }: Workload,
 ): Promise<Observed> {
 	await afterSessionCheck();
 	preflight(ctx.target.process);
 	const runDir = freshDir(ctx.work, `runtime-${i}-${variant.key}`);
 	const before = snapshotOperatorState(homedir(), ctx.roots);
-	const fixture = writeFixture(variant);
+	const fixture = writeFixture(configOf);
 	const session = guardSession(ctx, i, fixture);
 	console.log(beforeReceipt(session));
 	const state: RunState = {
@@ -1146,10 +1333,13 @@ async function oneRound(
 	for (const variant of variantsFor(ctx.target.copy)) {
 		if (nowMs() - began > RUN_LIMIT_MS)
 			throw new Error("one run of an app took more than 15 minutes");
-		// A bash launch only opens panes, each with an Apple event.
-		if (ctx.noEvents && variant.shell === "bash") continue;
+		// These launches only open panes, each with an Apple event.
+		if (ctx.noEvents && (variant.shell === "bash" || variant.tabs)) continue;
 		ctx.launches += 1;
-		const seen = await oneRun(ctx, i, variant);
+		const seen = await oneRun(ctx, i, variant, {
+			configOf: ({ home }) => paneConfig(variant, home),
+			observe,
+		});
 		throwIfInterrupted();
 		Object.assign(r.values, seen.values);
 		Object.assign(r.cores, seen.cores);
@@ -1169,6 +1359,40 @@ async function oneRound(
 	return r;
 }
 
+/** Start each app once and let macOS ask the person whether this terminal may control it. */
+async function askPerson(contexts: Ctx[]): Promise<void> {
+	for (const ctx of contexts.filter((c) => c.panes !== "engine")) {
+		const [shipped] = variantsFor(ctx.target.copy);
+		if (!shipped) throw new Error("no launch");
+		await waitForQuiet(ctx.opts);
+		const variant = { ...shipped, key: "allow", sessions: false };
+		await oneRun(ctx, 0, variant, {
+			configOf: ({ home }) => paneConfig(variant, home),
+			observe: async (_ctx, state, fixture, runDir) => {
+				await openWindow(ctx, state, fixture, runDir, 0);
+				console.log(
+					`If macOS asks whether this terminal may control ${basename(ctx.app, ".app")}, click Allow.`,
+				);
+				ctx.noEvents = automationRefusal(
+					mustRun(ctx.probe, [
+						"ask",
+						String(state.pid),
+						String(PERSON_LIMIT_MS),
+					]),
+				);
+				if (ctx.noEvents)
+					throw new Error(
+						`${ctx.noEvents}; allow it in System Settings > Privacy & Security > Automation`,
+					);
+				state.mayScript = true;
+				return { values: {}, cores: {}, busy: [], shape: "", receipt: "" };
+			},
+		});
+		throwIfInterrupted();
+	}
+	console.log("RAN|runtime-allow|every app may be controlled");
+}
+
 /** One unreported round that warms the caches, then the reported ones. */
 async function allRuns(contexts: Ctx[], warmUp: boolean): Promise<void> {
 	const rounds = (contexts[0]?.opts.runs ?? 0) + (warmUp ? 1 : 0);
@@ -1186,11 +1410,11 @@ const GHOSTTY_ROOTS = [
 	"Library/Saved Application State/com.mitchellh.ghostty.savedState",
 ];
 
-function makeContext(
-	app: string,
-	name: string,
+export function makeContext(
+	{ app, name, panes }: Side,
 	opts: Options,
 	probe: string,
+	made: Ctx[],
 ): Ctx {
 	const target = measuredApp(app);
 	preflight(target.process);
@@ -1204,7 +1428,10 @@ function makeContext(
 		work,
 		target,
 		name,
-		app: makeCopy(work, app, target),
+		// The engine's side runs the copy of the direct side, so one signature and one permission serve both.
+		app:
+			panes === "engine" && made[0] ? made[0].app : makeCopy(work, app, target),
+		...(panes ? { panes } : {}),
 		probe,
 		backup,
 		domain,
@@ -1230,8 +1457,9 @@ function limiters(runs: MeasuredRun[]): Record<string, Limiter> {
 	const metrics = runs.flatMap((r) => Object.keys(r.values));
 	return {
 		...cpuLimiters(runs),
-		"idle-cpu": COUNTER,
-		"idle-wakeups": COUNTER,
+		...Object.fromEntries(
+			metrics.filter((m) => m.startsWith("idle-")).map((m) => [m, COUNTER]),
+		),
 		...Object.fromEntries(
 			metrics.filter((m) => m.startsWith("memory-")).map((m) => [m, FOOTPRINT]),
 		),
@@ -1242,19 +1470,25 @@ async function main(): Promise<void> {
 	const opts = parseOptions(process.argv, checkWorkDir(argValue("--work")));
 	const apps = argValues("--app");
 	if (apps.length === 0) throw new Error("--app <app bundle> is required");
+	requireSigningWord(apps.map(measuredApp), process.argv);
+	const names = subjectNames(apps);
+	const sides = sidesOf(
+		apps.map((app, i) => ({ app, name: names[i] as string })),
+		process.argv.includes("--engine-panes"),
+	);
 	watchSignals();
 	await waitForQuiet(opts);
 	const probe = compileProbe(opts.work);
-	const names = subjectNames(apps);
 	const contexts: Ctx[] = [];
 	try {
-		apps.forEach((app, i) => {
-			contexts.push(makeContext(app, names[i] as string, opts, probe));
-		});
+		for (const side of sides)
+			contexts.push(makeContext(side, opts, probe, contexts));
+		if (process.argv.includes("--allow")) await askPerson(contexts);
 		await allRuns(contexts, !opts.smoke);
 	} finally {
 		// A copy left in the app database can answer for the installed app.
 		unregisterUnder(opts.work);
+		unregisterVerifyCopies(contexts);
 	}
 	const absent = contexts.flatMap((ctx) =>
 		ctx.noEvents ? absentLines(ctx.name, ctx.noEvents, ctx.target.copy) : [],
@@ -1266,7 +1500,7 @@ async function main(): Promise<void> {
 		maxBusy: opts.maxBusy,
 		subjects: contexts.map((ctx, i) => ({
 			name: ctx.name,
-			app: apps[i] as string,
+			app: (sides[i] as Side).app,
 			runs: ctx.runs,
 			limiters: limiters(ctx.runs),
 		})),

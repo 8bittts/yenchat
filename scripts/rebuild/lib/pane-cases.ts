@@ -21,6 +21,9 @@ export interface Size {
 	idleSeconds: number;
 	closedPanes: number;
 	settleSeconds: number;
+	hiddenSeconds: number;
+	prints: number;
+	smallWrites: number;
 }
 export const FULL: Size = {
 	fileMiB: 32,
@@ -33,6 +36,9 @@ export const FULL: Size = {
 	idleSeconds: 12,
 	closedPanes: 100,
 	settleSeconds: 5,
+	hiddenSeconds: 30,
+	prints: 20,
+	smallWrites: 40_000,
 };
 export const SMOKE: Size = {
 	fileMiB: 1,
@@ -45,6 +51,9 @@ export const SMOKE: Size = {
 	idleSeconds: 2,
 	closedPanes: 10,
 	settleSeconds: 1,
+	hiddenSeconds: 1,
+	prints: 3,
+	smallWrites: 2000,
 };
 
 /** One 60 Hz frame, which the control case adds to every answer. */
@@ -123,6 +132,24 @@ export function writeInputs(dir: string, size: Size): void {
 		);
 }
 
+/** The paint case that runs with the shader of the stage. */
+const SHADER = "shader";
+
+/** The configuration file of a case, in the folder its process runs in. */
+export const configurationOf = (args: string[]): string =>
+	args[1] === SHADER ? "config-shader" : "config";
+
+/** A blur of 64 samples. It reads no time, so only a change of the program draws a frame. */
+export const SHADER_SOURCE = `void mainImage(out vec4 color, in vec2 at) {
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 64; i++) {
+    vec2 step = vec2(float(i % 8) - 3.5, float(i / 8) - 3.5);
+    sum += texture(iChannel0, (at + step) / iResolution.xy);
+  }
+  color = sum / 64.0;
+}
+`;
+
 /** The arguments of each process of a run, in order. A new process starts clean. */
 export function caseArguments(dir: string, size: Size): string[][] {
 	const file = (name: string) => join(dir, name);
@@ -137,11 +164,13 @@ export function caseArguments(dir: string, size: Size): string[][] {
 		["output", "output-1gib-mib-per-s", file("plain"), String(size.bigRepeat)],
 		["key", "key-to-frame", keys, "0"],
 		["key", "key-to-frame-delayed", keys, String(DELAY_US)],
-		...["one", "all", "words", "mixed", "pictures"].map((what) => [
+		...["one", "all", "words", "mixed", "pictures", SHADER].map((what) => [
 			"paint",
 			what,
 			String(size.paintSeconds),
 		]),
+		["last", file("plain"), String(size.prints)],
+		["small", String(size.smallWrites)],
 		["scroll", file("history"), String(size.scrolls)],
 		["start", String(size.starts)],
 		...["1", "20"].flatMap((count) =>
@@ -157,6 +186,7 @@ export function caseArguments(dir: string, size: Size): string[][] {
 			file("history"),
 			String(size.closedPanes),
 			String(size.settleSeconds),
+			String(size.hiddenSeconds),
 		],
 	];
 }
@@ -172,7 +202,7 @@ export interface CaseResult {
 	/** The changes or scrolls that the pane was given. */
 	events?: number;
 	/** What the process used for all of `events`. */
-	cost?: { name: string; cpuMs: number; minstr: number };
+	cost?: { name: string; cpuMs: number; gpuMs: number; minstr: number };
 }
 
 // The engine also draws refreshes without a change, so a cost per frame would flatter it.
@@ -181,6 +211,7 @@ function costValues(result: CaseResult): Record<string, number> {
 	if (!cost) return {};
 	return {
 		[`${cost.name}-cpu-ms`]: cost.cpuMs / events,
+		[`${cost.name}-gpu-ms`]: cost.gpuMs / events,
 		[`${cost.name}-minstr`]: cost.minstr / events,
 		[`${cost.name}-frames`]: frames / events,
 	};
@@ -223,6 +254,7 @@ export function sameWork(name: string, a: Work, b: Work): void {
 export const CONTROLS: [slower: string, faster: string][] = [
 	["key-to-frame-delayed-ms", "key-to-frame-ms"],
 	["update-all-minstr", "update-one-minstr"],
+	["update-shader-gpu-ms", "update-one-gpu-ms"],
 ];
 
 /** The controls that did not hold. Every run of the slower metric must be above every other run. */
@@ -273,6 +305,11 @@ const FOOTPRINT: Limiter = {
 	evidence: "the kernel's footprint of the process, once a run",
 };
 
+const GRAPHICS: Limiter = {
+	limiter: "the graphics processor, whose own time this is",
+	evidence: "the start and the end of each command buffer of the process",
+};
+
 const CLOCK: Limiter = {
 	limiter: "none: the refresh rate of the main display, which paces both sides",
 	evidence: "the ticks of the display's own link for 1 s",
@@ -284,10 +321,12 @@ export function paneLimiters(runs: MeasuredRun[]): Record<string, Limiter> {
 		Object.fromEntries(
 			metrics.filter((m) => m.startsWith(prefix)).map((m) => [m, limiter]),
 		);
-	const counted = metrics.filter((m) => /-(minstr|frames)$/.test(m));
+	const graphics = metrics.filter((m) => m.endsWith("-gpu-ms"));
+	const counted = metrics.filter((m) => /-(minstr|kinstr|frames)$/.test(m));
 	return {
 		...cpuLimiters(runs),
 		...Object.fromEntries(counted.map((m) => [m, COUNT])),
+		...Object.fromEntries(graphics.map((m) => [m, GRAPHICS])),
 		...fixed("idle-", COUNTER),
 		...fixed("memory-", FOOTPRINT),
 		...fixed("screen-clock-", CLOCK),

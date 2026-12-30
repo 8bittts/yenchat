@@ -28,7 +28,10 @@ import {
 	parseUsage,
 	promptLatency,
 	RUNTIME_CONFIG,
+	requireSigningWord,
 	runtimeOpenEnv,
+	sharedVerifyCopy,
+	sidesOf,
 	wakeupRate,
 	writeRuntimeConfig,
 } from "../scripts/rebuild/83-app-runtime";
@@ -64,6 +67,7 @@ import {
 	BASHRC,
 	focusProblem,
 	frontSamples,
+	frontWindow,
 	keyLatencies,
 	keyValues,
 	launchPreferences,
@@ -305,7 +309,7 @@ describe("the launches of one run", () => {
 		const yen = variantsFor("verify");
 		expect(
 			yen
-				.filter((v) => v.shell === "zsh")
+				.filter((v) => v.shell === "zsh" && !v.tabs)
 				.map((v) => `${v.sessions ? "on" : "off"} ${v.pane}`)
 				.sort(),
 		).toEqual([
@@ -318,13 +322,27 @@ describe("the launches of one run", () => {
 		expect(yen.filter((v) => v.full)).toEqual([
 			expect.objectContaining({ sessions: true, pane: "comfortable" }),
 		]);
-		expect(variantsFor("as-is").filter((v) => v.shell === "zsh")).toHaveLength(
-			1,
-		);
+		expect(
+			variantsFor("as-is").filter((v) => v.shell === "zsh" && !v.tabs),
+		).toHaveLength(1);
 		for (const copy of ["verify", "as-is"] as const)
 			expect(variantsFor(copy).filter((v) => v.shell === "bash")).toHaveLength(
 				1,
 			);
+	});
+
+	test("each app idles once with hidden tabs, apart from the launch that opens 10 panes", () => {
+		for (const copy of ["verify", "as-is"] as const) {
+			const tabs = variantsFor(copy).filter((v) => v.tabs);
+			expect(tabs).toEqual([
+				expect.objectContaining({
+					full: false,
+					sessions: copy === "verify",
+					shell: "zsh",
+					suffix: "-5-tabs",
+				}),
+			]);
+		}
 	});
 
 	test("a bash pane runs with the fixture's startup file, because login resets HOME", () => {
@@ -457,6 +475,56 @@ describe("the window in front is the terminal window the run opened", () => {
 	});
 });
 
+describe("the two kinds of pane of one YEN app", () => {
+	const yen = { app: "/w/YEN.app", name: "yen-2.000" };
+	const stock = { app: "/w/Ghostty.app", name: "ghostty-1.4.0" };
+	const linked = () => true;
+
+	test("are two sides of one app, each with its own preference and name", () => {
+		const sides = sidesOf([yen, stock], true, linked);
+		expect(sides).toEqual([
+			{ ...yen, name: "yen-2.000-direct", panes: "direct" },
+			{ ...yen, name: "yen-2.000-engine", panes: "engine" },
+			stock,
+		]);
+		const [variant] = variantsFor("verify");
+		if (!variant) throw new Error("no launch");
+		const chosen = (panes?: "direct" | "engine") =>
+			launchPreferences(variant, panes).filter(
+				([name]) => name === "YENDirectPanes",
+			);
+		expect(chosen("direct")).toEqual([["YENDirectPanes", "-bool", "true"]]);
+		expect(chosen("engine")).toEqual([["YENDirectPanes", "-bool", "false"]]);
+		expect(chosen()).toEqual([]);
+	});
+
+	test("are refused for an app that links no direct pane, which would measure the engine twice", () => {
+		expect(() => sidesOf([yen, stock], true, () => false)).toThrow(
+			"links no direct pane",
+		);
+		expect(sidesOf([yen, stock], false, () => false)).toEqual([yen, stock]);
+	});
+});
+
+test("a YEN app is not signed without the operator's word", () => {
+	const yen = { process: "yenverify", domain: "d", copy: "verify" } as const;
+	const stock = { process: "ghostty", domain: "g", copy: "as-is" } as const;
+	expect(() => requireSigningWord([stock, yen], [])).toThrow("--may-sign");
+	expect(() => requireSigningWord([stock, yen], ["--may-sign"])).not.toThrow();
+	expect(() => requireSigningWord([stock], [])).not.toThrow();
+});
+
+test("the window in front after a new tab is the app's first one in the reading", () => {
+	const window = { alpha: 1, id: 7, layer: 0, owner: "Measured", pid: 42 };
+	const reading = (...windows: object[]) =>
+		`${JSON.stringify({ app: { name: "Measured", pid: 42 }, locked: false, windows })}\n`;
+	const item = { ...window, id: 3, layer: 25 };
+	const tab = { ...window, id: 9 };
+	expect(frontWindow(reading(window) + reading(item, tab, window), 42)).toBe(9);
+	expect(() => frontWindow(reading(item), 42)).toThrow("no terminal window");
+	expect(() => frontWindow("", 42)).toThrow("no reading");
+});
+
 // Only the operator may answer the system's question whether the terminal may
 // control an app, so the runner never sends the event that raises it.
 describe("the permission to control an app", () => {
@@ -480,6 +548,9 @@ describe("the permission to control an app", () => {
 			"pane-first-prompt-zsh",
 			"memory-10-panes",
 			"pane-first-prompt-bash",
+			"idle-cpu-5-tabs",
+			"idle-wakeups-5-tabs",
+			"memory-5-tabs",
 		];
 		expect(metrics("as-is")).toEqual(events);
 		expect(metrics("verify")).toEqual([...events, "memory-sessions-10-panes"]);
@@ -497,7 +568,9 @@ describe("the permission to control an app", () => {
 		};
 		for (const [name, event] of [
 			["keyStep", '"keys"'],
-			["splitStep", '"keys"'],
+			["openPanes", '"keys"'],
+			["splitStep", "openPanes("],
+			["tabStep", "openPanes("],
 			["stopCopy", '"osascript"'],
 		] as const) {
 			const asked = body(name).indexOf("state.mayScript");
@@ -540,6 +613,11 @@ describe("the probe", () => {
 		const gone = ask("permission", String(2 ** 30), "10000");
 		expect(gone.stdout).toBe("permission=-600\n");
 		expect(() => automationRefusal(gone.stdout)).toThrow("-600");
+	}, 60_000);
+
+	test("the question to the person is raised only for a process that runs", () => {
+		const gone = ask("ask", String(2 ** 30), "10000");
+		expect(gone.stdout).toBe("permission=-600\n");
 	}, 60_000);
 
 	test("the watch gives readings the runner can judge", async () => {
@@ -1241,4 +1319,41 @@ describe("the shell startup runner", () => {
 			);
 		});
 	});
+});
+
+test("one signature serves rehearsal, both runners and a restart", () => {
+	const folder = join(scratch, "shared");
+	const source = join(scratch, "source.app");
+	mkdirSync(source);
+	writeFileSync(join(source, "app"), "original");
+	let made = 0;
+	const run = () =>
+		sharedVerifyCopy(folder, source, () => {
+			made++;
+			const app = join(folder, "YENVerify.app");
+			mkdirSync(app);
+			writeFileSync(join(app, "app"), "signed");
+			return app;
+		});
+	const app = run();
+	for (let i = 0; i < 3; i++) expect(run()).toBe(app);
+	writeFileSync(join(source, "app"), "new");
+	expect(run).toThrow("changed");
+	writeFileSync(join(source, "app"), "original");
+	writeFileSync(join(app, "app"), "other");
+	expect(run).toThrow("changed");
+	expect(made).toBe(1);
+});
+
+test("an interrupted signature cannot be repeated automatically", () => {
+	const folder = join(scratch, "interrupted");
+	let made = 0;
+	const run = () =>
+		sharedVerifyCopy(folder, scratch, () => {
+			made++;
+			throw new Error("interrupted");
+		});
+	expect(run).toThrow("interrupted");
+	expect(run).toThrow("incomplete");
+	expect(made).toBe(1);
 });

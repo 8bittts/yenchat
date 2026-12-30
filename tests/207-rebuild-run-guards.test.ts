@@ -984,7 +984,7 @@ describe("83-app-runtime.ts runs through the guards", () => {
 		inOrder("async function launchToWindow", [
 			"launch(state.session, ctx, fixture, runDir, keys)",
 		]);
-		inOrder("async function firstWindow", [
+		inOrder("async function openWindow", [
 			"await launchToWindow(",
 			"recordStarted(state.session, pid)",
 			"recordTarget(pid, ctx.app, TARGET_OPTIONS)",
@@ -994,9 +994,9 @@ describe("83-app-runtime.ts runs through the guards", () => {
 			"const refused = refusal(state, ctx.app);",
 			"keyScript(state.target)",
 		]);
-		inOrder("async function splitStep", [
+		inOrder("async function openPanes", [
 			"const refused = refusal(state, ctx.app);",
-			"appCommandScript(state.target, split)",
+			"appCommandScript(state.target, command)",
 			"mustRun(ctx.probe",
 		]);
 		inOrder("async function stopCopy", [

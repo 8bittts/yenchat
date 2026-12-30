@@ -140,10 +140,13 @@ Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug 
 
 ### Key to screen
 
+[`146-key-screen.ts`](16-rebuild.md#acceptance-budgets) does all of this for a YEN app and a stock Ghostty: the windows, the trial IDs, the order, the control and the quit.
+The steps below are for another terminal or a trial by hand.
+
 Build the tool in an ignored audit folder with `swiftc -O -parse-as-library -o "$AUDIT/key-latency" scripts/manual/34-*.swift`.
 Use the same executable for the target and observer.
 The observer needs screen recording and event posting access.
-Use `probe` to check capture and `list <pid>` to identify the terminal window.
+Use `access` to read both permissions without a question, `probe` to check capture and `list <pid>` to identify the terminal window.
 The legacy `run` command counts unrelated redraws and cannot supply this measurement.
 
 Use a disposable window with one tab, one pane, at least 52 columns and six rows, an English keyboard layout and opaque true color.

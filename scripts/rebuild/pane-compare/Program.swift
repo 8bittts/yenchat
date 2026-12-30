@@ -82,6 +82,8 @@ func program(_ arguments: [String]) throws -> Never {
     case "output": try output(rest, &report, path)
     case "echo": try echo(rest, &report, path)
     case "paint": try paint(rest, &report, path)
+    case "last": try last(rest, &report, path)
+    case "small": try small(rest, &report, path)
     default: throw Failure("no program \(arguments[0])")
     }
     while true { _ = take() }
@@ -100,6 +102,35 @@ private func output(_ rest: [String], _ report: inout Report, _ path: String) th
     try report.write(path)
 }
 
+/// Print a file and then another color in the first cell, `count` times, each after a key.
+private func last(_ rest: [String], _ report: inout Report, _ path: String) throws {
+    let data = try Data(contentsOf: URL(fileURLWithPath: rest[0]), options: .alwaysMapped)
+    for index in 0..<Int(rest[1])! {
+        _ = take()
+        data.withUnsafeBytes { put(UnsafeRawBufferPointer(rebasing: $0.prefix(1 << 20))) }
+        report.echoes.append(now())
+        put("\u{1B}[H\u{1B}[48;2;\(index % 2 == 0 ? "255;0;0" : "0;255;0")m \u{1B}[m")
+        guard FileManager.default.createFile(atPath: "\(path).\(index)", contents: nil) else { throw Failure("no mark") }
+    }
+    report.cpu = cpuTime(getpid()).cpu
+    try report.write(path)
+}
+
+/// Write `count` lines of 64 bytes, each with its own call and a short wait, so the pane cannot read them as one.
+private func small(_ rest: [String], _ report: inout Report, _ path: String) throws {
+    let lines = (0..<10).map { Array((String(repeating: "small \($0) ", count: 8).prefix(62) + "\r\n").utf8) }
+    _ = take()
+    report.start = now()
+    for index in 0..<Int(rest[0])! {
+        lines[index % 10].withUnsafeBytes(put)
+        report.updates += 1
+        usleep(20)
+    }
+    report.end = now()
+    report.cpu = cpuTime(getpid()).cpu
+    try report.write(path)
+}
+
 /// Answer each key by another color of the first cell after `delay` microseconds. The first `silent` keys get no answer.
 private func echo(_ rest: [String], _ report: inout Report, _ path: String) throws {
     let silent = Int(rest[0])!, count = Int(rest[1])!, delay = UInt32(rest[2])!
@@ -108,7 +139,7 @@ private func echo(_ rest: [String], _ report: inout Report, _ path: String) thro
         guard index >= silent else { continue }
         usleep(delay)
         report.echoes.append(now())
-        put("\r\u{1B}[4\(1 + index % 2)m \u{1B}[m")
+        put("\r\u{1B}[48;2;\(index % 2 == 0 ? "255;0;0" : "0;255;0")m \u{1B}[m")
     }
     report.end = now()
     try report.write(path)
