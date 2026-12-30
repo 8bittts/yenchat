@@ -205,13 +205,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
     The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
     The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
-  - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
-    Verify the zmx input ID, the replay and both pane runs on the same pin.
-  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal.
-    The operator's answer for `2.000` is under [The build that ships](#the-build-that-ships).
-    Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
     Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
+  - [ ] Slice 11: the [theme review](02-design-system.md#upstream-theme-review) takes the package hash of the current themes from the engine tree; give it another verified source.
+    Keep the question about every changed collection and the check of the direct pin.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
