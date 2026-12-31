@@ -23,10 +23,9 @@ Routine releases and vendor updates run through `/update-yen`.
 
 ### Build YEN directly on `libghostty-vt`
 
-The target for `2.000` is one macOS app that links the signed public `libghostty-vt` release.
-YEN writes its own renderer, font handling, configuration reader, key bindings and process code around it.
-The operator put this into `2.000`, and `2.000` waits for it ([Decisions](00-foundation.md#decisions)).
-The [rebuild guide](16-rebuild.md#terminal-backend) holds the design: what the library gives, the renderer, the seam, the sessions and the known gaps.
+Build one macOS app around a signed public release of `libghostty-vt`.
+YEN owns rendering, fonts, configuration, key bindings and process management.
+See the [rebuild guide](16-rebuild.md#terminal-backend) for the design and known gaps.
 
 `2.000` is a reset ([Decisions](00-foundation.md#decisions)): the product is judged as an app built from the ground up, and the only promise to a `1.313` user is that the update installs and the app runs.
 No item below may add migration code, a compatibility path or a stub for an earlier version, and an item that only proves continuity of `1.313` state, parity with `1.313` or a return to `1.313` is retired, not worked.
@@ -49,28 +48,29 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 7 slices, and this table is the only count of it.
+Seven slices remain on `rebuild`.
+Resume at slice 9 with the measured gaps in [phase 2](#phases), then repeat the affected comparisons.
+Keep the engine as the default until slice 10.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Close a line only after review, verification and integration on `rebuild`.
 
-| # | Slice | Lines | Can start |
+| # | Slice | Checks | Can start |
 |---|-------|-------|-----------|
-| 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 8](#phases) | now |
-| 10 | Direct panes become the default | [Phase 9](#phases) | after 9 |
-| 11 | The engine and everything that only it needed go | [Phase 9](#phases) | after 10 |
-| 12 | Line-by-line read and the second, independent audit | [Final audits](#final-audits) | after 11 |
-| 13 | Design round, finished pages and new screenshots | [Final audits](#final-audits), [Public surfaces](#public-surfaces-and-documentation) | after 11 |
-| 14 | Signed build, release gate, guest runs, measurements and update rehearsals | [The build that ships](#the-build-that-ships) | after 12 and 13 |
-| 15 | The hands-on session, then the release | [Order](#order), [Publication](#publication) | after 14 |
+| 9 | Resolve the measured gaps and verify direct panes on screen and in guests | [Phases 2–8](#phases), [backend tests](#tests-of-the-new-backend) | In progress |
+| 10 | Make direct panes the default | [Phase 9](#phases), [backend tests](#tests-of-the-new-backend) | After 9 |
+| 11 | Remove the engine and its dependencies | [Phase 9](#phases), [removal inventory](#tests-of-the-new-backend) | After 10 |
+| 12 | Read every line and complete the independent audit | [Final audits](#final-audits) | After 11 |
+| 13 | Review the design and prepare the pages | [Final audits](#final-audits), [last changes](#checks-of-the-last-changes), [public surfaces](#public-surfaces-and-documentation) | After 11, alongside 12 |
+| 14 | Verify the signed candidate, guest runs, measurements, pages and automatic updates | [Acceptance](#acceptance-matrix), [build](#the-build-that-ships), [runtime](#runtime-weight), [rehearsal](#release-rehearsal), [screenshots](#public-surfaces-and-documentation) | After 12 and 13 |
+| 15 | Complete one hands-on session and await the release decision | [Checklist](#order), [publication](#publication), [cleanup](#after-publication) | After 14 |
 
-Outside these slices, the release waits for a signed `libghostty-vt` release with the fix of upstream issue 15464.
-Slice 14 repeats the comparison and both pane runs on that release.
+Development can continue while the release waits for a signed public version of `libghostty-vt` newer than 1.1.0 that fixes upstream issue 15464.
+Before shipping, replay the issue stream in the comparison and both pane runs on that release.
 
 #### Order
 
 Land reviewed commits in batches, and run the full gates once for each batch.
-Keep the engine as the default until slice 10.
 Run the automated checks on the signed build before the hands-on session.
 After the session, verify all six update rehearsals against the final appcast digest, and every other signed and hands-on result, before asking the operator to publish.
 
@@ -85,10 +85,8 @@ Include:
 - secure input: the shield at a password prompt, and other apps that then get no keys;
 - a `global:` key pressed in another app, and typing after the "Close Tab?" question, which must reach the neighbor tab.
 
-Steps 12 and 13 of the guest session cover `ur-click` and `ur-next`.
-No slice before 15 waits for that session.
-
-On hold until slice 11 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the final speed measurement and the screenshots.
+Use the existing private verification copy for slice 9 only.
+Reserve final signed evidence for slice 14 and the operator session for slice 15.
 An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
 For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
 A missing result, an empty suite or an unexplained skip keeps the item open.
@@ -123,7 +121,6 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 #### Phases
 
-The checks below include the open findings from landings 1 through 7.
 For each suspected app issue, reproduce it first in the signed verification copy.
 Fix one area in one branch, and let a reviewer who did not write it read the change.
 
@@ -165,8 +162,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Check retained memory before changing the cache.
     Keep the frame controls and the text and pixel expectations unchanged.
 
-  Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
-  Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
+  Keep both controls.
+  Adding one frame of delay must measure slower, and redrawing every row must cost more.
 - [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
     The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
@@ -181,10 +178,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     At 2×, Menlo at 11 points filled the last cell of the 144 by 40 grid in both panes after the shell reported that size.
     The initial windows differed by four points in each dimension.
     Check the [reload differences](16-rebuild.md#text-against-stock-ghostty) at 1×.
-- [ ] **Decide after slice 9 by the measurements.**
-  Continue without a stop when the text matches stock Ghostty, apart from recorded differences, and each speed range overlaps the range of stock Ghostty or beats it.
-  Report the numbers to the operator in both cases.
-  Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
+- [ ] **Slice 9 decision.** Repeat the [quiet comparison](16-rebuild.md#quiet-session) of speed and memory against stock Ghostty after each design.
+  Report the values and ranges to the operator.
+  Continue when text matches apart from documented differences and each speed range overlaps or beats stock Ghostty.
+  If a result remains worse with no overlap after two different designs, stop for the operator to choose further work or the current engine.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
@@ -203,11 +200,12 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
   Confirm that the original process still answers after the sweep of unused sessions.
 
-  These checks of slice 9 need more than this Mac without its screen:
+  Run these checks in slice 9.
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
   - A guest account: the whole login path with the username, hushlogin, logical directory, a quoted command and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
-  - The second Mac, in [signed acceptance](#acceptance-matrix) over the existing trusted connection: stall only one test session's link, then check the output made while detached, a fresh reply from the same process and the restored remote pane.
-  - A person: the signed Hosts checks, which a disconnect from the command line leaves open.
+  - On the second Mac, stall only one test session over the existing trusted connection.
+    Check output while detached, a fresh reply from the same process and restoration of the remote pane.
+    Leave [signed Hosts acceptance](#acceptance-matrix) open until the final build and the hands-on session.
   Stop: a session of `2.000` is lost at quit or at a later update.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
@@ -229,7 +227,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
     Then `08` must pass on an app without the engine: `notice-pins` is the only gate that refuses it.
     Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
-  This phase and the work after it do not wait for the fix of upstream issue 15464, but the release does: `2.000` ships only when a signed release holds the fix and a stream of that issue passes in the comparison and in both pane runs.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.
   Stop for operator review if a regression falls outside overlapping measurement ranges.
@@ -265,13 +262,11 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Slice 9: 1 of the 25 test families due before direct panes become the default still lacks a part:
-  - speed and memory: every number against stock Ghostty.
 - [ ] Slice 10, family 25: crash the app in a guest and check that `+crash-report` and `12` name the same macOS report.
 - [ ] Slice 14: run [`146-app-actions`](16-rebuild.md#build-without-the-engine) on the signed app for `169`, `GFB-cli.boo`, `GFB-cli.crash-report`, `GFB-cli.show-config` and family 22.
   Record the 3 rows again with `20 --yen-app`.
   For family 25, find the function of a crash with `atos` and the archived dSYM.
-- [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
+- [ ] Slice 11: require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
   - Rewrite tests `45`, `163`, `267`, `457` and `713`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
@@ -286,17 +281,12 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.
 
-#### 2.000 trim
-
-The operator decided each removal by name ([Decisions](00-foundation.md#decisions)), and a removed name leaves nothing behind; `tests/fixtures/removed-names.ts` lists the ones that could come back by accident.
-Every removal, the IDE features included, is on the rebuild branch, and `yazi` and `zmx` are the only vendored tools.
-
 #### Final audits
 
 The operator asked for these audits before `2.000` ships ([Decisions](00-foundation.md#decisions)).
 This work makes YEN worse if a refactor changes what a user sees or loses without a test that would notice, or if a cleanup of an inherited file makes the next engine bump harder to merge.
 
-- [ ] After phase 9, read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
+- [ ] Slice 12: read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
   A first read has begun, because this code stays when the engine goes; the lines of phase 9 are read again afterward.
   Each fault below was seen in a run and needs its fix on `rebuild`:
   - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
@@ -311,11 +301,28 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
   - [ ] `+edit-config` leaves some characters of the folder name to the shell.
   - [ ] Two hosts that are added to the SSH cache at once lose one of them.
   - [ ] A pointer over a link in a prompt colors the padding, and an inverse full block has another color than in the engine.
-- [ ] After phase 9, **finish the second, independent audit of `2.000`**: fresh reviewers read every change made since the first audit, the whole new backend included, and each finding closes before the build.
+- [ ] Slice 12: **finish the second, independent audit of `2.000`**: fresh reviewers read every change made since the first audit, the whole new backend included, and each finding closes before the build.
   A reviewer reads only code that it did not write.
   Check [the agreed removals](00-foundation.md#decisions) against `tests/fixtures/removed-names.ts` and the final bundle.
-- [ ] After phase 9, **design round** on the running app and the website: every surface in light and dark, with the existing design system only; fix alignment, spacing, wording, contrast, focus and motion faults, then repeat until 2 walks in a row find nothing.
+- [ ] Slice 13: review every running app and website surface in light and dark mode with the existing design system.
+  Fix alignment, spacing, wording, contrast, focus and motion faults until two consecutive walks find nothing.
   Known: accent text is tuned to the white window background, so on the palette's light gray it reaches about 4.2:1 of the 4.5:1 it needs.
+
+#### Checks of the last changes
+
+Include these checks in the [design round](#final-audits) with a verification copy.
+
+- [ ] Full screen with an update shown, and in Settings: reset, rollback, an outside change, a linked file and a failed save.
+
+- [ ] Before `2.000`, try Dictation with only Accessibility and Microphone if a clean, isolated guest is available.
+  If no suitable guest is available, defer the trial until after release.
+  Verify microphone input in the guest first.
+  Test on-device recognition, insertion and recovery of partial text after an error.
+  Check the unavailable state when the language model is missing.
+  Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
+  Test first use with YEN active and in the background.
+  Check that only the active app can ask for an undetermined permission.
+  Verify recovery after denial and revocation in each state.
 
 #### Acceptance matrix
 
@@ -338,6 +345,7 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
   In group 5d on the authorized virtual Mac, stage four commands, execute none and stage nothing with remote focus.
   Repeat that check in step 4 of the sitting.
 - [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
+  Repeat the [two-Mac check](#phases) on the signed build, including the isolated stall, detached output, same-process reply and restored pane.
   Check [terminal identity](04-security.md#terminal-identity) and the terminfo entry before and after reattaching to the same session.
   Separately verify that the optional SSH helper uses `xterm-256color` for the connection if terminfo installation fails.
 
@@ -354,8 +362,8 @@ This work makes YEN worse if the signed build comes from another path than the t
 
 From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.
 Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.
-The release hold takes precedence over any earlier approval to repeat signing.
-The approval of 2026-12-21 covers a repeat with a new build when a test finds a defect, and no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
+Signing remains on hold.
+A previous approval to repeat a build does not authorize another signature, notarization, upload, feed change, push to `main` or deployment.
 For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, using the reviewed commit.
 
 #### Runtime weight
@@ -370,18 +378,19 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 - [ ] `signed` Repeat [the automatic rehearsals](16-rebuild.md#update-rehearsal) with the final notarized archive and Sparkle signature.
   Run `ur-fresh`, `ur-update`, `ur-controls` and `ur-old`.
-- [ ] `operator` Run `ur-click` and `ur-next` in steps 12 and 13 of the [guest session](16-rebuild.md#one-sitting-at-the-guests-screen).
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   On a Mac in another language, look at the window of Sparkle's Updater during an update from 2.000 to a later build: every word in English.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, opening Hosts once, and the menus, Settings, an open panel and an alert in English while the app language is Arabic.
+  Run `ur-click` and `ur-next` in steps 12 and 13.
 - [ ] `signed` Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
   Recheck every human judgment and command receipt against the final image using [the recording procedure](16-rebuild.md#what-a-person-saw).
 
 #### Public surfaces and documentation
 
 This work makes YEN worse if a public page or a document describes an app that no longer exists.
-Public changes stay on the rebuild branch until the release.
+Prepare the copy and identify changed screens in slice 13.
+Keep public changes on `rebuild` until release.
 
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
   Confirm that the signed app no longer writes engine crash records before publishing the new disclosure.
@@ -408,22 +417,6 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `operator` Delete `yen-rh-base` from the second Mac after the live checks pass.
   Retire the release worktrees and branches only after checking ownership and preserving unique work.
   Keep `main`, `rebuild` and concurrent work intact, then remove the completed plan.
-
-### Checks of the last changes
-
-Use a verification copy for these checks.
-
-- [ ] Full screen with an update shown, and in Settings: reset, rollback, an outside change, a linked file and a failed save.
-
-- [ ] Before `2.000`, try Dictation with only Accessibility and Microphone if a clean, isolated guest is available.
-  If no suitable guest is available, defer the trial until after release.
-  Verify microphone input in the guest first.
-  Test on-device recognition, insertion and recovery of partial text after an error.
-  Check the unavailable state when the language model is missing.
-  Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
-  Test first use with YEN active and in the background.
-  Check that only the active app can ask for an undetermined permission.
-  Verify recovery after denial and revocation in each state.
 
 ### After 2.000
 
