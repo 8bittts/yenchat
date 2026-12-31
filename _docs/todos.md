@@ -134,14 +134,14 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
     In a follow-up to the [quiet session](16-rebuild.md#quiet-session), the direct pane reached the first Zsh prompt later with sessions enabled.
-    With sessions off, the first Bash prompt overlapped stock Ghostty, but the first Zsh prompt still came later.
-    With sessions off, median time to a prompt in a new split was longer than stock for both shells.
-    Trace the time from opening a pane to starting the shell separately from the time to its prompt.
+    In the compact comparison with sessions off, the first pane and new splits reached the Bash and Zsh prompt hooks later than stock Ghostty.
+    The delay preceded the creation of the process that reached the prompt.
+    In every measured direct split, the Apple event returned before that process started.
+    The median gap exceeded both the bundled engine and stock for each shell.
+    Trace pane preparation, terminal creation and login separately before changing shell integration.
     With sessions off, the send-key proxy ranges overlapped for both backends and stock.
-    With sessions off, the direct app used less memory than stock before bulk output and more after the print and keys.
-    The direct grid was 117 by 35 cells and stock was 120 by 36.
-    Repeat the comparison at the same grid size.
-    Account for retained pages and renderer allocations before changing the cache.
+    At 120 by 36 cells, the direct app used less memory than stock before printing and more after the cursor reply, keys and idle interval.
+    Measure which scrollback pages and renderer allocations survive the return to idle before changing the cache.
     Keep the app and session processes separate when comparing memory at ten panes.
     Trace idle CPU and wakeups with one tab and five tabs, keeping password detection active.
     In the isolated focused host, the repeating timer polled more often, used fewer instructions and recorded more interrupt wakeups.
