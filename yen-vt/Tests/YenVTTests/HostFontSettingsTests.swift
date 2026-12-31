@@ -56,7 +56,9 @@ struct HostFontSettingsTests {
         let count = (shows.count + 1) / 2
         func cells() throws -> [[UInt8]] {
             let face = try #require(host.pane.content?.physical?.font)
-            let picture = try PhysicalDoubleUnderlineTests.Screen(face).readback(try #require(host.pane.pane).capture())
+            let frame = try #require(host.pane.pane).capture()
+            if cursor { #expect(frame.cursor?.visible == true && !frame.cursorBlinks) }
+            let picture = try PhysicalDoubleUnderlineTests.Screen(face).readback(frame)
             return (0..<count).map { cell in
                 (0..<face.height).flatMap { y in
                     (2 * cell * face.width..<(2 * cell + 1) * face.width).flatMap { x -> [UInt8] in

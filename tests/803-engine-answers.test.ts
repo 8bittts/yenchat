@@ -133,3 +133,31 @@ test("a run becomes the record, and refuses two answers or an unknown engine", (
 	expect(() => joined(lines)).toThrow("which engine answered");
 	expect(() => joined([...lines, about, about])).toThrow("two answers");
 });
+
+test("the process answers require the maximum file limit on each Mac", () => {
+	const { answers, engine, macos, region, upstream_commit, yen_commit } =
+		committed();
+	const about = {
+		question: "about",
+		settings: [`region = ${region}`],
+		answer: [engine, macos],
+	};
+	const processes = Object.entries(answers).filter(([q]) =>
+		q.startsWith("process "),
+	);
+	expect(processes).toHaveLength(8);
+	for (const [question, { settings, answer }] of processes) {
+		expect(answer).toHaveLength(1);
+		expect(answer[0]).toMatch(/ files=maximum SIGPIPE=ignored\n$/);
+		for (const count of [256, 10240, 245760]) {
+			const raw = [answer[0]?.replace("files=maximum", `files=${count}`) ?? ""];
+			expect(() =>
+				engineRecord(
+					[about, { question, settings, answer: raw }],
+					upstream_commit,
+					yen_commit,
+				),
+			).toThrow("file limit");
+		}
+	}
+});

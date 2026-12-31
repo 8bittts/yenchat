@@ -149,6 +149,7 @@ struct LiveSearchTests {
         let bar = Bar()
         #expect(bar.find("cat", in: pane) && pane.find.select(next: true))
         #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: 0) })
+        #expect(try marks(pane).keys.sorted() == [0, 1, 2])
         var wider = pane.geometry
         wider.cols = 30
         try pane.fitDisplay(wider)
@@ -187,24 +188,78 @@ struct LiveSearchTests {
         #expect(frame.lines.map { $0.highlights.map(\.columns) } == [[], [0...2], [0...2], [0...2], [0...2]])
     }
 
+    @Test func trimmingTheScrollbackRemovesTheMarksOfDiscardedRows() throws {
+        let pane = try pane("cat\r\n" + String(repeating: "x\r\n", count: 6000))
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        try pane.scrollToTop()
+        #expect(try marks(pane) == [0: [SearchHighlight(columns: 0...2, selected: false)]])
+        try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 1_000_000, maxLines: 4))
+        let frame = try pane.capture()
+        #expect(!frame.text.contains("cat"))
+        #expect(frame.lines.allSatisfy { $0.highlights.isEmpty })
+    }
+
+    @Test func stillFramesKeepOnlyTheCurrentSearchMarks() throws {
+        let pane = try pane("cat dog\r\ncat")
+        defer { pane.close() }
+        let bar = Bar()
+        let plain = SearchHighlight(columns: 0...2, selected: false)
+        let selected = SearchHighlight(columns: 0...2, selected: true)
+        #expect(bar.find("cat", in: pane))
+        #expect(try marks(pane) == [0: [plain], 1: [plain]])
+        #expect(waitUntil(5) { bar.last?.total == 2 })
+        #expect(try marks(pane) == [0: [plain], 1: [plain]])
+        #expect(pane.find.select(next: true))
+        #expect(waitUntil(5) { bar.last?.selected == 0 })
+        #expect(try marks(pane) == [0: [plain], 1: [selected, plain]])
+        #expect(try marks(pane) == [0: [plain], 1: [selected, plain]])
+        #expect(bar.find("dog", in: pane))
+        #expect(try marks(pane) == [0: [SearchHighlight(columns: 4...6, selected: false)]])
+        #expect(bar.find("", in: pane))
+        #expect(try marks(pane).isEmpty)
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: nil) && pane.find.isAtRest })
+        #expect(try marks(pane) == [0: [plain], 1: [plain]])
+        pane.writeOutput("\u{1b}[Hdog")
+        #expect(try marks(pane) == [1: [plain]])
+        pane.reset()
+        #expect(try marks(pane).isEmpty)
+    }
+
     /// A frame holds the terminal, and with it every key that the person types.
-    @Test func aFrameDoesNotPayForTheMatchesOutsideIt() throws {
+    @Test(arguments: [3000, 1500]) func aFrameDoesNotPayForTheMatchesOutsideIt(tail: Int) throws {
+        let empty = try pane("", rows: 24)
+        defer { empty.close() }
         let pane = try pane("", rows: 24)
         defer { pane.close() }
-        try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 40_000_000, maxLines: nil))
-        for _ in 0..<60 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
-        pane.writeOutput(String(repeating: "b\r\n", count: 3000))
-        func frames() throws -> Duration {
-            _ = try pane.capture()
-            return try (0..<5).map { _ in try ContinuousClock().measure { _ = try pane.capture() } }.min()!
+        let block = String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)
+        for target in [empty, pane] {
+            try target.core.applyScrollback(ScrollbackLimits(maxBytes: 40_000_000, maxLines: nil))
+            for _ in 0..<60 { target.writeOutput(block) }
+            target.writeOutput(String(repeating: "b\r\n", count: tail))
         }
-        let bar = Bar()
-        #expect(bar.find("zz", in: pane))
-        #expect(waitUntil(20) { bar.last?.total == 0 })
-        let without = try frames()
+        let bar = Bar(), control = Bar()
+        #expect(control.find("zz", in: empty))
+        #expect(waitUntil(20) { control.last?.total == 0 })
         #expect(bar.find("a", in: pane))
+        #expect(try rests(empty) && empty.find.progress.total == 0)
         #expect(try rests(pane) && pane.find.progress.total == nil)
-        let with = try frames()
+        // Timing the scans separately puts an idle wait between the two sets of captures.
+        _ = try empty.capture()
+        _ = try pane.capture()
+        var baseline = [Duration](), matched = [Duration]()
+        for _ in 0..<5 {
+            baseline.append(try ContinuousClock().measure { _ = try empty.capture() })
+            matched.append(try ContinuousClock().measure { _ = try pane.capture() })
+        }
+        let without = try #require(baseline.min()), with = try #require(matched.min())
+        #expect(try marks(empty).isEmpty)
+        #expect(try marks(pane).isEmpty)
+        try pane.scrollToTop()
+        #expect(try marks(pane).values.map(\.count) == Array(repeating: 19, count: 24))
         print("FRAMES without \(without) with \(with)")
         #expect(with < without * 3)
     }

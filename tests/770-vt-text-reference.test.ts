@@ -43,18 +43,49 @@ describe("text reference list", () => {
 		expect(() => referenceLines(lines.join("\n"), [group])).toThrow();
 	});
 
-	test("the fixture holds every text of the case list", () => {
-		const groups: TextGroup[] = JSON.parse(
-			readFileSync(join(fixtures, "text-cases.json"), "utf8"),
-		);
-		const saved = inflateRawSync(
-			readFileSync(join(fixtures, "text-reference.deflate")),
-		).toString();
-		const [system, ...lines] = saved.split("\n");
-		expect(system).toMatch(/^SYSTEM \w+$/);
-		const body = lines.join("\n");
-		const again = referenceLines(`BEGIN ${groups.length}\n${body}END`, groups);
-		expect(again).toBe(body);
+	test.each(["text-reference.deflate", "text-reference-arial.deflate"])(
+		"%s holds every text of the case list",
+		(name) => {
+			const groups: TextGroup[] = JSON.parse(
+				readFileSync(join(fixtures, "text-cases.json"), "utf8"),
+			);
+			const saved = inflateRawSync(
+				readFileSync(join(fixtures, name)),
+			).toString();
+			const [system, ...lines] = saved.split("\n");
+			expect(system).toMatch(/^SYSTEM \w+$/);
+			const body = lines.join("\n");
+			const again = referenceLines(
+				`BEGIN ${groups.length}\n${body}END`,
+				groups,
+			);
+			expect(again).toBe(body);
+		},
+	);
+	test("the two engine references differ only in the Arial Unicode MS fallback", () => {
+		const cases = (name: string) =>
+			inflateRawSync(readFileSync(join(fixtures, name)))
+				.toString()
+				.split(/(?=^CASE |^GROUP )/m);
+		const original = cases("text-reference.deflate");
+		const alternate = cases("text-reference-arial.deflate");
+		expect(alternate).toHaveLength(original.length);
+		let changed = 0;
+		for (const [i, before] of original.entries()) {
+			const after = alternate[i] ?? "";
+			if (before === after) continue;
+			const heart = before.startsWith(
+				`CASE ${Buffer.from("❤︎X").toString("hex")}\n`,
+			);
+			const face = heart ? /^G .* Menlo\n/gm : /^G .* Osaka\n/gm;
+			expect(before).toMatch(face);
+			changed++;
+			expect(after).toContain(" Arial Unicode MS\n");
+			expect(after.replace(/^G .* Arial Unicode MS\n/gm, "")).toBe(
+				before.replace(face, ""),
+			);
+		}
+		expect(changed).toBe(15);
 	});
 });
 

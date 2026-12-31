@@ -40,14 +40,28 @@ struct ThemePreviewTests {
         #expect((Self.record?.cases.count ?? 0) > 20)
     }
 
-    @Test(arguments: record?.cases ?? []) func vtThemePreviewDrawsAsTheEngine(_ sample: Case) throws {
-        let record = try #require(Self.record)
-        let themes = URL(filePath: record.folder).appending(path: "themes")
+    private func stage(_ record: Record, in themes: URL) throws {
         try FileManager.default.createDirectory(at: themes, withIntermediateDirectories: true)
         for (name, text) in record.themes {
             let file = themes.appending(path: name)
             if (try? String(contentsOf: file, encoding: .utf8)) != text { try Data(text.utf8).write(to: file) }
         }
+    }
+
+    @Test func vtThemePreviewKeepsTheRecordedFilenameBytes() throws {
+        let record = try #require(Self.record)
+        let home = try CLIHome()
+        defer { home.remove() }
+        let themes = URL(filePath: home.path).appending(path: "themes")
+        try stage(record, in: themes)
+        let actual = try FileManager.default.contentsOfDirectory(atPath: themes.path)
+        #expect(Set(actual.map { Data($0.utf8) }) == Set(record.themes.keys.map { Data($0.utf8) }))
+    }
+
+    @Test(arguments: record?.cases ?? []) func vtThemePreviewDrawsAsTheEngine(_ sample: Case) throws {
+        let record = try #require(Self.record)
+        let themes = URL(filePath: record.folder).appending(path: "themes")
+        try stage(record, in: themes)
         let home = try CLIHome([:])
         defer { home.remove() }
         let terminal = try PreviewTerminal(columns: sample.columns, rows: sample.rows)
