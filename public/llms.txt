@@ -51,6 +51,9 @@ Rendering latency and frame rate depend on the Mac and workload; YEN publishes n
 - Cmd + W — Close tab/pane
 - Cmd + Shift + O — Open file browser in a bash or zsh pane (it types `y`); in another shell, run `yen browse`
 - Cmd + Shift + B — Toggle tab sidebar (floating or docked when windowed, temporary rail in native fullscreen). The upper-left fullscreen buttons toggle the rail and exit fullscreen
+- Cmd + Shift + U — Write the screen and scrollback to a temporary file and paste its path
+- Cmd + Ctrl + Shift + U — Copy the screen file path
+- Cmd + Option + Shift + U — Open the screen file
 - Cmd + Shift + J — Toggle scratchpad (centered, movable notes panel with a remembered size)
 - Cmd + Option + 1-0 — Split layout presets (Single Pane, Three Columns, Right Stack, Bottom Stack, Quad, Eastward 1-3, Eastward 2-1, Eastward 2-3, Center Stage, Three Column Bottom)
 - Ctrl + ` — Toggle Quick Terminal while YEN is active; Settings > Shortcuts > Open Quick Terminal from Any App makes it work from any app and needs Accessibility
@@ -167,7 +170,7 @@ Core:
 - yen init zsh — Output shell integration code for external zsh shells (add to ~/.zshrc)
 - yen init bash — Output shell integration code for external bash shells (add to ~/.bashrc)
 - yen init fish — Output PATH setup for external fish shells (add to ~/.config/fish/config.fish)
-- yen usage — Today's agent tokens, plan limits and top folders; `--json` for scripts, `--here` for the current folder; needs Show Token Usage
+- yen usage — Today's agent tokens, plan limits and top folders; `--json` for scripts, `--here` for the current folder and its subfolders; needs Show Token Usage
 
 Apps:
 - yen browse — File browser without cd-on-quit
@@ -191,7 +194,7 @@ Information commands:
 - yen +list-actions — List available keybind actions
 
 Configuration commands:
-- yen +edit-config — Open config in $EDITOR
+- yen +edit-config — Open config in $VISUAL or, if unset, $EDITOR
 - yen +validate-config — Validate config file syntax
 
 Advanced commands:

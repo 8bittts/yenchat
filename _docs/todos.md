@@ -133,23 +133,16 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     5. A collapsed split returns with its last frame during synchronized output, and a hidden tab returns without a black or blank frame, also after Mission Control or a window preview shows it.
     6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
-    In a follow-up to the [quiet session](16-rebuild.md#quiet-session), the direct pane reached the first Zsh prompt later with sessions enabled.
-    With sessions off, the direct pane took longer than the bundled engine and stock Ghostty to reach the first Zsh prompt.
-    The first Bash prompt ranges overlapped in the repeat.
-    For new splits in both shells, most of the gap preceded creation of the process that runs `login`.
-    The Apple event returned before that process started in 59 of 60 measured direct splits and none of the 120 comparison splits.
-    Measure window attachment and the first positive pane size in the signed app, separating the first split from later splits.
-    In a hidden Debug window, preserving unaffected scroll views brought `login` forward in 19 of 20 pairs and the Bash prompt in 16.
-    Host load varied too much to estimate the saving.
-    In a private test, using the UUID as the view key left the old view attached after replacement in the same controller.
-    Test view identity by instance through restoration, moves, collapse, zoom and undo in a visible window.
-    Check which pane holds focus and receives input after each change.
-    With sessions off, the send-key proxy ranges overlapped for both backends and stock.
-    At 120 by 36 cells, the direct app used less memory than stock before printing and more after the cursor reply, keys and idle interval.
-    All three apps ended with the same dirty IOSurface bytes, despite an extra region in the direct app.
-    Trace unmapped graphics memory and IOAccelerator allocations separately through repeated prints and returns to idle.
-    Separate live allocations from retained pages before changing the text cache or scrollback limit.
-    With ten panes and sessions off, the direct app used less memory than both comparison apps.
+    Start with the first split, then measure later splits with the [same workload](16-rebuild.md#acceptance-budgets).
+    Most of the gap in Bash and Zsh with sessions off came before macOS created the `login` process.
+    Measure window attachment and the first positive pane size before changing shell integration.
+    Check the first Zsh prompt separately with sessions on and off.
+    Try keeping unaffected scroll views by view instance.
+    A restored pane can reuse a UUID while the scroll view still holds the old instance.
+    In a visible build, verify pane ownership, focus and input after replacement, moves, collapse, zoom and undo.
+    Repeat the quiet comparison before claiming a speedup.
+    At 120 by 36 cells, compare unmapped graphics memory and IOAccelerator allocations across repeated prints and returns to idle.
+    The direct app used more memory than stock after one pane went idle and less at ten panes with sessions off.
     Repeat with sessions on and report the app and session processes separately.
     Trace idle CPU and wakeups with one tab and five tabs, keeping password detection active.
     In the isolated focused host, the repeating timer polled more often, used fewer instructions and recorded more interrupt wakeups.
@@ -445,7 +438,7 @@ Keep public changes on `rebuild` until release.
 ### Ghostty feature baseline decisions
 
 Track current-engine baseline decisions here.
-The direct backend keeps custom shaders and the inspector, and [phase 8](#phases) builds both.
+The direct backend keeps custom shaders and the inspector.
 A new line states its decision and names the [baseline rows](../rebuild/rows/ghostty-baseline.jsonl) it answers.
 
 ---

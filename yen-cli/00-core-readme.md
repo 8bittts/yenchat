@@ -15,7 +15,7 @@ lib/macos-version.sh    # Minimum macOS for the build scripts; not bundled
 lib/                    # Command bootstrap (init.sh) and the session helpers
 ```
 
-A name that is not one of these commands is an unknown command.
+`bin/yen` handles built-ins, aliases and the file browser launcher before looking up a core command.
 The CLI hands every `yen +action` to the app executable (`run_app_action` in `bin/yen`), and the engine's shell scripts call `+ssh` and `+ssh-cache` that way.
 
 The build copies `commands/` and `lib/`, without `lib/macos-version.sh`, into `YEN.app/Contents/Resources/`.

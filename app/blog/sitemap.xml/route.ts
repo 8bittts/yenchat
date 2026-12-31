@@ -10,7 +10,7 @@ function urlEntry(loc: string, lastmod: string): string {
 	return `<url><loc>${loc}</loc><lastmod>${lastmod.slice(0, 10)}</lastmod></url>`;
 }
 
-// Old note addresses 308 into their issue, so the sitemap lists issues only.
+// Old note addresses redirect to their issue and have no sitemap entry of their own.
 export function GET(): Response {
 	const weeks = getBlogWeeks();
 	const xml = [

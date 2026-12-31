@@ -24,7 +24,7 @@ Run as `yen <command>`; in YEN shells `browse` also works bare.
 | `version` | Version (`yen version`, `yen --version`) | Yes |
 | `init` | Print shell integration for `zsh`, `bash` or `fish` | Yes |
 | `pane` | `cwd <directory>`, `cwd --hook`, `cwd --clear`, `--dry-run`: report an agent's working directory for the pane (`_docs/13-desktop-features.md` → Agent worktrees) | Yes |
-| `usage` | Today's agent tokens per tool, current plan limits and top folders from the token menu's report; `--json` prints the report and `--here` the current folder's tokens. Needs Show Token Usage (`_docs/13-desktop-features.md` → Optional menu and desktop features) | Yes |
+| `usage` | Today's agent tokens per tool, current plan limits and top folders from the token menu's report; `--json` prints the report and `--here` the token total for the current folder and its subfolders. Needs Show Token Usage (`_docs/13-desktop-features.md` → Optional menu and desktop features) | Yes |
 | `sessions` | List persistent pane sessions and report a backend listing error alongside any available results; listing, `attach <id>` and `kill <id>` use the zmx build that created the session. `list --porcelain` prints the versioned machine format, and `list --host <host>` and `attach --host <host> <id>` reach another Mac over ssh with distinct exit codes (`_docs/01-architecture.md` → Persistent sessions, Remote attach) | Yes |
 | `browse` | File browser without cd-on-quit; works without shell integration | Yes |
 | `y` | File browser with cd-on-quit; only in YEN-launched shells | Yes |
@@ -38,7 +38,10 @@ Any other name is an unknown command: `yen <name>` prints `Unknown command: <nam
 The CLI runs from the bundle that holds it: it follows a link to itself and ignores another copy's `YEN_LIB`, and `yen init` and `yen config reset` name and reload that same bundle (`tests/535-cli-own-bundle.test.ts`, `tests/258-cli-command-contracts.test.ts`).
 The CLI has no update command; updates live in Settings > General ([13-desktop-features.md](13-desktop-features.md#updates)).
 
-`yen +edit-config` opens `~/Library/Application Support/com.yenchat.yen/config.yen`, and a Debug or verify copy opens the same file under its own bundle identifier; what lives there versus `UserDefaults` is in `_docs/13-desktop-features.md` → Settings.
+`yen +edit-config` prefers `$VISUAL` and falls back to `$EDITOR`.
+It opens `~/Library/Application Support/com.yenchat.yen/config.yen`.
+A Debug or verify copy uses its own bundle identifier for the directory.
+See [Settings](13-desktop-features.md#settings) for the distinction between the file and `UserDefaults`.
 `yen config reset` deletes the `config.yen` in its own bundle's identifier folder and never a file that an inherited `YEN_CONFIG_PATH` names.
 
 ## Shell Integration

@@ -410,7 +410,8 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 **Every setting and action has one answer.**
 [`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
 An answer is `works` with the file and symbol that applies it and the tests that prove it, `not on macOS`, `opted out`, or `open` with an owner.
-Phase 4 ends when no answer is `open`.
+The inventory is complete when no answer is `open`.
+The [live checks](todos.md#phases) still apply.
 After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and, for finished work, name its tests in `scripts/rebuild/lib/vt-proofs.ts`; then run `bun scripts/rebuild/lib/vt-config-usage.ts`.
 `tests/755` fails when a `works` has no code or no test, or an `open` already has code.
 The tests of a row lead to what a person or a program sees; a test that only shows the value or the request arriving in the app is not enough.
@@ -1019,7 +1020,8 @@ The engine scrolls on another thread after its action returns, so wait for the s
 `--direct-panes` makes direct panes and YEN's own configuration reader the default, and `YENDirectPanes` set to `false` then selects the engine.
 When that setting changes while windows are open, both kinds of pane can be open together.
 An `all:` key pressed in a pane on the engine then does not reach the direct panes; this ends when the engine goes.
-With it, `54` also builds `ReleaseLocal`, for measurements and checks that need a Release app; `135` runs its tests in that mode.
+With this option, `54` also builds `ReleaseLocal` for measurements that need an optimized app.
+The `135` test tool uses `-Onone` and `DEBUG` with either backend.
 The option stays off until every check passes on direct panes, and no other build has them.
 
 Do not use this build for candidate evidence.
@@ -1485,6 +1487,13 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - `83` measures a YEN app as its verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
   Every number without a suffix has those settings.
 - The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
+- For a split diagnostic, separate the first split from later ones and compare the same shell, pane style and session setting.
+  Record the request, event reply, creation of the login and shell processes, and prompt hook separately.
+  Process creation can precede the event reply.
+  A prompt hook measures shell readiness and gives no time for the first visible frame.
+- Compare absolute memory at startup and idle as well as the change within each launch.
+  IOSurface region counts alone cannot establish the number of dirty bytes or identify a drawable.
+  Distinguish live allocations from the physical footprint of the process.
 - Agree on a time with the operator before any run that opens windows.
   Use `--may-sign` only with approval for the private Developer ID [verify copy](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp) on the designated Mac.
   For the first run, give `--verify-dir` a path that does not exist under an existing parent outside the checkout.

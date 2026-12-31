@@ -455,7 +455,7 @@ function AgentTokenUsageSection() {
 					<code className="inline-code-brand">yen usage --json</code> prints
 					them for scripts and agents, and{" "}
 					<code className="inline-code-brand">yen usage --here</code> shows the
-					current folder.
+					total for the current folder and its subfolders.
 				</li>
 				<li>
 					<strong>Readings:</strong> an asterisk marks a partial total. A
@@ -1492,7 +1492,7 @@ function CommandsSection() {
 								<code className="inline-code-brand">yen +edit-config</code>
 							</td>
 							<td className="align-top py-2 pr-4 text-left">
-								Open config in $EDITOR
+								Open config in $VISUAL or, if unset, $EDITOR
 							</td>
 						</tr>
 						<tr className="border-b border-border-light">

@@ -494,6 +494,8 @@ The rules for changing a value are in [AGENTS.md](../AGENTS.md#infisical).
 
 ### Vercel Behavior
 
+Vercel hosts yen.chat and blog.yen.chat in the `yenchat` project on team `8lee`.
+
 - Bun and Node are pinned the way the fleet stack table says (`8leeai/_docs/13-starter-kit.md` → Web stack).
 - Functions read the env snapshot of their deployment: a new or rotated variable takes effect only after the next `[deploy]` build.
 - blog.yen.chat is a domain on the same Vercel project; its Cloudflare record is a DNS-only CNAME to the target Vercel assigns, so Vercel terminates TLS.

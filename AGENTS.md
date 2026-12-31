@@ -11,7 +11,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - Also in scope: the always-on sessions feature (persistent panes, Tailscale remote attach, and its window-chrome and split design pass).
 - The opt-in token menu, the built-in experimental moving wallpaper and the window border effects (Spark and Aura) are also operator-approved; see `_docs/13-desktop-features.md`.
 - Also in scope: the rebuild of the native app on libghostty (`_docs/todos.md`), and adopting a Ghostty feature YEN lacks, because Ghostty is the feature baseline ([_docs/04-security.md](_docs/04-security.md) → Ghostty Feature Baseline).
-- Also in scope: the `2.000` trim (`_docs/todos.md` → 2.000 trim); a name listed in `tests/fixtures/removed-names.ts` stays out of the app, the CLI and the docs, with no stub and no retirement message.
+- Also in scope: the `2.000` trim ([Decisions](_docs/00-foundation.md#decisions)); a name listed in `tests/fixtures/removed-names.ts` stays out of the app, the CLI and the docs, with no stub and no retirement message.
 - Out of scope unless the operator asks: other new features, redesigns, refactors, performance work, and growth or SEO work.
 - `_docs/todos.md` holds only in-scope work; record an out-of-scope finding in the final report, not the backlog.
 - Maintenance mode covers the desktop app and the yen.chat website.
@@ -25,7 +25,8 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - Dictation uses only Apple's on-device `SpeechAnalyzer`; YEN operates no speech-recognition service.
 - Dictation is off until the user turns it on, and while it is off YEN starts no hotkey tap and asks for no permission ([_docs/11-speech-to-text.md](_docs/11-speech-to-text.md)).
 - Updates never download before the user chooses Download ([_docs/13-desktop-features.md](_docs/13-desktop-features.md#updates)).
-- `/download` redirects to the current DMG and records nothing; the site measures only through Vercel Web Analytics ([_docs/08-growth.md](_docs/08-growth.md)).
+- `/download` redirects to the current DMG and records nothing.
+  Limit site measurement to Vercel Web Analytics and Speed Insights ([_docs/08-growth.md](_docs/08-growth.md)).
 
 ## Public Repository
 
@@ -104,6 +105,7 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 - `public/stable/version.json` is the public release source.
 - `lib/release-notes/release-notes-copy.ts` owns customer-facing release prose.
 - `lib/release-notes/release-notes-data.ts` is generated and must not be edited directly.
+- Keep the production site on the `yenchat` Vercel project in team `8lee`.
 - Vercel builds only a commit whose subject carries `[deploy]` (`8leeai/_docs/13-starter-kit.md` → Web stack); `vercel.json`'s `ignoreCommand` matches the subject line only (`head -1`).
 - Every desktop release is a GitHub Release tagged `v<version>` on `8bittts/yenchat`; `scripts/01-verify-release-target.sh` fails before a build when the repository is not public or the `gh` session cannot push ([_docs/05-infrastructure.md](_docs/05-infrastructure.md) § Release Hosting).
 - `.vercelignore` excludes `scripts/*` behind an allowlist, and `tests/135-static-csp-prerender.test.ts` fails when a script the install or build runs is missing from it (`8leeai/_docs/13-starter-kit.md` → Files to copy).
@@ -117,6 +119,7 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 | Never edit `yen-terminal/ghostty/`; change it through overlays or the engine patch plan | `.gitignore` (the mirror is untracked, so a direct edit cannot be committed) and `scripts/lib/engine-prep/patch-plan.py` (fail-closed anchors) |
 | No AI attribution in commits | `.githooks/commit-msg`, proven by `tests/156-commit-msg-hook.test.ts` |
 | Never push the pre-open-source history | `pre-push` hook from `scripts/setup-hooks.ts`, proven by `tests/157-pre-push-hook.test.ts` |
+| Keep the site on the designated Vercel project and team | Check the project and team in `.vercel/project.json` before promotion. |
 | Vercel builds only a `[deploy]` subject | `vercel.json` `ignoreCommand` |
 | `.vercelignore` keeps every script the build runs | `tests/135-static-csp-prerender.test.ts` |
 | Releases go only to the public repository | `scripts/01-verify-release-target.sh` |

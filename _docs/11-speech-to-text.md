@@ -8,7 +8,8 @@ Code is in `yen-terminal/overlays/macos/Sources/Features/Dictation/`; `Dictation
 
 `DictationEnablement` holds the choice in one preference, `com.yenchat.yen.dictationEnabled`; absent or false is off.
 While it is off, YEN starts no event tap, timer or menu bar item, asks for no permission, and leaves `Option + Space` to other apps and to the user's own shortcuts.
-While it is on, launch starts the hotkey and the menu bar item, and Settings shows the permission rows.
+When Dictation is on, launch starts the hotkey and Settings shows the permission rows.
+See [Hotkey, Overlay and Menu](#hotkey-overlay-and-menu) for when the menu appears.
 Turn Off Dictation in the menu, the Settings switch and Reset All Settings turn it off again.
 Turning it off drops the phrase in progress and any phrase still in translation, ends the recognizer's warm start for the next phrase, and releases the speech models (`DictationRecognizerProtocol.turnOff()`).
 
@@ -102,7 +103,8 @@ VoiceOver sees one updating `Dictation` element.
 A generation counter stops a late fade-out from hiding a new session.
 Startup and local-speech failures never show the overlay; recovery lives in the menu, the recovery toast and notifications.
 
-The menu bar item blinks `record.circle` while recording (not a microphone, which macOS already shows) and is a template `waveform` when idle with Open YEN at Login on.
+The menu bar item blinks `record.circle` while recording.
+At idle it shows a template `waveform` only when Open YEN at Login is on or awaiting approval.
 Its menu shows the state (`enabled`, `blocked`, pending login approval), the fixed shortcut, Turn Off Dictation, and recovery actions for each permission, sound input, the language, and the local speech service.
 
 ## Permissions

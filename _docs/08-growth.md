@@ -15,7 +15,8 @@ The homepage contains the product overview and complete field guide.
 Terms combines the terms of service, privacy policy, and cookie policy.
 The sitemap lists these two pages.
 The separate blog hosts articles and release notes.
-Former documentation, comparison, use-case, Tunes, and library URLs redirect to the homepage.
+Retired comparison, use-case, Tunes and library pages redirect to the homepage.
+The [app links](10-gtm.md#sources-of-truth) keep their specific destinations.
 
 The optional desktop token menu reads local tool records.
 A Cursor API key the user connects goes to Cursor only, and Claude Code fetches its own usage ([04-security.md](04-security.md) → Optional local usage and wallpaper sources).

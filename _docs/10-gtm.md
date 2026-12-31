@@ -10,7 +10,8 @@ Design, quality, growth, and release procedures belong to their owners in `00-do
 - `components/shared/page-shell.tsx`, `components/shared/{header,footer}.tsx` — page shells.
 - `lib/seo.ts` (`PUBLIC_PAGE_SEO`), `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts` — metadata and discovery.
 - `lib/http/retired-pages.ts` — former main-site paths.
-  Known legacy routes redirect to the homepage.
+  Released apps open `/docs/config` and `/docs/config/reference` at `/#guide`.
+  Versioned links under `/docs/install/release-notes/` go to `https://blog.yen.chat/releases`.
 - `proxy.ts` and `scripts/44-build-web-csp.ts` — host validation and CSP.
 - `lib/blog.ts`, `lib/http/blog-host.ts`, `app/blog/`, `content/blog/` and `public/blog-media/` — blog.yen.chat ([Blog](#blog-blogyenchat)).
 - `lib/release-notes/release-notes-copy.ts` — curated release prose; `lib/release-notes/release-notes-data.ts` is generated.
@@ -103,7 +104,8 @@ There are two kinds of issue, and the index, the issue page, the feed and the so
   Each issue's Open Graph and Twitter title, description and image name that issue and its week.
 - A note's old address (`/<note>`, `/p/<note>`, `yen.chat/blog/<note>`) 308s to `/<friday>#<note>`, keeping the query before the anchor; `content/blog/slugs.json`, written by `bun scripts/gen-blog-slugs.ts`, is the index `proxy.ts` bundles for that.
 - Notes render inside an issue under its h1, a section h2 and their own h3, so `accessibleArticleHtml` starts their headings at level 4; a heading id an earlier note on the page already uses gets the note's slug as a prefix.
-- The index, the feed (`/feed`) and the sitemap list issues only.
+- The index and feed (`/feed`) list issues.
+  The sitemap also includes the blog homepage and `/releases`.
   `/releases` stays the build-by-build record the app links to: a week links its issue once it is out, and says when the current week's issue comes out.
 
 To publish a week on its Friday: add its entry to `content/blog/weeks.json` (a `"lead"` note slug for a personal week, or a `"title"` and `"deck"`), then run `bun scripts/gen-blog-slugs.ts` and `bun scripts/gen-blog-week-cards.tsx`, and ship with `[deploy]`.

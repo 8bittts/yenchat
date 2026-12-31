@@ -18,7 +18,7 @@ To reset YEN app data, run `yen-terminal/customizations/clear-app-cache.sh` (`--
 The four below match the text of a Bash command, not what it does, so a command that only quotes the text can be denied.
 Write such text with a file tool.
 
-- `block-rm.sh` denies an `rm` that is both recursive and forced, in any spelling, unless every path it names is a build cache (`DerivedData`, `zig-cache`, `zig-out`, `.yen-zig-global-cache`, `node_modules/.cache`, `.next`) or lies in `/tmp`, `/var/tmp` or `/var/folders`.
+- `block-rm.sh` denies an `rm` that is both recursive and forced, in any spelling, unless every path it names is a build cache (`DerivedData`, `zig-cache`, `.zig-cache`, `zig-out`, `.zig-global-cache`, `.yen-zig-global-cache`, `node_modules/.cache`, `.next`) or lies in `/tmp`, `/var/tmp` or `/var/folders`.
   Use `trash` for any other folder.
 - `guard-force-push.sh` denies a `git push` with a force flag or a `+` refspec, also after `git -C <dir>`.
 - `guard-codesign-deep.sh` denies signing with the deep flag; a verification may use it.
