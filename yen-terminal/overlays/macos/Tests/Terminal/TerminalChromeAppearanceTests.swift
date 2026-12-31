@@ -13,15 +13,25 @@ import YENKit
 @MainActor
 @Suite(.serialized)
 struct TerminalChromeAppearanceTests {
-    @Test func releasingAConfigFreesItsNativeAllocation() throws {
+    @Test func releasingAConfigFreesItsNativeAllocation() async throws {
         let raw = try #require(yen_config_new())
         let zone = try #require(malloc_zone_from_ptr(raw))
-        var probe = AllocationProbe(address: UInt(bitPattern: raw))
+        let control = try #require(malloc_zone_malloc(zone, malloc_size(raw)))
+        defer { malloc_zone_free(zone, control) }
+        var probe = AllocationProbe(address: UInt(bitPattern: raw), control: UInt(bitPattern: control))
         var owner: YEN.Config? = YEN.Config(config: raw)
-        let wasLive = withExtendedLifetime(owner) { probe.isLive(in: zone) }
+        weak let witness = owner
+        let wasLive = try withExtendedLifetime(owner) { try probe.isLive(in: zone) }
+        try #require(wasLive)
         owner = nil
-        let stillLive = probe.isLive(in: zone)
-        #expect(wasLive)
+        try #require(witness == nil)
+
+        // An unrelated allocation can briefly reuse the address. A leak occupies it continuously.
+        var stillLive = try probe.isLive(in: zone)
+        for _ in 0..<20 where stillLive {
+            try await Task.sleep(for: .milliseconds(5))
+            stillLive = try probe.isLive(in: zone)
+        }
         #expect(!stillLive)
     }
 
@@ -252,21 +262,31 @@ struct TerminalChromeAppearanceTests {
 
 // Observe the allocation without dereferencing a pointer after its owner goes away.
 private struct AllocationProbe {
-    let address: UInt
+    let address, control: UInt
     var found = false
+    var foundControl = false
 
-    mutating func isLive(in zone: UnsafeMutablePointer<malloc_zone_t>) -> Bool {
+    mutating func isLive(in zone: UnsafeMutablePointer<malloc_zone_t>) throws -> Bool {
+        // A zone scan can fail while other threads allocate. Only a complete scan can establish absence.
+        var status = scan(in: zone)
+        for _ in 0..<3 where status == KERN_FAILURE { status = scan(in: zone) }
+        try #require(status == KERN_SUCCESS)
+        try #require(foundControl)
+        return found
+    }
+
+    private mutating func scan(in zone: UnsafeMutablePointer<malloc_zone_t>) -> kern_return_t {
         found = false
-        let status = zone.pointee.introspect.pointee.enumerator(
+        foundControl = false
+        return zone.pointee.introspect.pointee.enumerator(
             mach_task_self_, &self, UInt32(MALLOC_PTR_IN_USE_RANGE_TYPE), UInt(bitPattern: zone), nil
         ) { _, context, _, ranges, count in
             guard let context, let ranges else { return }
             let probe = context.assumingMemoryBound(to: AllocationProbe.self)
-            for range in UnsafeBufferPointer(start: ranges, count: Int(count)) where range.address == probe.pointee.address {
-                probe.pointee.found = true
+            for range in UnsafeBufferPointer(start: ranges, count: Int(count)) {
+                if range.address == probe.pointee.address { probe.pointee.found = true }
+                if range.address == probe.pointee.control { probe.pointee.foundControl = true }
             }
         }
-        precondition(status == KERN_SUCCESS)
-        return found
     }
 }
