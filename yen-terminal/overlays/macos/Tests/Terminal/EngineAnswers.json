@@ -1449,7 +1449,7 @@
 		"history-lines = 300": {
 			"settings": [
 				"scrollback-limit-lines = 300",
-				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+				"command = /bin/sh -c 'stty -echo || exit 1; printf \"\\033]2;ready\\007\"; read -r go || exit 1; stty echo || exit 1; printf \"\\033]2;grid $(stty size)\\007\"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
 			],
 			"answer": [
 				"193"
@@ -1458,7 +1458,7 @@
 		"history= 0": {
 			"settings": [
 				"scrollback-limit= 0",
-				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+				"command = /bin/sh -c 'stty -echo || exit 1; printf \"\\033]2;ready\\007\"; read -r go || exit 1; stty echo || exit 1; printf \"\\033]2;grid $(stty size)\\007\"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
 			],
 			"answer": [
 				"17"
@@ -1467,7 +1467,7 @@
 		"history= 1": {
 			"settings": [
 				"scrollback-limit= 1",
-				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+				"command = /bin/sh -c 'stty -echo || exit 1; printf \"\\033]2;ready\\007\"; read -r go || exit 1; stty echo || exit 1; printf \"\\033]2;grid $(stty size)\\007\"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
 			],
 			"answer": [
 				"832"
@@ -1476,7 +1476,7 @@
 		"history= 1000000": {
 			"settings": [
 				"scrollback-limit= 1000000",
-				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+				"command = /bin/sh -c 'stty -echo || exit 1; printf \"\\033]2;ready\\007\"; read -r go || exit 1; stty echo || exit 1; printf \"\\033]2;grid $(stty size)\\007\"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
 			],
 			"answer": [
 				"832"
@@ -1485,7 +1485,7 @@
 		"history= 200000": {
 			"settings": [
 				"scrollback-limit= 200000",
-				"command = /bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
+				"command = /bin/sh -c 'stty -echo || exit 1; printf \"\\033]2;ready\\007\"; read -r go || exit 1; stty echo || exit 1; printf \"\\033]2;grid $(stty size)\\007\"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo \"line $i\"; done; printf END; sleep 60'"
 			],
 			"answer": [
 				"832"

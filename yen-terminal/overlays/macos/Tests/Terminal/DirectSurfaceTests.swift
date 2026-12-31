@@ -1513,13 +1513,19 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(secured != nil && secured?[id] == nil)
     }
 
-    private let historyCommand = #"/bin/sh -c 'printf "\033]2;grid $(stty size)\007"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#
+    private let historyCommand =
+        #"/bin/sh -c 'stty -echo || exit 1; printf "\033]2;ready\007"; "# +
+        #"read -r go || exit 1; stty echo || exit 1; printf "\033]2;grid $(stty size)\007"; "# +
+        #"i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#
 
     private func historyPane(direct: Bool) async throws -> Pane {
         let pane = try Pane(historyCommand, direct: direct)
+        // A write at the initial width can change which whole pages the scrollback limit drops.
+        try #require(await pane.until { pane.view.title == "ready" && pane.shellHasViewSize() })
+        try #require(pane.view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
         #expect(await pane.shows("END"))
         let grid = try #require(pane.view.surfaceSize)
-        #expect(pane.view.title == "grid \(grid.rows) \(grid.columns)")
+        #expect(await pane.until { pane.view.title == "grid \(grid.rows) \(grid.columns)" })
         return pane
     }
 
@@ -1617,13 +1623,11 @@ struct DirectSurfaceTests: DirectAppTests {
     func recordHistory(_ limit: String) async throws {
         try load("scrollback-limit\(limit)\n")
         defer { try? load("") }
-        let command = #"/bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#
-        let pane = try Pane(command, direct: false)
-        #expect(await pane.shows("END"))
+        let pane = try await historyPane(direct: false)
         try #require(!(pane.view.surfaceModel is YEN.DirectSurface))
         let kept = try #require(pane.view.surfaceModel?.contents(visibleOnly: false))
         #expect(kept.hasSuffix("line 20000\nEND"))
-        try EngineRecord.check("history\(limit)", settings: ["scrollback-limit\(limit)", "command = \(command)"], ["\(kept.split(separator: "\n").count)"])
+        try EngineRecord.check("history\(limit)", settings: ["scrollback-limit\(limit)", "command = \(historyCommand)"], ["\(kept.split(separator: "\n").count)"])
     }
 }
 #endif
