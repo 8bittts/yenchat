@@ -1513,6 +1513,16 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(secured != nil && secured?[id] == nil)
     }
 
+    private let historyCommand = #"/bin/sh -c 'printf "\033]2;grid $(stty size)\007"; i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#
+
+    private func historyPane(direct: Bool) async throws -> Pane {
+        let pane = try Pane(historyCommand, direct: direct)
+        #expect(await pane.shows("END"))
+        let grid = try #require(pane.view.surfaceSize)
+        #expect(pane.view.title == "grid \(grid.rows) \(grid.columns)")
+        return pane
+    }
+
     /// The rows that stay above the screen for a configured limit in bytes or rows.
     @Test(arguments: ["= 0", "= 1", "= 200000", "= 1000000", "-lines = 300"])
     func aLimitKeepsTheSameHistoryOnBothEngines(_ limit: String) async throws {
@@ -1520,9 +1530,7 @@ struct DirectSurfaceTests: DirectAppTests {
         defer { try? load("") }
         var kept: [String] = []
         for direct in [false, true] {
-            let pane = try Pane(#"/bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#,
-                                direct: direct)
-            #expect(await pane.shows("END"))
+            let pane = try await historyPane(direct: direct)
             kept.append(try #require(pane.view.surfaceModel?.contents(visibleOnly: false)))
         }
         // The rows themselves would fill the log.
