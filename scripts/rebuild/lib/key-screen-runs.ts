@@ -40,12 +40,51 @@ export function order(rounds: number, sides: number): KeyRun[] {
 	).flat();
 }
 
-export function keyTrials(rounds: number, sides: number, smoke: boolean) {
-	return order(rounds, sides).map((run) => ({
+const SHORT_TRIAL = 10;
+
+export interface KeyTrial extends KeyRun {
+	keys: number;
+	reported: boolean;
+}
+
+/** Decide which windows count before reserving their IDs or reading any timing. */
+export function keyTrials(
+	rounds: number,
+	sides: number,
+	smoke: boolean,
+): KeyTrial[] {
+	const runs = order(rounds, sides).map((run) => ({
 		...run,
-		keys: smoke ? 10 : KEYS,
+		keys: smoke ? SHORT_TRIAL : KEYS,
 		reported: true,
 	}));
+	if (smoke) return runs;
+	const warmup = order(1, sides).map((run) => ({
+		...run,
+		round: -1,
+		keys: SHORT_TRIAL,
+		reported: false,
+	}));
+	return [...warmup, ...runs];
+}
+
+/** Allow ten minutes to find 30 quiet seconds after the first launches. */
+export async function settleKeys(
+	maxBusy: number,
+	sample: () => Promise<number>,
+) {
+	const limit = Math.min(1, maxBusy);
+	let quiet = 0;
+	for (let count = 1; count <= 120; count++) {
+		const busy = await sample();
+		if (!Number.isFinite(busy) || busy < 0)
+			throw new Error("invalid background load after key warmup");
+		quiet = busy <= limit ? quiet + 1 : 0;
+		if (quiet === 6) return count;
+	}
+	throw new Error(
+		`after key warmup the Mac did not stay at or below ${limit} busy cores for 30 seconds`,
+	);
 }
 
 const SERIALS = 4096;

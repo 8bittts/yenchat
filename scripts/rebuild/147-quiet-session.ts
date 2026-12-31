@@ -107,7 +107,7 @@ export function steps(inputs: Inputs, runs: number): SessionStep[] {
 		{
 			name: "keys",
 			title: "from a key to the screen in the three panes",
-			minutes: 15,
+			minutes: 25,
 			command: tool("146-key-screen.ts", shown),
 			receipt:
 				/^CONTROL\|held\|one frame [^\n]*\n[\s\S]*?^RAN\|key-screen\|label=measured /m,

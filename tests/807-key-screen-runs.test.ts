@@ -16,6 +16,7 @@ import {
 	keyValuesOf,
 	order,
 	type ScreenReceipt,
+	settleKeys,
 	targetScript,
 	trialIds,
 } from "../scripts/rebuild/lib/key-screen-runs";
@@ -92,6 +93,22 @@ test("smoke still takes only ten answers per side and delay control", () => {
 	const runs = keyTrials(1, 3, true);
 	expect(runs).toHaveLength(4);
 	expect(runs.every((run) => run.reported && run.keys === 10)).toBe(true);
+});
+
+test("key warmup needs consecutive quiet intervals within a bounded wait", async () => {
+	const samples = [0.6, 0.8, 1, 0.7, 0.7, 1.65];
+	expect(await settleKeys(2, async () => samples.shift() ?? 0.9)).toBe(12);
+	await expect(settleKeys(0.8, async () => 0.9)).rejects.toThrow(
+		"did not stay",
+	);
+	await expect(settleKeys(2, async () => NaN)).rejects.toThrow(
+		"invalid background load",
+	);
+	await expect(
+		settleKeys(2, async () => {
+			throw new Error("interrupted");
+		}),
+	).rejects.toThrow("interrupted");
 });
 
 describe("trial IDs", () => {

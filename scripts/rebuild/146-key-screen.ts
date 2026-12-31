@@ -50,17 +50,18 @@ import {
 	mustRun,
 	REPO_ROOT,
 } from "./lib/host";
-import { failureExitCode, waitFor, watchSignals } from "./lib/interrupt";
+import { failureExitCode, pause, waitFor, watchSignals } from "./lib/interrupt";
 import {
 	accessProblems,
 	type ControlRun,
 	confirmObserver,
 	controlOf,
-	type KeyRun,
+	type KeyTrial,
 	keyConfig,
 	keyTrials,
 	keyValuesOf,
 	type ScreenReceipt,
+	settleKeys,
 	targetScript,
 	trialIds,
 } from "./lib/key-screen-runs";
@@ -181,17 +182,17 @@ async function observeKeys(
 async function measured(
 	opts: Options,
 	ctx: Ctx,
-	{ round }: KeyRun,
+	{ round, reported }: KeyTrial,
 	plan: Plan,
 	control: ControlRun[],
 ): Promise<MeasuredRun> {
 	const [shipped] = variantsFor(ctx.target.copy);
 	if (!shipped) throw new Error("no launch");
-	const r = newRun(round, true);
+	const r = newRun(round, reported);
 	r.busy_cores.push(await waitForQuiet(opts));
 	const seen = await oneRun(
 		ctx,
-		round,
+		reported ? round : 0,
 		{ ...shipped, key: `keys-${plan.delay}`, sessions: false },
 		{
 			configOf: ({ home, out }) => {
@@ -225,23 +226,46 @@ async function allRuns(
 	tool: string,
 	mac: QuietReading,
 	subjects: Measured[],
-): Promise<{ delayed: MeasuredRun[]; control: ControlRun[] }> {
+): Promise<{
+	delayed: MeasuredRun[];
+	control: ControlRun[];
+	reading: QuietReading;
+}> {
 	const runs = keyTrials(opts.runs, subjects.length, opts.smoke);
 	const trials = trialIds(ledger(), runs.length);
 	const delayed: MeasuredRun[] = [];
 	const control: ControlRun[] = [];
+	const total = runs.filter((r) => r.reported).length;
+	let counted = 0;
+	let reading = mac;
 	for (const [i, run] of runs.entries()) {
+		if (run.reported && i > 0 && !runs[i - 1]?.reported) {
+			const intervals = await settleKeys(opts.maxBusy, async () => {
+				const read = startBusyReading();
+				await pause(5000);
+				return read();
+			});
+			reading = await requireQuiet(opts, mac.display);
+			console.log(
+				`RAN|key-screen-ready|intervals=${intervals} seconds=${intervals * 5}`,
+			);
+		}
 		const subject = subjects[run.side] as Measured;
-		const delay = run.delayed ? Math.round(1e6 / mac.hz) : 0;
+		const delay = run.delayed ? Math.round(1e6 / reading.hz) : 0;
 		const plan = { tool, keys: run.keys, delay, trial: trials[i] as number };
-		const kept = run.side === 0 ? control : [];
+		const kept = run.reported && run.side === 0 ? control : [];
 		const r = await measured(opts, subject.ctx, run, plan, kept);
 		(run.delayed ? delayed : subject.runs).push(r);
+		if (!run.reported) {
+			console.log(`RAN|key-screen-warmup|${subject.side.name} ${r.receipt}`);
+			continue;
+		}
+		counted++;
 		console.log(
-			`RAN|key-screen-run|${subject.side.name} ${i + 1}/${runs.length} ${r.receipt} ${JSON.stringify(r.values)}`,
+			`RAN|key-screen-run|${subject.side.name} ${counted}/${total} ${r.receipt} ${JSON.stringify(r.values)}`,
 		);
 	}
-	return { delayed, control };
+	return { delayed, control, reading };
 }
 
 /** Build the key tool, or name every permission that this terminal lacks. */
@@ -270,7 +294,7 @@ async function main(): Promise<void> {
 	);
 	watchSignals();
 	const tool = allowedTool(opts.work);
-	const mac = await requireQuiet(opts);
+	const initial = await requireQuiet(opts);
 	const probe = compileProbe(opts.work);
 	const subjects: Measured[] = [];
 	const contexts: Ctx[] = [];
@@ -281,12 +305,13 @@ async function main(): Promise<void> {
 			contexts.push(ctx);
 			subjects.push({ side, ctx, runs: [] });
 		}
-		result = await allRuns(opts, tool, mac, subjects);
+		result = await allRuns(opts, tool, initial, subjects);
 	} finally {
 		// A copy left in the app database can answer for the installed app.
 		unregisterUnder(opts.work);
 		unregisterVerifyCopies(contexts);
 	}
+	const mac = result.reading;
 	const [first] = sides as [Side];
 	const control = opts.smoke
 		? undefined

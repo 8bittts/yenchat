@@ -1474,11 +1474,11 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 ```
 
 - The apps take turns starting each round.
-  Full runs of `83`, `84` and `142` exclude the warm-up round from the results.
+  Full runs of `83`, `84`, `142` and `146` exclude the warm-up round from the results.
 - A record holds each run, the median and range, the load, the cores other work used, and the limiter of each number.
 - A comparison is `inconclusive` when the ranges overlap or a side names no limiter.
 - A record says `not a measurement` for a `--smoke` run, and for a run where other work used more than `--max-busy` cores (2 by default).
-  `83` and `84` wait up to 2 minutes for a quiet Mac before each run, then fail.
+  `83`, `84` and `146` wait up to 2 minutes for a quiet Mac before each run, then fail.
 - `83` measures a YEN app as its verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
   Every number without a suffix has those settings.
 - The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
@@ -1488,6 +1488,11 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
   Keep the original app, `YENVerify.app` and `signed.json` unchanged and reuse the same directory for both smoke runs and the quiet session.
 - `--engine-panes` measures the first app of `83` twice, with `YENDirectPanes` on and off; `146` always does. Both sides run one copy.
 - `146` turns YEN's sessions off, because a stock Ghostty has none.
+  Before timing, it sends ten keys in a separate window for each pane and the delayed control.
+  These launches can trigger other work on the Mac.
+  It waits up to ten minutes for six consecutive five-second readings at or below one busy core, or the requested limit if lower.
+  It checks the display again, then records all 150 responses per trial under the original load limit.
+  A smoke run stops after the short trials.
 - A print ends when the terminal answers a query sent after it, so output that sessions still hold counts as time.
 - `83` sends keys through the app's scripting dictionary, so its key latency excludes the HID path, the window server and drawing.
   Use the [numbered marker](09-quality.md#key-to-screen) separately to include the visible response.
