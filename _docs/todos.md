@@ -134,15 +134,23 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
     In a follow-up to the [quiet session](16-rebuild.md#quiet-session), the direct pane reached the first Zsh prompt later with sessions enabled.
-    In the compact comparison with sessions off, the first pane and new splits reached the Bash and Zsh prompt hooks later than stock Ghostty.
-    The delay preceded the creation of the process that reached the prompt.
-    In every measured direct split, the Apple event returned before that process started.
-    The median gap exceeded both the bundled engine and stock for each shell.
-    Trace pane preparation, terminal creation and login separately before changing shell integration.
+    With sessions off, the direct pane took longer than the bundled engine and stock Ghostty to reach the first Zsh prompt.
+    The first Bash prompt ranges overlapped in the repeat.
+    For new splits in both shells, most of the gap preceded creation of the process that runs `login`.
+    The Apple event returned before that process started in 59 of 60 measured direct splits and none of the 120 comparison splits.
+    Measure window attachment and the first positive pane size in the signed app, separating the first split from later splits.
+    In a hidden Debug window, preserving unaffected scroll views brought `login` forward in 19 of 20 pairs and the Bash prompt in 16.
+    Host load varied too much to estimate the saving.
+    In a private test, using the UUID as the view key left the old view attached after replacement in the same controller.
+    Test view identity by instance through restoration, moves, collapse, zoom and undo in a visible window.
+    Check which pane holds focus and receives input after each change.
     With sessions off, the send-key proxy ranges overlapped for both backends and stock.
     At 120 by 36 cells, the direct app used less memory than stock before printing and more after the cursor reply, keys and idle interval.
-    Measure which scrollback pages and renderer allocations survive the return to idle before changing the cache.
-    Keep the app and session processes separate when comparing memory at ten panes.
+    All three apps ended with the same dirty IOSurface bytes, despite an extra region in the direct app.
+    Trace unmapped graphics memory and IOAccelerator allocations separately through repeated prints and returns to idle.
+    Separate live allocations from retained pages before changing the text cache or scrollback limit.
+    With ten panes and sessions off, the direct app used less memory than both comparison apps.
+    Repeat with sessions on and report the app and session processes separately.
     Trace idle CPU and wakeups with one tab and five tabs, keeping password detection active.
     In the isolated focused host, the repeating timer polled more often, used fewer instructions and recorded more interrupt wakeups.
     Match the polling interval after each check and isolate work that only the windowed app does.
