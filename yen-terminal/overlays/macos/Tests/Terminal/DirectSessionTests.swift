@@ -337,8 +337,32 @@ struct DirectSessionTests {
         let data = try #require(try output.fileHandleForReading.readToEnd())
         child.waitUntilExit()
         #expect(child.terminationStatus == 0)
+        var limit = rlimit(), kernel: Int32 = 0, size = MemoryLayout<Int32>.size
+        let status = getrlimit(RLIMIT_NOFILE, &limit)
+        let read = sysctlbyname("kern.maxfilesperproc", &kernel, &size, nil, 0)
+        try #require(status == 0 && read == 0 && kernel > 0)
+        let maximum = min(limit.rlim_max, rlim_t(kernel))
+        let raw = String(decoding: data, as: UTF8.self)
+        let answer = try #require(Self.processAnswer(raw, maximum: maximum), "Expected \(maximum) files in \(raw)")
         let words = language.sorted { $0.key < $1.key }.map { "\($0)=\($1)" }.joined(separator: " ")
-        try EngineRecord.check("process \(words) \(region)", settings: ["env = \(words)", "AppleLocale = \(region)"], [String(decoding: data, as: UTF8.self)])
+        try EngineRecord.check("process \(words) \(region)", settings: ["env = \(words)", "AppleLocale = \(region)"], [answer])
+    }
+
+    // A launch starts with 256 open files allowed. The ceiling depends on the Mac and the parent process.
+    private static func processAnswer(_ raw: String, maximum: rlim_t) -> String? {
+        guard maximum > 256, let range = raw.range(of: " files=\(maximum) SIGPIPE=") else { return nil }
+        return raw.replacingCharacters(in: range, with: " files=maximum SIGPIPE=")
+    }
+
+    @Test func theFileLimitMustReachTheMaximumOnThisMac() {
+        func line(_ value: String) -> String { "LANG=en_US.UTF-8 locale=en_US.UTF-8 files=\(value) SIGPIPE=ignored\n" }
+        for maximum: rlim_t in [10240, 245760] {
+            #expect(Self.processAnswer(line(String(maximum)), maximum: maximum) == line("maximum"))
+            for wrong in ["256", "maximum", String(maximum - 1), String(maximum + 1)] {
+                #expect(Self.processAnswer(line(wrong), maximum: maximum) == nil)
+            }
+        }
+        #expect(Self.processAnswer(line("256"), maximum: 256) == nil)
     }
 
     @Test(arguments: ["zsh", "bash"]) func recordPrompt(_ shell: String) async throws {

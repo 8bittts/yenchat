@@ -9,7 +9,7 @@ struct SearchProgress: Sendable, Equatable {
 }
 
 /// The pane's find bar search. It scans on its own queue and reads the terminal only in short feeds.
-/// Each captured frame looks for the matches in view itself, so the highlights always belong to its rows.
+/// Visible marks are independent of the background scan, which can stop before reaching the viewport.
 final class LiveSearch: @unchecked Sendable {
     private enum Command: Equatable {
         case needle(String)
@@ -77,6 +77,8 @@ final class LiveSearch: @unchecked Sendable {
     private var chosen: [Bool: Chosen] = [:]
     // Owned by the terminal queue.
     private let view: ViewSearch
+    /// Only the marks survive a frame. A grid reference from the library can expire on the next write.
+    private var lastFrame: (revision: UInt64, needle: String, marks: [Int: [SearchHighlight]])?
     private var seen: UInt64?
     private(set) var rowLookups = 0
     private(set) var feeds = 0
@@ -122,7 +124,11 @@ final class LiveSearch: @unchecked Sendable {
         guard !needle.isEmpty else { return [:] }
         if core.compressionActivity() != seen { changed() }
         let marks = try? core.onQueue("search_feed") { t in
-            try marks(view.matches(of: needle), chosen: chosenCells(), t)
+            if let lastFrame, lastFrame.revision == core.viewportRevision,
+               lastFrame.needle.utf8.elementsEqual(needle.utf8) { return lastFrame.marks }
+            let visible = try marks(view.matches(of: needle), chosen: chosenCells(), t)
+            lastFrame = (core.viewportRevision, needle, visible)
+            return visible
         }
         return marks ?? [:]
     }
@@ -240,6 +246,7 @@ final class LiveSearch: @unchecked Sendable {
     /// src/terminal/search/terminal.zig select: rows in view stay, and any other match comes to the top.
     private func choose(_ match: GhosttySelection) throws {
         let start = try view.point(match.start), end = try view.point(match.end)
+        lastFrame = nil
         chosen[try core.onAlternateScreen()] = try Chosen(
             start: TrackedCell(core, x: start.column, y: UInt32(start.row)),
             end: TrackedCell(core, x: end.column, y: UInt32(end.row)), size: [core.geometry.cols, core.geometry.rows])
@@ -270,6 +277,7 @@ final class LiveSearch: @unchecked Sendable {
     private func start(_ needle: String) throws {
         (rest, stopped, restarted) = (nil, false, false)
         try core.perform { t in
+            lastFrame = nil
             // The library compares the same way and then keeps its matches.
             if needle.asciiLowercase != self.needle.asciiLowercase { chosen = [:] }
             if needle.isEmpty { view.end() }

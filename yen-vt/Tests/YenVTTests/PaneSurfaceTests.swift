@@ -107,6 +107,8 @@ struct PaneSurfaceTests {
         for text in ["one", "two"] {
             let before = drawn.withLock { $0 }
             pane.writeOutput(text)
+            // This test writes to the core directly, bypassing the PTY reader's redraw request.
+            pane.display.request()
             more = await host.until(later.isEmpty ? .seconds(10) : .milliseconds(500)) { drawn.withLock { $0 } > before }
         }
         #expect(more == later.isEmpty)

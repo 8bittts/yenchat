@@ -50,6 +50,17 @@ export function engineRecord(lines: Line[], upstream: string, commit: string) {
 	const about = cases.get("about");
 	assert(about, "The run did not record which engine answered");
 	cases.delete("about");
+	for (const { question, answer } of cases.values()) {
+		if (question.startsWith("process ")) {
+			assert(
+				answer.length === 1 &&
+					/^LANG=\S+ locale=\S+ files=maximum SIGPIPE=ignored\n$/.test(
+						answer[0] ?? "",
+					),
+				`${question}: expected the maximum file limit`,
+			);
+		}
+	}
 	const sorted = [...cases.values()].sort((a, b) =>
 		a.question < b.question ? -1 : 1,
 	);

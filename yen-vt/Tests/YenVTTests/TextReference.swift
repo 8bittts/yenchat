@@ -103,7 +103,11 @@ struct TextReference {
     static func all() throws -> [TextReference] {
         let groups = try JSONDecoder().decode([Group].self,
                                               from: Data(contentsOf: folder.appendingPathComponent("text-cases.json")))
-        let packed = NSData(data: try Data(contentsOf: folder.appendingPathComponent("text-reference.deflate")))
+        let names = try #require(CTFontManagerCopyAvailablePostScriptNames() as? [String])
+        let osaka = names.contains("Osaka-Mono")
+        try #require(osaka || names.contains("ArialUnicodeMS"))
+        let fixture = osaka ? "text-reference.deflate" : "text-reference-arial.deflate"
+        let packed = NSData(data: try Data(contentsOf: folder.appendingPathComponent(fixture)))
         let lines = String(decoding: try packed.decompressed(using: .zlib) as Data, as: UTF8.self).split(separator: "\n")
         var result = [TextReference]()
         var system = ""

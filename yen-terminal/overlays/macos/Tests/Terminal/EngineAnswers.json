@@ -1980,7 +1980,7 @@
 				"AppleLocale = en_DE"
 			],
 			"answer": [
-				"LANG=en_DE.UTF-8 locale=it_IT.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=en_DE.UTF-8 locale=it_IT.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG= LC_ALL=nonsense en_US": {
@@ -1989,7 +1989,7 @@
 				"AppleLocale = en_US"
 			],
 			"answer": [
-				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG= de_DE": {
@@ -1998,7 +1998,7 @@
 				"AppleLocale = de_DE"
 			],
 			"answer": [
-				"LANG=de_DE.UTF-8 locale=de_DE.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=de_DE.UTF-8 locale=de_DE.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG= en_DE": {
@@ -2007,7 +2007,7 @@
 				"AppleLocale = en_DE"
 			],
 			"answer": [
-				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG= en_US": {
@@ -2016,7 +2016,7 @@
 				"AppleLocale = en_US"
 			],
 			"answer": [
-				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG= zh_Hans_CN": {
@@ -2025,7 +2025,7 @@
 				"AppleLocale = zh_Hans_CN"
 			],
 			"answer": [
-				"LANG=zh_CN.UTF-8 locale=zh_CN.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=zh_CN.UTF-8 locale=zh_CN.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG=fr_FR.UTF-8 en_US": {
@@ -2034,7 +2034,7 @@
 				"AppleLocale = en_US"
 			],
 			"answer": [
-				"LANG=fr_FR.UTF-8 locale=fr_FR.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=fr_FR.UTF-8 locale=fr_FR.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"process LANG=nonsense de_DE": {
@@ -2043,7 +2043,7 @@
 				"AppleLocale = de_DE"
 			],
 			"answer": [
-				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=245760 SIGPIPE=ignored\n"
+				"LANG=en_US.UTF-8 locale=en_US.UTF-8 files=maximum SIGPIPE=ignored\n"
 			]
 		},
 		"prompt bash": {

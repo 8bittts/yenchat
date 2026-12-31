@@ -13,8 +13,10 @@ struct ClusterCoverageTests {
                        "👍🏽\u{301}", "🇺🇸\u{301}", "👨‍👩‍👧‍👦\u{301}",
                        "❤️\u{301}", "1️⃣\u{301}", "❤️\u{323}", "1️⃣\u{323}",
                        "⚙️\u{300}", "🏳️‍🌈\u{301}", "☀️\u{20dd}", "👩🏽‍💻\u{308}"]
-        let cases = (colors + missing).map { ($0, 2) } +
-            [("❤︎", 1), ("⌚︎", 1), ("☕︎", 1), ("e\u{301}", 1), ("\u{301}", 0)]
+        // Resolve the text heart before a missing combining mark loads another fallback face.
+        // The fallback-cluster reference checks the reverse order against the engine, including edge pixels.
+        let cases = [("❤︎", 1)] + (colors + missing).map { ($0, 2) } +
+            [("⌚︎", 1), ("☕︎", 1), ("e\u{301}", 1), ("\u{301}", 0)]
         for f in try InkFixture.cases() {
             let g = Geometry(cols: 10, rows: UInt16(cases.count + 2),
                              cellWidth: UInt32(f.w), cellHeight: UInt32(f.h))

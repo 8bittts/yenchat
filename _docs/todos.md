@@ -164,7 +164,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
   Keep both controls.
   Adding one frame of delay must measure slower, and redrawing every row must cost more.
-- [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
+- [ ] **3. Correct text.** The offscreen tests compare 842 cases with the engine on Macs with and without Osaka Mono.
+  Four outline triangles differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
     The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
     At 2×, the common Display P3 comparison leaves only emoji and U+0378 above two steps.

@@ -7,7 +7,7 @@ import Testing
 /// `scripts/rebuild/138-vt-cli-answers.ts` writes the record, and `tests/761-vt-cli.test.ts` proves that it is current.
 struct ThemePreviewTests {
     struct Record: Decodable {
-        /// The engine draws this path, so the themes must be there.
+        /// The recorded path appears in visible text, links and the clipboard.
         let folder: String
         let themes: [String: String]
         let broken: Broken
@@ -43,8 +43,12 @@ struct ThemePreviewTests {
     private func stage(_ record: Record, in themes: URL) throws {
         try FileManager.default.createDirectory(at: themes, withIntermediateDirectories: true)
         for (name, text) in record.themes {
-            let file = themes.appending(path: name)
-            if (try? String(contentsOf: file, encoding: .utf8)) != text { try Data(text.utf8).write(to: file) }
+            // Foundation decomposes the filename when creating it. The preview also links its exact bytes.
+            let fd = open("\(themes.path)/\(name)", O_WRONLY | O_CREAT | O_EXCL, 0o600)
+            try #require(fd >= 0)
+            let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            try file.write(contentsOf: Data(text.utf8))
+            try file.close()
         }
     }
 
@@ -60,15 +64,22 @@ struct ThemePreviewTests {
 
     @Test(arguments: record?.cases ?? []) func vtThemePreviewDrawsAsTheEngine(_ sample: Case) throws {
         let record = try #require(Self.record)
-        let themes = URL(filePath: record.folder).appending(path: "themes")
-        try stage(record, in: themes)
+        var template = Array("/private/tmp/yen-themes-swXXXXXX".utf8CString)
+        let folder = String(cString: try #require(mkdtemp(&template)))
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try stage(record, in: URL(filePath: folder).appending(path: "themes"))
+        // Keep the drawn width and the base64 boundary of the path copied with C.
+        try #require(folder.utf8.count == record.folder.utf8.count && (folder.utf8.count + 1).isMultiple(of: 3))
+        let old = Data((record.folder + "/").utf8).base64EncodedString()
+        let new = Data((folder + "/").utf8).base64EncodedString()
+        let frames = sample.frames.map { $0.replacing(record.folder, with: folder).replacing(old, with: new) }
         let home = try CLIHome([:])
         defer { home.remove() }
         let terminal = try PreviewTerminal(columns: sample.columns, rows: sample.rows)
         let engine = try PreviewTerminal.screen(columns: sample.columns, rows: sample.rows)
-        terminal.start(home, sample.args, ["YEN_RESOURCES_DIR": record.folder])
+        terminal.start(home, sample.args, ["YEN_RESOURCES_DIR": folder])
         var output = try terminal.frame(), errorFrames = 0
-        for (index, (keys, frame)) in zip(sample.steps, sample.frames).enumerated() {
+        for (index, (keys, frame)) in zip(sample.steps, frames).enumerated() {
             engine.write(Array(frame.replacing("␛", with: "\u{1b}").utf8))
             if index == sample.steps.count - 1 {
                 terminal.type(keys)
@@ -100,7 +111,7 @@ struct ThemePreviewTests {
         }
         #expect(errorFrames == (sample.name == "a theme with errors" ? 1 : 0))
         let copies = { (text: String) in text.matches(of: /\]52;c;[A-Za-z0-9+\/=]+/).map { String($0.0) } }
-        #expect(copies(output) == copies(sample.frames.joined()))
+        #expect(copies(output) == copies(frames.joined()))
         for (name, text) in sample.after ?? [:] { #expect(home.text(name) == text, "\(name)") }
     }
 

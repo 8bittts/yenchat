@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CliAnswer } from "./cli-home";
 import { GUIDE_LINK } from "./vt-cli-help";
@@ -133,24 +133,38 @@ const CASES = [
 
 /** The themes, and each case with the bytes that every step sends to the terminal. */
 export async function themePreview(oracle: CliOracle) {
-	// A frame has only the changed cells, so the path must not change with each run. Its files never change.
+	// A previous Swift run may have created the same name with different UTF-8 bytes.
 	const digest = createHash("sha256").update(JSON.stringify(themes));
 	const folder = `/private/tmp/yen-themes-${digest.digest("hex").slice(0, 8)}`;
-	mkdirSync(join(folder, "themes"), { recursive: true });
-	for (const [name, text] of Object.entries(themes)) {
-		const path = join(folder, "themes", name);
-		if (!existsSync(path)) writeFileSync(path, text);
+	const root = mkdtempSync(folder.slice(0, -6));
+	try {
+		return await recordPreview(oracle, folder, root);
+	} finally {
+		rmSync(root, { recursive: true });
 	}
+}
+
+async function recordPreview(oracle: CliOracle, folder: string, root: string) {
+	mkdirSync(join(root, "themes"));
+	for (const [name, text] of Object.entries(themes)) {
+		writeFileSync(join(root, "themes", name), text, { flag: "wx" });
+	}
+	// Preserve the width of the rendered path and replace only full base64 groups in the clipboard.
+	assert(root.length === folder.length && (root.length + 1) % 3 === 0);
+	const stable = (text: string) =>
+		text
+			.replaceAll(root, folder)
+			.replaceAll(btoa(`${root}/`), btoa(`${folder}/`));
 	const inputs = CASES.map(({ name: _, ...input }) => ({
 		...input,
-		env: { YEN_RESOURCES_DIR: folder },
+		env: { YEN_RESOURCES_DIR: root },
 	}));
 	const answers = await oracle.each(inputs);
 	const cases = CASES.map(({ name, args, columns, rows, steps }, i) => {
 		const { out, status, err, after } = answers[i] as CliAnswer;
 		assert.deepEqual({ name, status, err }, { name, status: 0, err: "" });
 		// The escape character needs 6 bytes in JSON, and its symbol 3. The cells after the address keep their place.
-		const [, ...frames] = out
+		const [, ...frames] = stable(out)
 			.replaceAll(ESC, "␛")
 			.replaceAll(GUIDE_LINK.yen, GUIDE_LINK.yen.padEnd(REFERENCE.length))
 			.split(STEP);
@@ -160,9 +174,9 @@ export async function themePreview(oracle: CliOracle) {
 	});
 	// The preview draws the errors from memory that it used again, so another action must name them.
 	const { out } = await oracle.run({
-		args: ["+validate-config", `--config-file=${folder}/themes/${BROKEN}`],
+		args: ["+validate-config", `--config-file=${root}/themes/${BROKEN}`],
 	});
-	const errors = out.trimEnd().split("\n");
+	const errors = stable(out).trimEnd().split("\n");
 	assert.equal(errors.length, 2, out);
 	return { folder, themes, broken: { name: BROKEN, errors }, cases };
 }

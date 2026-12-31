@@ -29,7 +29,6 @@ assert(
 );
 execFileSync("git", ["check-ignore", "-q", parent], { cwd: REPO_ROOT });
 const fixtures = join(REPO_ROOT, "yen-vt/Tests/Reference");
-const fixture = join(fixtures, "text-reference.deflate");
 const mirror = join(REPO_ROOT, "yen-terminal/ghostty");
 mkdirSync(parent, { recursive: true });
 const work = mkdtempSync(join(realpathSync(parent), "text-reference-"));
@@ -102,6 +101,15 @@ const system = execFileSync("sw_vers", ["-buildVersion"], { encoding: "utf8" });
 const lines = `SYSTEM ${system}${referenceLines(build.stderr, groups)}`;
 const glyphs = lines.match(/^G /gm)?.length ?? 0;
 assert(glyphs > groups.length, "The engine drew too few glyphs");
+const osaka = lines.includes(" Osaka\n");
+assert(
+	osaka || lines.includes(" Arial Unicode MS\n"),
+	"Unknown fallback fonts",
+);
+const fixture = join(
+	fixtures,
+	osaka ? "text-reference.deflate" : "text-reference-arial.deflate",
+);
 if (mode === "--write")
 	writeFileSync(fixture, deflateRawSync(lines, { level: 9 }));
 else {
@@ -111,5 +119,5 @@ else {
 	assert(saved === lines, `The fixture differs: compare the files in ${work}`);
 }
 console.log(
-	`${mode === "--write" ? "Wrote" : "Matched"} ${groups.length} groups and ${glyphs} glyphs in ${work}`,
+	`${mode === "--write" ? "Wrote" : "Matched"} ${groups.length} groups and ${glyphs} glyphs for ${fixture} in ${work}`,
 );

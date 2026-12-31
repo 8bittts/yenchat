@@ -254,6 +254,8 @@ It leaves out whole files with the code that goes with the engine: [`EngineCallb
 `tests/798` reads each app source as that build does and refuses a name of the engine.
 [`ProcessStart.swift`](../yen-vt/Sources/YenVT/ProcessStart.swift) then sets the file limit, the language and the ignored `SIGPIPE` of the process, as the engine does at its start.
 Each program in a pane still gets the file limit that the app had before.
+One test compares the raw engine and direct answers.
+The recorder checks that the engine reaches the lower of the hard limit and `kern.maxfilesperproc` before storing `files=maximum`.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 
@@ -302,15 +304,10 @@ The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 2
   Previous on the newest match wraps to the oldest match of a stopped scan, not to the oldest in the scrollback.
 - A resize forgets the chosen match, as in the engine (`resetIfDimensionsChanged` in `src/terminal/search/screen.zig`).
 - Output and changed pages feed the scan after 100 ms at the earliest, and after 10 times the length of the last feed if that is longer.
-- Each frame looks for the matches in view by itself, so the marks are complete whatever the scan has found.
-  The library searches the newest page and the pages in view again for each frame, so a text without a match costs too.
-
-One captured frame of a still pane, in instructions of a debug build, with lines of 43 columns that each hold `fox` once and `o` 4 times:
-
-| Grid     | No search   | No match    | `fox`       | `o`          |
-| -------- | ----------- | ----------- | ----------- | ------------ |
-| 80 × 24  | 0.7 million | 3.7 million | 6.1 million | 10.9 million |
-| 200 × 60 | 1.1 million | 4.6 million | 7.4 million | 12.7 million |
+- The pane finds visible matches independently of the scan, so a stopped scan cannot hide highlights.
+  It keeps the last frame's marks until the search bytes, chosen match or terminal view change.
+  Output, reset, resize, scrolling and scrollback limits invalidate them, even if the visible text looks unchanged.
+  A match can cross a soft wrap outside the frame.
 
 An exact count above the limit is possible without the library's list, by copying the text in parts with its formatter and counting outside the terminal's lock, but no test proves yet that such a count stays right while output arrives and old pages go.
 
@@ -954,8 +951,11 @@ The patch checks in `45` have these counterparts on direct panes.
 `TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
 `yen-vt/Tests/Reference/text-cases.json` holds the texts, fonts, sizes and settings.
 `text-reference.deflate` beside it holds the engine's place and mask for each glyph.
-The fixture needs no mirror, so it stays when the mirror goes.
-After a change to the cases or the engine pin, write it again; `--check` compares a new run with the saved one:
+On a Mac without Osaka Mono, the tests read `text-reference-arial.deflate` for the engine's Arial Unicode MS fallback.
+Both files contain the full set of cases.
+The fixtures need no mirror, so they stay when the mirror goes.
+After changing the cases or the engine pin, run the command on both font configurations.
+Use `--check` to compare a new run with the saved one.
 
 ```sh
 bun scripts/rebuild/136-text-reference.ts .security-audit/<ignored folder> --write

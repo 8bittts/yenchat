@@ -11,7 +11,7 @@ extension Pane {
     }
 
     func reset() {
-        core.perform { ghostty_terminal_reset($0) }
+        core.reset()
         display.request()
     }
 

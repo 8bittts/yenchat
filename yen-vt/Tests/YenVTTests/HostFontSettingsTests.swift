@@ -180,7 +180,7 @@ struct HostFontSettingsTests {
 
     /// The cursor is on the first character of an arrow. The arrow is one glyph over 2 cells when the cursor does not cut it.
     @Test func theCursorCutsALigature() async throws {
-        try await redraws("-> x\u{1B}[H", shows: "-> x", cursor: true,
+        try await redraws("-> x\u{1B}[H", shows: "-> x", with: "cursor-style-blink = false", cursor: true,
                           [("font-shaping-break = no-cursor", [0]), ("font-shaping-break = cursor", [])])
     }
 

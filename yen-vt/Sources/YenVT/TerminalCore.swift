@@ -55,6 +55,8 @@ final class TerminalCore: @unchecked Sendable {
     // Owned by `queue`.
     private let handle: GhosttyTerminal
     private(set) var geometry: Geometry
+    /// A search can span a soft wrap outside the visible rows, so even a write without visible damage counts.
+    private(set) var viewportRevision: UInt64 = 0
     var selectionColors = SelectionColors()
     var cursorColors = CursorColors()
     var paint = PaintSettings()
@@ -132,6 +134,7 @@ final class TerminalCore: @unchecked Sendable {
                 refusedNestedWrites += 1
                 return
             }
+            viewportRevision &+= 1
             writing = true
             passwords.feed(bytes, to: t)
             writing = false
@@ -161,10 +164,18 @@ final class TerminalCore: @unchecked Sendable {
         bytes.withUnsafeBytes { write($0) }
     }
 
+    func reset() {
+        perform { t in
+            viewportRevision &+= 1
+            ghostty_terminal_reset(t)
+        }
+    }
+
     // MARK: Size and scrollback
 
     func resize(_ g: Geometry) throws {
         try perform { t in
+            viewportRevision &+= 1
             try vt(ghostty_terminal_resize(t, g.cols, g.rows, g.cellWidth, g.cellHeight), "terminal_resize")
             geometry = g
             compression.wake()
@@ -175,6 +186,7 @@ final class TerminalCore: @unchecked Sendable {
         /// Only SIZE_MAX removes a limit.
         func size(_ limit: Int?) -> UInt { limit.flatMap { $0 == .max ? nil : UInt(bitPattern: $0) } ?? .max }
         try perform { t in
+            viewportRevision &+= 1
             var bytes = size(limits.maxBytes)
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes),
                    "terminal_set(SCROLLBACK_MAX_BYTES)")
@@ -204,6 +216,7 @@ final class TerminalCore: @unchecked Sendable {
 
     func scrollViewport(_ behavior: GhosttyTerminalScrollViewport) throws {
         try perform { t in
+            viewportRevision &+= 1
             try vt(ghostty_terminal_scroll_viewport(t, behavior), "terminal_scroll_viewport")
             compression.wake()
         }
