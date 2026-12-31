@@ -139,13 +139,23 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     In the [quiet session](16-rebuild.md#quiet-session), stock Ghostty reached the first prompt sooner and used less memory for one pane.
     Compare shell startup and session setup separately for Bash and Zsh.
     Trace idle CPU with one tab and five tabs, including wakeups with one tab.
+    Focus increased CPU use in the isolated direct host.
+    With one pane focused, the direct host had fewer interrupt wakeups than the engine.
+    With one tab in the app, it had more.
+    Separate timer scheduling from work that only the windowed app does, keeping password detection active.
     Use a separate test with sessions off on both sides to recheck the small difference in the `83` send-key proxy.
     Keep the app and session processes separate when comparing memory at ten panes.
   - [ ] Slice 9: profile bulk output in the direct pane with sessions off.
     Use the compact print in `83` through the cursor reply at the stock size of 120 by 36 cells.
     In the instrumented `142` probe, bulk output averaged about 1 KiB per read.
     Reading again immediately rarely combined deliveries and increased the instrumented instruction count for small writes.
-    Measure the work between dispatch queues and the cost of waking the reader.
+    In a private probe, synchronous delivery reduced instructions and context switches but made the reader wait for parsing.
+    The ranges for process interrupt wakeups overlapped.
+    Isolate the cost of waking the reader.
+    Waiting for 4 KiB or a timer raised the 95th percentile of reply time for 3 KiB bursts.
+    Bulk throughput ranges overlapped.
+    Try batching only bytes already available, keeping the reader independent of a slow parser.
+    Require a prompt reply below the batch limit and the complete tail at exit.
     Repeat `83` with sessions on and keep the session process separate in CPU and memory comparisons.
   - [ ] Slice 9: lay out a full frame of changed rows with no more CPU than the engine.
     Compare CPU time per change for `update-words` and `update-mixed` against the engine on the same quiet Mac.
@@ -162,11 +172,15 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
     At 2×, the common Display P3 comparison leaves only emoji and U+0378 above two steps.
     At 1×, check the whole page against the same reference.
-    At both scales, check ink outside the cell and selection across styled, inverse and wide cells.
-    Repeat the block cursor on emoji, mixed direction and SGR 5 checks at 1×.
-    Check text under SGR 5 across blink intervals at both scales.
-  - [ ] Slice 9: change font size, styles, families and a selection color in a running pane, also during synchronized output, and check the grid, the shell size and the restored colors.
-    Compare equal view sizes and account for the last marker cell at 11 points in Menlo.
+    At both scales, compare ink outside the cell and selection across styled, inverse and wide cells with stock Ghostty.
+    At 2×, Select All matched explicit colors inside those cells in both YEN backends.
+    Check partial selection boundaries and clearing separately.
+    At 1×, repeat the block cursor on emoji, mixed direction and SGR 5 checks, including the [blink control](16-rebuild.md#text-against-stock-ghostty).
+  - [ ] Slice 9: repeat font size, style and family changes during synchronized output.
+    Check the grid, shell size, restored text and restored selection colors in equally sized views.
+    At 2×, Menlo at 11 points filled the last cell of the 144 by 40 grid in both panes after the shell reported that size.
+    The initial windows differed by four points in each dimension.
+    Check the [reload differences](16-rebuild.md#text-against-stock-ghostty) at 1×.
 - [ ] **Decide after slice 9 by the measurements.**
   Continue without a stop when the text matches stock Ghostty, apart from recorded differences, and each speed range overlaps the range of stock Ghostty or beats it.
   Report the numbers to the operator in both cases.
@@ -176,7 +190,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
     Check the engine separately for repeated reports on reload before using it as a reference.
-  - [ ] Slice 9: in a running pane, check palette removal, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
   - [ ] Slice 9: hold Command+Up in a running pane, change focus and release the keys in both orders.

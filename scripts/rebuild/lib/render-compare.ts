@@ -42,7 +42,7 @@ const image = (keys: string, data: string) =>
 
 const WORDS = "Sphinx of black quartz, judge my vow 0123456789";
 
-/** Every style the engine draws. Blinking text is left out: it changes with time. */
+/** SGR 5 needs a blinking cursor as a control in a separate sequence of captures. */
 const LINES: Line[] = [
 	{ section: "ascii", text: range(0x20, 95) },
 	{ section: "ascii", text: `${range(0xa1, 95)}` },

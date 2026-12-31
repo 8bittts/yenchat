@@ -1782,6 +1782,29 @@ With only echo off, Ghostty treats canonical input as a password prompt and draw
 The reference runs again unchanged and must be equal; another font size and a run without ligatures must differ.
 It opens 5 windows in turn, sends no key, and needs an unlocked screen and the screen recording permission of the terminal that runs it.
 
+Check SGR 5 separately at each display scale.
+Print the same word twice on one row, once plain and once with SGR 5.
+Show a blinking block cursor over a blank cell beside the words.
+Capture that window at varying intervals across several cycles.
+Require the cursor cell to alternate between its fill and the original background.
+Compare both words in every capture to the plain reference at the same scale.
+Reject a frozen cursor or a single frame of missing text.
+
+For a reload comparison, let the shell report its grid after the window opens before printing the corner markers.
+Use the same view dimensions and backing scale for both panes.
+Compare the last marker with the last cell of the reported grid.
+The bundled engine has two behaviors that affect this comparison.
+
+- Keep other font settings fixed and toggle `font-style-bold` between the default and `false`.
+  The engine can reuse the previous font grid.
+  The cache key uses the same unnamed descriptor for the default and `false`.
+  Check both reload orders and change the font size before returning to the original size.
+  A direct pane uses the regular face as soon as bold is disabled.
+- A selection color reload can end synchronized output in the engine.
+  The engine queues a resize, which clears mode 2026 even when the grid stays the same.
+  Check the mode before and after reload, then release it explicitly before the one-second timeout.
+  A direct pane keeps the captured selection colors until release.
+
 `DirectFrameTests` compares the same page without the screen, with YEN's engine as the reference.
 The patch plan of that engine changes no font code and no shader, and in the renderer only what happens to a background image that does not decode.
 With `window-colorspace = display-p3` every cell is equal within 2 steps of 255, but for these two:
