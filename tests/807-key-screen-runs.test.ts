@@ -12,6 +12,7 @@ import {
 	confirmObserver,
 	controlOf,
 	keyConfig,
+	keyTrials,
 	keyValuesOf,
 	order,
 	type ScreenReceipt,
@@ -59,6 +60,38 @@ describe("the order of the runs", () => {
 		expect(own).toEqual(Array.from({ length: 10 }, (_, i) => i % 2 === 1));
 		expect(runs.filter((r) => r.delayed && r.side !== 0)).toEqual([]);
 	});
+});
+
+test("the four first launches finish before any keyboard sample counts", () => {
+	const runs = keyTrials(5, 3, false);
+	const reported = runs.filter((run) => run.reported);
+	expect(reported).toHaveLength(20);
+	expect(
+		reported.map(({ round, side, delayed }) => ({ round, side, delayed })),
+	).toEqual(order(5, 3));
+	expect(reported.every((run) => run.keys === 150)).toBe(true);
+	expect(runs).toHaveLength(24);
+	expect(
+		runs
+			.slice(0, 4)
+			.map(({ side, delayed, keys, reported }) => [
+				side,
+				delayed,
+				keys,
+				reported,
+			]),
+	).toEqual([
+		[0, false, 10, false],
+		[0, true, 10, false],
+		[1, false, 10, false],
+		[2, false, 10, false],
+	]);
+});
+
+test("smoke still takes only ten answers per side and delay control", () => {
+	const runs = keyTrials(1, 3, true);
+	expect(runs).toHaveLength(4);
+	expect(runs.every((run) => run.reported && run.keys === 10)).toBe(true);
 });
 
 describe("trial IDs", () => {

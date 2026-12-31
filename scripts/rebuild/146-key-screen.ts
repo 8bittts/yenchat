@@ -56,11 +56,10 @@ import {
 	type ControlRun,
 	confirmObserver,
 	controlOf,
-	KEYS,
 	type KeyRun,
 	keyConfig,
+	keyTrials,
 	keyValuesOf,
-	order,
 	type ScreenReceipt,
 	targetScript,
 	trialIds,
@@ -86,7 +85,6 @@ import { variantsFor } from "./lib/runtime-workload";
 const SCRIPT = "scripts/rebuild/146-key-screen.ts";
 /** 150 keys take about half a minute; a missing answer ends the tool sooner. */
 const RUN_LIMIT_MS = 120_000;
-const SMOKE_KEYS = 10;
 
 function buildTool(work: string): string {
 	const tool = join(work, "key-latency");
@@ -228,15 +226,14 @@ async function allRuns(
 	mac: QuietReading,
 	subjects: Measured[],
 ): Promise<{ delayed: MeasuredRun[]; control: ControlRun[] }> {
-	const runs = order(opts.runs, subjects.length);
+	const runs = keyTrials(opts.runs, subjects.length, opts.smoke);
 	const trials = trialIds(ledger(), runs.length);
-	const keys = opts.smoke ? SMOKE_KEYS : KEYS;
 	const delayed: MeasuredRun[] = [];
 	const control: ControlRun[] = [];
 	for (const [i, run] of runs.entries()) {
 		const subject = subjects[run.side] as Measured;
 		const delay = run.delayed ? Math.round(1e6 / mac.hz) : 0;
-		const plan = { tool, keys, delay, trial: trials[i] as number };
+		const plan = { tool, keys: run.keys, delay, trial: trials[i] as number };
 		const kept = run.side === 0 ? control : [];
 		const r = await measured(opts, subject.ctx, run, plan, kept);
 		(run.delayed ? delayed : subject.runs).push(r);

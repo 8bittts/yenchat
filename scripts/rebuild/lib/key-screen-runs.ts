@@ -40,6 +40,14 @@ export function order(rounds: number, sides: number): KeyRun[] {
 	).flat();
 }
 
+export function keyTrials(rounds: number, sides: number, smoke: boolean) {
+	return order(rounds, sides).map((run) => ({
+		...run,
+		keys: smoke ? 10 : KEYS,
+		reported: true,
+	}));
+}
+
 const SERIALS = 4096;
 
 // Reserve the next file before reading the counter. Its rename publishes the
