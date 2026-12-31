@@ -133,15 +133,19 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     5. A collapsed split returns with its last frame during synchronized output, and a hidden tab returns without a black or blank frame, also after Mission Control or a window preview shows it.
     6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
-    In the [quiet session](16-rebuild.md#quiet-session), stock Ghostty reached the first prompt sooner and used less memory for one pane.
-    Compare shell startup and session setup separately for Bash and Zsh.
-    Trace idle CPU with one tab and five tabs, including wakeups with one tab.
-    Focus increased CPU use in the isolated direct host.
-    With one pane focused, the direct host had fewer interrupt wakeups than the engine.
-    With one tab in the app, it had more.
-    Separate timer scheduling from work that only the windowed app does, keeping password detection active.
-    Use a separate test with sessions off on both sides to recheck the small difference in the `83` send-key proxy.
+    In a follow-up to the [quiet session](16-rebuild.md#quiet-session), the direct pane reached the first Zsh prompt later with sessions enabled.
+    With sessions off, the first Bash prompt overlapped stock Ghostty, but the first Zsh prompt still came later.
+    With sessions off, median time to a prompt in a new split was longer than stock for both shells.
+    Trace the time from opening a pane to starting the shell separately from the time to its prompt.
+    With sessions off, the send-key proxy ranges overlapped for both backends and stock.
+    With sessions off, the direct app used less memory than stock before bulk output and more after the print and keys.
+    The direct grid was 117 by 35 cells and stock was 120 by 36.
+    Repeat the comparison at the same grid size.
+    Account for retained pages and renderer allocations before changing the cache.
     Keep the app and session processes separate when comparing memory at ten panes.
+    Trace idle CPU and wakeups with one tab and five tabs, keeping password detection active.
+    In the isolated focused host, the repeating timer polled more often, used fewer instructions and recorded more interrupt wakeups.
+    Match the polling interval after each check and isolate work that only the windowed app does.
   - [ ] Slice 9: profile bulk output in the direct pane with sessions off.
     Use the compact print in `83` through the cursor reply at the stock size of 120 by 36 cells.
     In the instrumented `142` probe, bulk output averaged about 1 KiB per read.
@@ -158,7 +162,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Compare CPU time per change for `update-words` and `update-mixed` against the engine on the same quiet Mac.
     Most ordinary runs are new, while mixed text often needs a run that the cache has evicted.
     Creating the CoreText typesetter accounts for most of the time on a direct cache miss.
-    Compare call counts, run lengths and font features with the engine on the same input.
+    Both paths used similar run lengths and font features.
+    For 200 distinct mixed-text updates, the two paths’ typesetter call counts overlapped.
+    Profile row splitting, shaping, tile lookup and object release across all renderer threads.
+    Verify the sequence of distinct images so a missed update cannot look like less work.
     Check retained memory before changing the cache.
     Keep the frame controls and the text and pixel expectations unchanged.
 
