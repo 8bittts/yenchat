@@ -1084,6 +1084,9 @@ All panes that show a file share one texture, and a picture above 16384 pixels o
 The existing Metal renderer reads internal Zig terminal state, including page storage, image placement and viewport flags.
 The public [render state](https://lib.ghostty.org/vt/) supplies data for a renderer.
 Do not cast an opaque VT handle to a private Zig type or maintain a second terminal parser to drive the display.
+Use `PageAllocator` for the terminal so unused pages from large images return to the system after activity settles.
+The [allocator comparison](#quiet-session) measures how much memory the process retains after deletion.
+The Swift copy of the pixels uses its own pages in either case.
 For Kitty images, copy borrowed bytes on the terminal queue after checking the generation.
 Save any uncached bytes when synchronized output starts, before a new transmission can replace the frozen image.
 Convert the owned copy to RGBA off that queue so the parser can keep draining output.
@@ -1535,7 +1538,8 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
   When output has a frame in flight or has just finished one, `RenderWorker` waits for the display link before the next capture.
   `MetalPaneOutput` then waits for an available drawable before encoding the frame.
   A print can therefore finish parsing well before its last frame, even when a single key has no such wait.
-  Use the key-to-screen comparison to decide whether to change pacing.
+  Keep this pacing while the [key-to-screen](09-quality.md#key-to-screen) range overlaps or beats both the bundled engine and stock Ghostty.
+  If it falls behind, measure a trial build in its own session before changing the rule.
 - `small-write` is the cost of each write of 64 bytes while 40,000 of them arrive without a break.
 - `memory-hidden-pane-mib` is read 30 seconds or more after the panes went out of sight.
 - `--engine <folder>` measures another engine library, such as one built from the 1.313 sources; the run file names its digest.
@@ -1580,7 +1584,8 @@ caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <Y
 - During every part it stops at once when the screen locks, the display goes dark, the Mac sleeps, or somebody uses the keyboard or the pointer 30 seconds after "You can leave now".
   So no window comes to the front of a person who is back; `lib/quiet-watch.ts` owns this watch, and the ended part cleans up first.
 - It reads the refresh rate, names it, and stops when the display's mode changes between two parts. The operator sets 60 Hz and puts the rate back.
-- Every part uses the engine of this repository. `--old-engine <folder>` adds a last part of about 60 minutes against another one, such as the engine of 1.313.
+- Every part uses the engine of this repository. `--old-engine <folder>` adds another full renderer comparison, for example against the engine of 1.313.
+  Reserve up to 90 minutes for each renderer comparison on an eight-core Mac, even if the runner estimates less.
 - A part counts only with its receipt, complete result files, no `ABSENT` line and no failed control.
   The key comparison also needs a positive result for the one-frame delay.
   The runner waits for a fresh screen reading after each host check, both before starting a part and before saving its result.
@@ -1593,8 +1598,12 @@ For the person at the Mac:
 
 1. Plug in the power cable and disconnect other displays. Quit agents, simulators, virtual machines and Ghostty.
 2. Choose 60 Hz in System Settings > Displays, and turn on Do Not Disturb. A message over a window ends that part.
-3. Paste the command, and click Allow if macOS asks whether the terminal may control an app. Wait until it says "You can leave now", after about 10 minutes.
-4. Leave the Mac alone for about 2 hours, unlocked and with the lid open. Windows open and close by themselves.
+3. Paste the command and click Allow if macOS asks whether the terminal may control an app.
+   After each click, return the pointer to blank desktop, clear of windows and screen edges.
+   Wait until the runner says "You can leave now".
+   This can take about 10 minutes on a full run or happen immediately when resuming a part without windows.
+4. Allow about 2½ hours for the four parts, plus setup and any retries.
+   Leave the Mac alone, unlocked and with the lid open. Windows open and close by themselves.
 5. At the end it says "Finished", or what stopped it. Set the refresh rate back.
 
 To get the Mac back, use it: the session stops within seconds and says "Stopped". One part at most is lost.
@@ -1768,6 +1777,8 @@ Keep its `RAN|published-rows` receipt with the release evidence.
 `129` compares the text of the verify copy with the text of Ghostty at the engine pin, for `IAC-renderer-text`.
 Both apps get the same config and print the same page, and each cell must be equal.
 The page holds text, colors and 5 images.
+For a separate block cursor check, turn off both echo and canonical input before showing the cursor.
+With only echo off, Ghostty treats canonical input as a password prompt and draws a lock instead.
 The reference runs again unchanged and must be equal; another font size and a run without ligatures must differ.
 It opens 5 windows in turn, sends no key, and needs an unlocked screen and the screen recording permission of the terminal that runs it.
 

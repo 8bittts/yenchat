@@ -135,33 +135,36 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
     5. A collapsed split returns with its last frame during synchronized output, and a hidden tab returns without a black or blank frame, also after Mission Control or a window preview shows it.
     6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
-  - [ ] Slice 9: validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay, in the [quiet session](16-rebuild.md#quiet-session).
-    The operator sets the display to 60 Hz for the session and puts it back.
-    Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
-    Keep the original untagged records separate from the new comparison.
-  - [ ] Slice 9: on a quiet Mac, find out if a person gains from a pane that asks for a display refresh only when it wants another frame within one refresh.
-    Use the key-to-screen results of the [quiet session](16-rebuild.md#quiet-session) to decide whether to change [frame pacing](16-rebuild.md#acceptance-budgets).
-    Keep the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it when the range of the direct pane overlaps or beats both others; otherwise a trial build gets its own short session.
-    One changed row 120 times a second costs 1.49 million instructions for each update against 1.33 in the engine; at 25 updates a second both cost 2.8.
-    The rest is the display link, which the engine does not start here, and the pane's Metal layer; a trial of the change took about 0.1 million off.
-  - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory, also with hidden tabs, for stock Ghostty, an engine pane and the direct pane in one [quiet session](16-rebuild.md#quiet-session).
-    The session also measures the last write, small PTY writes, and the time of a frame, a picture and a shader, which were compared only by instructions.
-    Rehearse `83 --engine-panes` with hidden tabs and `146` on screen before the full session.
-  - [ ] Slice 9: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
-    The time on a quiet Mac decides it (`update-words` and `update-mixed` in the comparison above), because instructions do not settle it any more.
-    A screen of ordinary words, each row new, costs 30.6 million instructions for an update against 30.0 in the engine, and mixed text 57.7 against 56.0.
-    25.4 of the 30.6 are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps.
-    Rows of one repeated character cost 4.0 against 5.6.
-
-  - [ ] Slice 9: in the running verify copy, close the neighboring pane immediately after a split and again after a short delay.
-    Type into the new pane and check that it keeps the keys.
+  - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
+    In the [quiet session](16-rebuild.md#quiet-session), stock Ghostty reached the first prompt sooner and used less memory for one pane.
+    Compare shell startup and session setup separately for Bash and Zsh.
+    Trace idle CPU with one tab and five tabs, including wakeups with one tab.
+    Use a separate test with sessions off on both sides to recheck the small difference in the `83` send-key proxy.
+    Keep the app and session processes separate when comparing memory at ten panes.
+  - [ ] Slice 9: profile bulk output in the direct pane with sessions off.
+    Use the compact print in `83` through the cursor reply at the stock size of 120 by 36 cells.
+    In the instrumented `142` probe, bulk output averaged about 1 KiB per read.
+    Reading again immediately rarely combined deliveries and increased the instrumented instruction count for small writes.
+    Measure the work between dispatch queues and the cost of waking the reader.
+    Repeat `83` with sessions on and keep the session process separate in CPU and memory comparisons.
+  - [ ] Slice 9: lay out a full frame of changed rows with no more CPU than the engine.
+    Compare CPU time per change for `update-words` and `update-mixed` against the engine on the same quiet Mac.
+    Most ordinary runs are new, while mixed text often needs a run that the cache has evicted.
+    Creating the CoreText typesetter accounts for most of the time on a direct cache miss.
+    Compare call counts, run lengths and font features with the engine on the same input.
+    Check retained memory before changing the cache.
+    Keep the frame controls and the text and pixel expectations unchanged.
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
     The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
-    Include ink outside the cell, selection across styled, inverse and wide cells, a block cursor on emoji, mixed direction, and text under SGR 5.
+    At 2×, the common Display P3 comparison leaves only emoji and U+0378 above two steps.
+    At 1×, check the whole page against the same reference.
+    At both scales, check ink outside the cell and selection across styled, inverse and wide cells.
+    Repeat the block cursor on emoji, mixed direction and SGR 5 checks at 1×.
+    Check text under SGR 5 across blink intervals at both scales.
   - [ ] Slice 9: change font size, styles, families and a selection color in a running pane, also during synchronized output, and check the grid, the shell size and the restored colors.
     Compare equal view sizes and account for the last marker cell at 11 points in Menlo.
 - [ ] **Decide after slice 9 by the measurements.**
@@ -173,7 +176,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
     Check the engine separately for repeated reports on reload before using it as a reference.
-  - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
+  - [ ] Slice 9: in a running pane, check palette removal, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
   - [ ] Slice 9: hold Command+Up in a running pane, change focus and release the keys in both orders.
@@ -197,10 +200,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
-  - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
-    It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
-    Run the allocator comparison in the [quiet session](16-rebuild.md#quiet-session).
-  - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
@@ -289,6 +288,8 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
   Each fault below was seen in a run and needs its fix on `rebuild`:
   - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
   - [ ] The time to read key bindings grows with the square of their number, so a theme with thousands of them holds the launch.
+  - [ ] Restore the lock cursor at a password prompt.
+    Compare canonical input with echo off against a noncanonical control with echo off.
 
   Each of these comes from reading only; write a failing test first, or drop it:
   - [ ] An image placement of extreme size, a pane wider than 16384 pixels, a line style at a tiny font size, or an extreme number in a key sequence of a `+action` ends the app or stops its drawing.
@@ -296,7 +297,7 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
   - [ ] A `+action` ends with 0 when its output cannot be written.
   - [ ] `+edit-config` leaves some characters of the folder name to the shell.
   - [ ] Two hosts that are added to the SSH cache at once lose one of them.
-  - [ ] A pointer over a link in a prompt colors the padding, an inverse full block has another color than in the engine, and the cursor shows no lock at a password prompt.
+  - [ ] A pointer over a link in a prompt colors the padding, and an inverse full block has another color than in the engine.
 - [ ] After phase 9, **finish the second, independent audit of `2.000`**: fresh reviewers read every change made since the first audit, the whole new backend included, and each finding closes before the build.
   A reviewer reads only code that it did not write.
   Check [the agreed removals](00-foundation.md#decisions) against `tests/fixtures/removed-names.ts` and the final bundle.
