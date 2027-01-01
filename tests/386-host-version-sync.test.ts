@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
 	cpSync,
 	mkdirSync,
@@ -26,6 +26,34 @@ function put(dir: string, rel: string, text: string): void {
 	writeFileSync(join(dir, rel), text);
 }
 
+const TARGETS = ["YEN", "YENTests"];
+const CONFIGURATIONS = ["Debug", "Release", "ReleaseLocal"];
+const PAIRS = TARGETS.length * CONFIGURATIONS.length;
+
+function projectAt(marketing: string, build: string) {
+	return read(root, HOST_PROJECT)
+		.replace(
+			/^\t+MARKETING_VERSION = \d+\.\d+;$/gm,
+			`\t\t\t\tMARKETING_VERSION = ${marketing};`,
+		)
+		.replace(
+			/^\t+CURRENT_PROJECT_VERSION = \d+;$/gm,
+			`\t\t\t\tCURRENT_PROJECT_VERSION = ${build};`,
+		);
+}
+
+function modelAt(marketing: string, build: string) {
+	return read(root, MODEL)
+		.replace(
+			/^\t+"MARKETING_VERSION": "\d+\.\d+",$/gm,
+			`\t\t\t\t"MARKETING_VERSION": "${marketing}",`,
+		)
+		.replace(
+			/^\t+"CURRENT_PROJECT_VERSION": "\d+",$/gm,
+			`\t\t\t\t"CURRENT_PROJECT_VERSION": "${build}",`,
+		);
+}
+
 /** A tree with the sync script, its libraries, the host project and its model, at 1.313. */
 function tree(version: string, omit: string[] = []): string {
 	const dir = mkdtempSync(join(tmpdir(), "yen-386-"));
@@ -42,10 +70,8 @@ function tree(version: string, omit: string[] = []): string {
 	const files: Record<string, string> = {
 		"public/stable/version.json": `{\n  "version": "${version}",\n  "url": "https://example.invalid/yen-1313.dmg",\n  "sha256": "x"\n}\n`,
 		"package.json": '{\n  "name": "x",\n  "version": "1.313"\n}\n',
-		[HOST_PROJECT]:
-			"\t\t\t\tCURRENT_PROJECT_VERSION = 1313;\n\t\t\t\tMARKETING_VERSION = 1.313;\n\t\t\t\tCURRENT_PROJECT_VERSION = 1313;\n\t\t\t\tMARKETING_VERSION = 1.313;\n\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 27.0;\n",
-		[MODEL]:
-			'{\n\t"settings": {\n\t\t"YEN": {\n\t\t\t"Debug": {\n\t\t\t\t"CURRENT_PROJECT_VERSION": "1313",\n\t\t\t\t"MACOSX_DEPLOYMENT_TARGET": "27.0",\n\t\t\t\t"MARKETING_VERSION": "1.313"\n\t\t\t},\n\t\t\t"Release": {\n\t\t\t\t"CURRENT_PROJECT_VERSION": "1313",\n\t\t\t\t"MARKETING_VERSION": "1.313"\n\t\t\t}\n\t\t}\n\t}\n}\n',
+		[HOST_PROJECT]: projectAt("1.313", "1313"),
+		[MODEL]: modelAt("1.313", "1313"),
 	};
 	for (const [rel, text] of Object.entries(files))
 		if (!omit.includes(rel)) put(dir, rel, text);
@@ -76,29 +102,103 @@ function sync(dir: string, optOut = false) {
 
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), "utf8");
 
+function removeFields(
+	dir: string,
+	target: string,
+	field: string,
+	count: number,
+) {
+	const prefix = target === MODEL ? `"${field}":` : `${field} =`;
+	let removed = 0;
+	const kept = read(dir, target)
+		.split("\n")
+		.filter((line) => {
+			if (removed === count || !line.trimStart().startsWith(prefix))
+				return true;
+			removed++;
+			return false;
+		});
+	expect(removed).toBe(count);
+	put(dir, target, kept.join("\n"));
+}
+
+function expectInvalidVersions(dir: string) {
+	const project = execFileSync(
+		"/usr/bin/plutil",
+		["-convert", "json", "-o", "-", join(dir, HOST_PROJECT)],
+		{ encoding: "utf8" },
+	);
+	expect(JSON.parse(project).objects).toBeDefined();
+	expect(JSON.parse(read(dir, MODEL)).settings.YEN).toBeDefined();
+	const r = sync(dir);
+	expect(r.status, r.out).toBe(1);
+	expect(r.out).toContain("a version field of the tracked host was not set");
+}
+
 describe("02-sync-versions writes the tracked host's version from version.json", () => {
 	test("a 2.000 version.json sets every host version field to 2.000 and 2000, and stays as it is", () => {
 		const dir = tree("2.000");
 		const release = read(dir, "public/stable/version.json");
+		expect(
+			read(dir, HOST_PROJECT).match(/CURRENT_PROJECT_VERSION = 1313;/g),
+		).toHaveLength(PAIRS);
+		expect(
+			read(dir, HOST_PROJECT).match(/MARKETING_VERSION = 1\.313;/g),
+		).toHaveLength(PAIRS);
+		expect(
+			read(dir, MODEL).match(/"CURRENT_PROJECT_VERSION": "1313"/g),
+		).toHaveLength(PAIRS);
+		expect(
+			read(dir, MODEL).match(/"MARKETING_VERSION": "1\.313"/g),
+		).toHaveLength(PAIRS);
 		const r = sync(dir);
 		expect(r.status, r.out).toBe(0);
 		const project = read(dir, HOST_PROJECT);
-		expect(project.match(/MARKETING_VERSION = 2\.000;/g)?.length).toBe(2);
-		expect(project.match(/CURRENT_PROJECT_VERSION = 2000;/g)?.length).toBe(2);
+		expect(project.match(/MARKETING_VERSION = 2\.000;/g)).toHaveLength(PAIRS);
+		expect(project.match(/CURRENT_PROJECT_VERSION = 2000;/g)).toHaveLength(
+			PAIRS,
+		);
 		expect(project).toContain("MACOSX_DEPLOYMENT_TARGET = 27.0;");
+		expect(project).toBe(projectAt("2.000", "2000"));
+		expect(read(dir, MODEL)).toBe(modelAt("2.000", "2000"));
 		const model = JSON.parse(read(dir, MODEL));
-		expect(model.settings.YEN.Debug).toEqual({
-			CURRENT_PROJECT_VERSION: "2000",
-			MACOSX_DEPLOYMENT_TARGET: "27.0",
-			MARKETING_VERSION: "2.000",
-		});
-		expect(model.settings.YEN.Release).toEqual({
-			CURRENT_PROJECT_VERSION: "2000",
-			MARKETING_VERSION: "2.000",
-		});
+		for (const target of TARGETS)
+			for (const config of CONFIGURATIONS)
+				expect(model.settings[target][config]).toMatchObject({
+					CURRENT_PROJECT_VERSION: "2000",
+					MACOSX_DEPLOYMENT_TARGET: "27.0",
+					MARKETING_VERSION: "2.000",
+				});
 		expect(read(dir, MODEL)).toContain('\t\t\t\t"MARKETING_VERSION": "2.000"');
 		expect(r.out).toContain("RAN|file-sync|");
 		expect(read(dir, "public/stable/version.json")).toBe(release);
+	});
+
+	for (const target of [MODEL, HOST_PROJECT]) {
+		for (const field of ["MARKETING_VERSION", "CURRENT_PROJECT_VERSION"]) {
+			for (const count of [1, PAIRS]) {
+				test(`rejects ${target} missing ${field} in ${count} of ${PAIRS} configurations`, () => {
+					const dir = tree("2.000");
+					removeFields(dir, target, field, count);
+					expectInvalidVersions(dir);
+				});
+			}
+		}
+	}
+
+	test("rejects a build number moved from a target to project settings despite the same count", () => {
+		const dir = tree("2.000");
+		const model = JSON.parse(read(dir, MODEL));
+		const debug = model.settings.YEN.Debug;
+		expect(debug.CURRENT_PROJECT_VERSION).toBe("1313");
+		model.settings.project.Debug.CURRENT_PROJECT_VERSION =
+			debug.CURRENT_PROJECT_VERSION;
+		debug.CURRENT_PROJECT_VERSION = undefined;
+		put(dir, MODEL, `${JSON.stringify(model, null, "\t")}\n`);
+		expect(
+			read(dir, MODEL).match(/"CURRENT_PROJECT_VERSION": "1313"/g),
+		).toHaveLength(PAIRS);
+		expectInvalidVersions(dir);
 	});
 
 	test("a missing host project or model fails, with or without the generated-tree opt-out", () => {
@@ -123,13 +223,14 @@ describe("the build's second phase", () => {
 			cpSync(join(root, "scripts/lib", rel), join(dir, "scripts/lib", rel));
 		for (const rel of declarations) if (rel !== omit) put(dir, rel, "{}\n");
 		if (unversioned) {
-			put(dir, HOST_PROJECT, "MACOSX_DEPLOYMENT_TARGET = 27.0;\n");
+			removeFields(dir, HOST_PROJECT, "MARKETING_VERSION", PAIRS);
+			removeFields(dir, HOST_PROJECT, "CURRENT_PROJECT_VERSION", PAIRS);
 		} else if (omit !== HOST_PROJECT) {
-			const stale = read(dir, HOST_PROJECT)
-				.replaceAll("1.313", "1.300")
-				.replaceAll("1313", "1300");
-			expect(stale.match(/MARKETING_VERSION = 1\.300;/g)).toHaveLength(2);
-			expect(stale.match(/CURRENT_PROJECT_VERSION = 1300;/g)).toHaveLength(2);
+			const stale = projectAt("1.300", "1300");
+			expect(stale.match(/MARKETING_VERSION = 1\.300;/g)).toHaveLength(PAIRS);
+			expect(stale.match(/CURRENT_PROJECT_VERSION = 1300;/g)).toHaveLength(
+				PAIRS,
+			);
 			put(dir, HOST_PROJECT, stale);
 		}
 		const r = spawnSync(
@@ -155,8 +256,10 @@ printf 'NEXT_PHASE %s %s\\n' "$VERSION" "$VERSION_SEMVER"`,
 	function expectSynced(dir: string) {
 		const project = read(dir, HOST_PROJECT);
 		expect(project).not.toContain("1.300");
-		expect(project.match(/MARKETING_VERSION = 1\.313;/g)).toHaveLength(2);
-		expect(project.match(/CURRENT_PROJECT_VERSION = 1313;/g)).toHaveLength(2);
+		expect(project.match(/MARKETING_VERSION = 1\.313;/g)).toHaveLength(PAIRS);
+		expect(project.match(/CURRENT_PROJECT_VERSION = 1313;/g)).toHaveLength(
+			PAIRS,
+		);
 	}
 
 	test("syncs a host project that alone has another version before refusing a missing engine", () => {
@@ -208,8 +311,8 @@ describe("the committed tree has one version", () => {
 		const project = read(root, HOST_PROJECT);
 		const marketing = [...project.matchAll(/MARKETING_VERSION = ([^;]+);/g)];
 		const builds = [...project.matchAll(/CURRENT_PROJECT_VERSION = ([^;]+);/g)];
-		expect(marketing.length).toBeGreaterThan(0);
-		expect(builds.length).toBeGreaterThan(0);
+		expect(marketing).toHaveLength(PAIRS);
+		expect(builds).toHaveLength(PAIRS);
 		expect(new Set(marketing.map((m) => m[1]))).toEqual(new Set([version]));
 		expect(new Set(builds.map((m) => m[1]))).toEqual(new Set([build]));
 		const model = read(root, MODEL);
@@ -220,6 +323,7 @@ describe("the committed tree has one version", () => {
 			...model.matchAll(/"CURRENT_PROJECT_VERSION": "([^"]+)"/g),
 		].map((m) => m[1]);
 		expect(modelVersions.length).toBe(marketing.length);
+		expect(modelBuilds.length).toBe(builds.length);
 		expect(new Set(modelVersions)).toEqual(new Set([version]));
 		expect(new Set(modelBuilds)).toEqual(new Set([build]));
 		expect(JSON.parse(read(root, "package.json")).version).toBe(version);
