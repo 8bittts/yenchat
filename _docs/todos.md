@@ -251,7 +251,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Keep the sections that `ToolLibraries.txt` references for Highway, simdutf, uucode and Wuffs, and the shader notices for glslang and SPIRV-Cross.
     Read the two additional uucode licenses from the full archive pinned by the signed source, because the VT dependency archive omits them.
     Verify the Zig package hash and the full archive digest before using those files.
-    Move the Elvish and Nushell data path patches used by `app-share.ts` before deleting `scripts/lib/engine-prep`, and update their paths in `yen-app/share.json` and test `792`.
+    Move the Elvish and Nushell data path patches used by `app-share.ts` before deleting `scripts/lib/engine-prep`, and update their paths in `yen-app/share.json`.
+    Run tests `713` and `792` against the relocated sources and both complete shell loaders.
     Then `08` must pass on an app without the engine: `notice-pins` is the only gate that refuses it.
     Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
@@ -299,8 +300,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Slice 11: require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
-  - Rewrite tests `45`, `163`, `267`, `457` and `713`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
-  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `755`, `761`, `790` and `792`.
+  - Rewrite tests `45`, `163`, `267` and `457`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
+  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `755`, `761` and `790`.
     `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
   - Remove its paths from these tests, which pass without it: `153`, `211`, `231`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641`, `702`, `740` and `794`.
   - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
@@ -319,6 +320,9 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
 - [ ] Slice 12: read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
   A first read has begun, because this code stays when the engine goes; the lines of phase 9 are read again afterward.
   Each fault below was seen in a run and needs its fix on `rebuild`:
+  - [ ] Return a failure when a command cannot write its output.
+    In the verification copy, `+version` returned 0 with a read-only output descriptor.
+    Keep silent successes and pager behavior intact.
   - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
   - [ ] The time to read key bindings grows with the square of their number, so a theme with thousands of them holds the launch.
   - [ ] Restore the lock cursor at a password prompt.
@@ -327,7 +331,6 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
   Each of these comes from reading only; write a failing test first, or drop it:
   - [ ] An image placement of extreme size, a pane wider than 16384 pixels, a line style at a tiny font size, or an extreme number in a key sequence of a `+action` ends the app or stops its drawing.
   - [ ] A flood of bells, titles or folder reports fills the main queue without a limit.
-  - [ ] A `+action` ends with 0 when its output cannot be written.
   - [ ] `+edit-config` leaves some characters of the folder name to the shell.
   - [ ] Two hosts that are added to the SSH cache at once lose one of them.
   - [ ] A pointer over a link in a prompt colors the padding, and an inverse full block has another color than in the engine.

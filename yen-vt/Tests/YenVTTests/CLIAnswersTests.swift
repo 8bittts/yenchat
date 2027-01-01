@@ -95,6 +95,21 @@ struct CLIAnswersTests {
         #expect(Self.terminalCases.count > 6)
     }
 
+    @Test func anActionFailsWhenItCannotWriteItsOutput() throws {
+        let home = try CLIHome()
+        defer { home.remove() }
+        let readOnly = open("/dev/null", O_RDONLY)
+        try #require(readOnly >= 0)
+        defer { close(readOnly) }
+
+        for args in [["+version"], ["+help"], ["+list-keybinds"], ["+explain-config", "font-size"]] {
+            let written = home.run(args)
+            try #require(written.status == 0 && !written.out.isEmpty)
+            #expect(home.run(args, output: readOnly).status == 1, "\(args)")
+        }
+        #expect(home.run(["+validate-config"], output: readOnly).status == 0)
+    }
+
     @Test(arguments: [["git", "status"], ["git", "--version"], ["date", "+%s"], ["echo", "+ssh"], ["git", "--help"]],
           [true, false])
     func vtCLIForwardsSSHArguments(_ words: [String], _ separator: Bool) throws {
