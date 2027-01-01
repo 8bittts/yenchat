@@ -46,15 +46,21 @@ Keep `main` for urgent `1.313.x` fixes until [publication](#publication).
 
 #### Order
 
-- Start with the visible split transfer and Undo check in [phase 2](#phases).
-  The fix keeps the native scroll view, but the external accessibility elements still change.
-- In parallel, check the system appearance report in a guest and prepare the direct Debug memory check.
-  Use the [second Mac rules](09-quality.md#testing-on-the-second-mac) and separate logs.
-  Run only one screen driver per console and one writer per preference domain.
-- Reserve one quiet Mac for [performance comparisons](#slice-9-decision), with no guest or build running.
-  For display checks, verify both independent backing scales on one host and test capture in a separate window first.
-- Keep the [signed records](#renew-the-records) separate from development evidence.
-  Release signing, notarization, host installation, upload, feed changes, promotion to `main` and deployment remain on hold.
+Group the remaining checks by the hardware they need.
+Use the [second Mac rules](09-quality.md#testing-on-the-second-mac) and keep one source checkout for the rebuild.
+
+| Where | Plan one session for | Finish when |
+|---|---|---|
+| Development Mac | [Backend tests](#tests-of-the-new-backend), Xcode launch, memory and CPU diagnostics | Each result identifies the build and the backend. |
+| Disposable guest | [Appearance](#4-configuration-and-key-bindings), [login](#6-processes-and-sessions), blocked paste, crash checks and the privileged child test | Each check passes and the clone is gone. |
+| Unlocked screen | [Pane transfer](#2-windows-and-performance), [both display scales](#3-text-and-display-scales), [input and accessibility](#5-input-and-accessibility), [features](#7-product-features) and [effects](#8-images-effects-and-actions) | Observe the result on each required display and backend. |
+| Quiet Mac | [Final comparison](#slice-9-decision) for each design after the performance fixes | Every part has a valid measurement and its control passes. |
+
+Release the second Mac after verifying cleanup and copying the evidence.
+Any suitable Mac can run the remaining local checks.
+Reserve a second Mac for actual remote attachment.
+Keep [candidate evidence](#renew-the-records) separate.
+Release signing, notarization, host installation, upload, feed changes, promotion to `main` and deployment remain on hold.
 
 #### Ship bar
 
@@ -128,6 +134,7 @@ Slice 9 covers phases 2 through 8 and the [backend tests](#tests-of-the-new-back
 ##### 3. Text and display scales
 
 - [ ] Finish [stock rendering comparisons](16-rebuild.md#text-against-stock-ghostty) with `129`.
+  Verify independent 1× and 2× displays on one host and test capture in a separate window first.
   At 1×, compare the whole page, partial selection and clearing, emoji block cursors, mixed direction and SGR 5 with the blink control.
   At both scales compare ink beyond styled, inverse and wide cells.
   Record a reason for every remaining difference and preserve YEN’s approved colors.
@@ -140,6 +147,8 @@ Slice 9 covers phases 2 through 8 and the [backend tests](#tests-of-the-new-back
 ##### 4. Configuration and key bindings
 
 - [ ] Change system appearance in a guest with mode 2031 enabled.
+  Allow the guest’s Automation request for System Events before starting the control with the mode off.
+  A targeted click left the prompt open, so confirm the change in AppKit before counting reports.
   Require one `CSI ? 997` report from a direct pane even when settings reapply.
   Check the engine separately for duplicate reports on reload.
   Preserve the changed-default control for the two readers.
@@ -160,25 +169,25 @@ Slice 9 covers phases 2 through 8 and the [backend tests](#tests-of-the-new-back
 
 ##### 6. Processes and sessions
 
-- [ ] Start the app and open a pane alongside a running `1.313` session.
-  Use the verified release helper and require the original process to answer after the unused-session sweep.
-  Attachment to the old session is optional.
-  Stop on a lost `2.000` session at quit or update.
-- [ ] In a guest compare current Bash, fish, Elvish and Nushell loaders with the engine.
-  Cover readable and search-only folders and verify `XDG_DATA_DIRS`.
-- [ ] Check the full guest login path against the [host environment rules](16-rebuild.md#terminal-backend).
-  Cover username, hushlogin, logical directory, quoted commands, literal arguments and inherited variables from Xcode, desktop and shell launches.
+- [ ] Confirm the [login checks](16-rebuild.md#terminal-backend) on a positively identified direct pane.
+  All four desktop and shell launches passed the account, hushlogin, logical directory, argument and environment checks.
+  Preferences selected direct panes, but the thread names did not identify the active backend.
+  Verify the backend with a known engine control before repeating the literal and quoted commands.
+  On loader changes repeat the `XDG_DATA_DIRS` checks with Bash, fish, Elvish and Nushell in readable and search-only folders.
+- [ ] Check inherited variables from a real Xcode launch on the development Mac.
 
 ##### 7. Product features
 
 - [ ] Run the native suites, guest automation and workspace rows on direct panes.
   Cover windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit.
-  Stop if a clipboard question freezes the window.
+  Stop if a clipboard question freezes the window or a `2.000` session disappears at quit or update.
 
 ##### 8. Images, effects and actions
 
-- [ ] Verify Kitty images, background images, opacity, blur, custom shaders and executable actions in an engine-free developer build.
-  Run `146-app-actions.ts` and account for every excluded case.
+- [ ] Check Kitty images, background images, opacity, blur and custom shaders in a visible engine-free developer build.
+  Verify blur and shader changes during resize.
+  On changed inputs repeat [the executable and CLI tests](16-rebuild.md#build-without-the-engine) together.
+  Require all 409 executable answers, the three no-action cases and the nine terminal drawings.
 
 #### Tests of the new backend
 
@@ -187,19 +196,18 @@ Preserve all 55 reference checks, including AppleScript and rendering, and the m
 Repeat affected checks when inputs change and track invalid configuration, restored tab selection and leak growth separately.
 
 - [ ] Capture the child process tree, state and output before the timeout in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot`.
-  Compare both launches under load.
-  Forced terminal loss did not reproduce the stall.
-- [ ] Decide whether to end input before killing a child that ignores hangup.
-  Test a program that saves on end of input against the current two-second kill deadline.
-  Avoid `revoke`, which blocked new terminals during a write.
+  Leave the observer active during the full suite.
+  The stall did not recur in 20 isolated pairs or 160 pairs across four parallel workers.
 - [ ] With an authorized guest account, close a pane running its own `sudo` command.
   Verify that the process ends and the next pane retains its terminal without YEN signaling another user’s child.
 - [ ] Run a separate direct Debug diagnostic for [group 6a](16-rebuild.md#person-checks).
   Verify the build inputs and active backend.
   `54 --vt-release` marks a scratch build that the official recorder refuses.
   Preserve that refusal and check more than 100 classes, zero leaked YEN classes and no leaked-byte growth from round 10 to 50.
-- [ ] Repeat crash comparisons in an isolated guest with `scripts/manual/12-check-recent-crashes.sh` on both fresh report folders.
-  Compare macOS headers with archived YEN and zmx binary IDs.
+- [ ] Investigate the unidentified macOS report from the interrupted guest run.
+  A fresh comparison was clean, but the first inventory captured only a count.
+  Repeat the interrupted steps with `scripts/manual/12-check-recent-crashes.sh` on both fresh report folders.
+  Compare new macOS headers with archived YEN and zmx binary IDs before deleting the clone.
   Reject new private reports and keep ambiguous or missing results open.
 
 #### Slice 9 decision

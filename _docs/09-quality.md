@@ -149,6 +149,9 @@ Keep host names and connection details in private operator notes.
 
 Run independent work in parallel across both Macs.
 Use one source worktree, separate scratch directories and a separate log for each job.
+For the `yen-vt` tests on the second Mac, stage the verified package and the matching `yen-terminal/customizations/fonts` together.
+Build the tests there because `TextReference.shipped` searches from the source path compiled into the test binary.
+Check the transferred inputs by digest and require the expected suite and case counts.
 For example, run builds and headless checks on the development Mac while the second Mac drives a window.
 Run one screen test per console and one writer per preference domain.
 Before opening windows, check the active account, an unlocked screen, five idle minutes and no competing screen or build job.

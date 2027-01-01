@@ -672,6 +672,8 @@ Before child overrides, the host must match the embedded engine's launch cleanup
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
 Use the same account home for Bash history and the child, unlike the engine, which reads the app's `HOME`.
+For a shell launch test, start the executable from a shell and leave `YEN_MAC_LAUNCH_SOURCE` unset or set it to `cli`.
+An unknown value such as `shell` selects `.app` for window activation, so the shell launch may never open a pane.
 Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
 Discard the inherited session name and helper together, because they name the session of the pane that started the app.
 Pass the selected pane's name and optional saved helper only through host overrides.
@@ -765,7 +767,12 @@ A full queue therefore checks every 50 ms for an exiting child and reads its tai
 A pane that closes keeps its own end of the terminal until its child is reaped, in the same order as Ghostty.
 An ending session leader takes away every terminal with its number, so a pane that got the number too early lost its terminal.
 `terminate` hangs up the child's group and throws unread output away, so a child's end never waits for the parser.
-After its grace it sends SIGKILL, so a stopped child or one that ignores the hangup cannot keep a terminal.
+After the grace period it sends SIGKILL to the recorded child if it still runs.
+Closing a pane does not send end of input before hanging up.
+Never inject the terminal’s EOF key on close.
+In canonical mode it can deliver an unfinished line, and in raw mode the program receives the byte as data.
+For a reader that saves at EOF, finish input explicitly and wait for the program to exit before closing.
+For example, press Control-D at an empty line in canonical mode if that is the configured EOF key.
 Never call `revoke` on a terminal: a trial that did so to end a program's input blocked every new terminal of the Mac for almost 10 minutes.
 A revoke waits in the kernel until no program is inside a call on that terminal, and it does not wake a program that waits to write.
 `ttyname` looks at the entries of `/dev` in turn, so each new shell then waits at the blocked one.
