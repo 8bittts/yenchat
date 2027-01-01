@@ -52,12 +52,22 @@ function tree(version: string, omit: string[] = []): string {
 	return dir;
 }
 
+function scratchEnv(dir: string): NodeJS.ProcessEnv {
+	return {
+		NODE_ENV: "test",
+		HOME: dir,
+		PATH: process.env.PATH,
+		YEN_HOST_WORK: join(dir, "work"),
+	};
+}
+
 function sync(dir: string, optOut = false) {
-	const { YEN_ALLOW_MISSING_VENDOR_TREE: _opt, ...env } = process.env;
-	if (optOut) env.YEN_ALLOW_MISSING_VENDOR_TREE = "1";
 	const r = spawnSync("/bin/bash", ["scripts/02-sync-versions.sh"], {
 		cwd: dir,
-		env,
+		env: {
+			...scratchEnv(dir),
+			YEN_ALLOW_MISSING_VENDOR_TREE: optOut ? "1" : undefined,
+		},
 		encoding: "utf8",
 		timeout: 60_000,
 	});
@@ -102,44 +112,90 @@ describe("02-sync-versions writes the tracked host's version from version.json",
 });
 
 describe("the build's second phase", () => {
-	/** The phase in a tree whose package.json agrees with version.json; it ends at the missing engine. */
-	function prepare(omit: string[] = []) {
-		const dir = tree("1.313", omit);
+	const declarations = ["yen-app/engine.json", "yen-app/share.json"];
+
+	function prepare(
+		withoutEngine: boolean,
+		{ omit, unversioned }: { omit?: string; unversioned?: boolean } = {},
+	) {
+		const dir = tree("1.313", omit ? [omit] : []);
 		for (const rel of ["build-cleanup.sh", "host-app.sh", "upstream.sh"])
 			cpSync(join(root, "scripts/lib", rel), join(dir, "scripts/lib", rel));
-		if (!omit.includes(HOST_PROJECT))
-			put(
-				dir,
-				HOST_PROJECT,
-				read(dir, HOST_PROJECT).replaceAll("1.313", "1.300"),
-			);
+		for (const rel of declarations) if (rel !== omit) put(dir, rel, "{}\n");
+		if (unversioned) {
+			put(dir, HOST_PROJECT, "MACOSX_DEPLOYMENT_TARGET = 27.0;\n");
+		} else if (omit !== HOST_PROJECT) {
+			const stale = read(dir, HOST_PROJECT)
+				.replaceAll("1.313", "1.300")
+				.replaceAll("1313", "1300");
+			expect(stale.match(/MARKETING_VERSION = 1\.300;/g)).toHaveLength(2);
+			expect(stale.match(/CURRENT_PROJECT_VERSION = 1300;/g)).toHaveLength(2);
+			put(dir, HOST_PROJECT, stale);
+		}
 		const r = spawnSync(
 			"/bin/bash",
 			[
 				"-c",
-				'set -eo pipefail; REPO_ROOT="$PWD"; LOCAL_BUILD=true; source scripts/lib/version-utils.sh; source scripts/lib/upstream.sh; source "$1"',
+				`set -eo pipefail
+REPO_ROOT="$PWD"
+LOCAL_BUILD=true
+WITHOUT_ENGINE=${withoutEngine}
+source scripts/lib/version-utils.sh
+source scripts/lib/upstream.sh
+source "$1"
+printf 'NEXT_PHASE %s %s\\n' "$VERSION" "$VERSION_SEMVER"`,
 				"_",
 				join(root, "scripts/lib/build-release-phases/02-prepare.sh"),
 			],
-			{ cwd: dir, encoding: "utf8", timeout: 60_000 },
+			{ cwd: dir, env: scratchEnv(dir), encoding: "utf8", timeout: 60_000 },
 		);
-		expect(r.status, r.stderr).toBe(1);
-		return { dir, out: `${r.stdout}${r.stderr}` };
+		return { dir, status: r.status, out: `${r.stdout}${r.stderr}` };
 	}
 
-	test("syncs a host project that alone has another version", () => {
-		const { dir, out } = prepare();
+	function expectSynced(dir: string) {
+		const project = read(dir, HOST_PROJECT);
+		expect(project).not.toContain("1.300");
+		expect(project.match(/MARKETING_VERSION = 1\.313;/g)).toHaveLength(2);
+		expect(project.match(/CURRENT_PROJECT_VERSION = 1313;/g)).toHaveLength(2);
+	}
+
+	test("syncs a host project that alone has another version before refusing a missing engine", () => {
+		const { dir, status, out } = prepare(false);
+		expect(status, out).toBe(1);
 		expect(out).toContain("ghostty/ directory not found");
-		expect(read(dir, HOST_PROJECT)).not.toContain("1.300");
-		expect(
-			read(dir, HOST_PROJECT).match(/MARKETING_VERSION = 1\.313;/g),
-		).toHaveLength(2);
+		expectSynced(dir);
 	});
 
-	test("stops when the version cannot be synced", () => {
-		const { out } = prepare([HOST_PROJECT]);
-		expect(out).toContain(`${HOST_PROJECT} is missing`);
-		expect(out).not.toContain("ghostty/ directory not found");
+	test("--without-engine syncs both project versions and passes the release version to the next phase", () => {
+		const { dir, status, out } = prepare(true);
+		expect(status, out).toBe(0);
+		expect(out).toContain("RAN|file-sync|");
+		expect(out).toContain("NEXT_PHASE 1.313 1.0.313");
+		expectSynced(dir);
+	});
+
+	test("both modes stop when the project is missing", () => {
+		for (const withoutEngine of [false, true]) {
+			const { status, out } = prepare(withoutEngine, { omit: HOST_PROJECT });
+			expect(status, out).toBe(1);
+			expect(out).toContain(`${HOST_PROJECT} is missing`);
+			expect(out).not.toContain("ghostty/ directory not found");
+		}
+	});
+
+	test("--without-engine refuses a project without version fields", () => {
+		const { status, out } = prepare(true, { unversioned: true });
+		expect(status, out).toBe(1);
+		expect(out).toContain("a version field of the tracked host was not set");
+	});
+
+	test("--without-engine still requires each host declaration after syncing", () => {
+		for (const omit of declarations) {
+			const { dir, status, out } = prepare(true, { omit });
+			expect(status, out).toBe(1);
+			expect(out).toContain(`${omit} is missing or empty`);
+			expectSynced(dir);
+		}
 	});
 });
 

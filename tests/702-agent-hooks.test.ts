@@ -84,7 +84,7 @@ describe("the guard against a recursive forced removal", () => {
 			"rm -rf /tmp/scratch",
 			"rm -rf /private/tmp/scratch /private/var/tmp/run",
 			"rm -rf /var/folders/ab/cd/T/run 2>/dev/null",
-			'rm -rf "yen-terminal/ghostty/zig-out" && echo done',
+			'rm -rf "package/build/zig-out" && echo done',
 			"rm -rf ~/Library/Developer/Xcode/DerivedData/YEN-abc",
 			"rm -rf .yen-zig-global-cache || true",
 		];

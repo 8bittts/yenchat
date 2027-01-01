@@ -151,6 +151,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Identifying each leaf by view instance, in place of the whole tree, kept the scroll views of the other panes in a private probe and still rebuilt the one of the pane that is split.
     Its position in the view tree changes from a leaf to a branch, so keep that position fixed before trying another identity.
     The failing test is on [`parked/split-scroll`](#parked-branches).
+    Both a flat layout and a stable group of anchored views kept the scroll view but sometimes lost keyboard focus when a neighbor closed.
+    Repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` in fresh processes with both delays.
+    In a right split of the verification copy, both backends kept the original shell marker on the left.
+    Both changed the accessibility identities of its text area and scroll area.
+    Keep the left and right labels under the horizontal group, and verify scroll position and the first responder separately.
     A restored pane can reuse a UUID while the scroll view still holds the old instance.
     In a visible build, verify pane ownership, focus and input after replacement, moves, collapse, zoom and undo.
     Repeat the quiet comparison before claiming a speedup.
@@ -193,7 +198,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     At 1×, check the whole page against the same reference.
     At both scales, compare ink outside the cell and selection across styled, inverse and wide cells with stock Ghostty.
     At 2×, Select All matched explicit colors inside those cells in both YEN backends.
-    Check partial selection boundaries and clearing separately.
+    At 2× offscreen, both YEN backends matched the expected selection boundaries on styled and inverse text and whole wide characters.
+    Clearing the selection restored every pixel in the compared region.
+    Check endpoints inside a wide glyph, then compare partial selection and clearing on screen against stock Ghostty at both scales.
     At 1×, repeat the block cursor on emoji, mixed direction and SGR 5 checks, including the [blink control](16-rebuild.md#text-against-stock-ghostty).
   - [ ] Slice 9: repeat font size, style and family changes during synchronized output.
     Check the grid, shell size, restored text and restored selection colors in equally sized views.
@@ -299,11 +306,13 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   For family 25, find the function of a crash with `atos` and the archived dSYM.
 - [ ] Slice 11: require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
+  - Make version sync reject missing build numbers in the host project and model.
+    The preparation phase can report success when only the marketing version remains.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
   - Rewrite tests `45`, `163`, `267` and `457`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
   - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `755`, `761` and `790`.
     `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
-  - Remove its paths from these tests, which pass without it: `153`, `211`, `231`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641`, `702`, `740` and `794`.
+  - Remove its paths from these tests, which pass without it: `153`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641` and `794`.
   - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
   - Give `RemoteHostsPaletteContractTests`, `TerminalPresentationSettingsTests`, `WindowBorderRenderingPolicyTests` and `TerminalViewContainerTests` types of YEN, because each uses a type of the engine's wrapper files.
   - Give `AppKeysTests`, `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests` and `DirectWindowTests` recorded answers of the engine in place of a live engine pane or reader, because each compares with one.
@@ -320,9 +329,6 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
 - [ ] Slice 12: read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
   A first read has begun, because this code stays when the engine goes; the lines of phase 9 are read again afterward.
   Each fault below was seen in a run and needs its fix on `rebuild`:
-  - [ ] Return a failure when a command cannot write its output.
-    In the verification copy, `+version` returned 0 with a read-only output descriptor.
-    Keep silent successes and pager behavior intact.
   - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
   - [ ] The time to read key bindings grows with the square of their number, so a theme with thousands of them holds the launch.
   - [ ] Restore the lock cursor at a password prompt.

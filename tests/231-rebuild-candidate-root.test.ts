@@ -118,7 +118,7 @@ const file = (path: string, sha: string, size = 10) => ({
 	size,
 });
 const DECL: EngineDecl = {
-	artifact: "yen-terminal/ghostty/macos/YENKit.xcframework",
+	artifact: "fixtures/Terminal.xcframework",
 	files: [
 		file("Info.plist", "p"),
 		file("macos-arm64/Headers/yen.h", "h"),

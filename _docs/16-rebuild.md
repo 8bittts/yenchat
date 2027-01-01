@@ -1213,6 +1213,8 @@ The generator never rewrites those pins.
 - `bun scripts/rebuild/146-app-actions.ts <YEN.app>` runs the app's executable for each recorded `+action` answer, each in a private home.
   It also compares the listed themes with their sources, the reports of `+crash-report` with those of `12`, and `copy-on-select = true` with `both`.
   It leaves out the 3 cases without an action, which would open a window, and the 9 cases on a terminal, which only `CLIAnswersTests` draws.
+  An action that cannot write its standard output returns a failure.
+  `CLIAnswersTests` checks this with a read-only descriptor and includes a successful command that writes nothing.
 - `bun scripts/rebuild/144-vt-static.ts` links and runs a small program the same way without the app.
   The check must refuse its 3 controls: a `YENKit` function, an engine whose functions are hidden, and that engine without their names.
 - `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so gates `03` and `04` print a `SKIP|generated-tree|` line for their checks of the engine tree and run their other checks.
@@ -1472,8 +1474,8 @@ Create each runner's `--work` directory outside the checkout before starting it.
 
 ```bash
 bun scripts/rebuild/80-app-size.ts --work <dir> --app <2.000> --dmg <its DMG> --app <1.313> --dmg <its DMG> --app <Ghostty.app>
-caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --engine-panes --app <Ghostty.app> --may-sign --verify-dir <folder-for-copy> [--smoke]
-caffeinate -di bun scripts/rebuild/146-key-screen.ts --work <dir> --app <2.000> --app <Ghostty.app> --may-sign --verify-dir <folder-for-copy> [--smoke]
+caffeinate -di bun scripts/rebuild/83-app-runtime.ts --work <dir> --app <2.000> --engine-panes --app <Ghostty.app> --reuse-verify --verify-dir <folder-for-copy> [--smoke]
+caffeinate -di bun scripts/rebuild/146-key-screen.ts --work <dir> --app <2.000> --app <Ghostty.app> --reuse-verify --verify-dir <folder-for-copy> [--smoke]
 bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <Ghostty.app>
 caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt release> --work <dir> [--smoke]
 ```
@@ -1500,7 +1502,9 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
   IOSurface region counts alone cannot establish the number of dirty bytes or identify a drawable.
   Distinguish live allocations from the physical footprint of the process.
 - Agree on a time with the operator before any run that opens windows.
-  Use `--may-sign` only with approval for the private Developer ID [verify copy](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp) on the designated Mac.
+  For `83`, `146` and `147`, use `--reuse-verify` with the existing directory.
+  A missing directory, incomplete receipt or changed app stops the run without signing.
+  Replace that flag with `--may-sign` only with approval for the private Developer ID [verify copy](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp) on the designated Mac.
   For the first run, give `--verify-dir` a path that does not exist under an existing parent outside the checkout.
   Keep the original app, `YENVerify.app` and `signed.json` unchanged and reuse the same directory for both smoke runs and the quiet session.
 - `--engine-panes` measures the first app of `83` twice, with `YENDirectPanes` on and off; `146` always does. Both sides run one copy.
@@ -1587,7 +1591,7 @@ Use `--allow` on `83` for the Automation prompt.
 `147` rejects `--smoke` and takes `--dry` to preview the steps with stand-ins.
 
 ```bash
-caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <YEN.app> --reference <Ghostty.app> --release <libghostty-vt release> --allocator <folder> --may-sign --verify-dir <folder-for-copy>
+caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <YEN.app> --reference <Ghostty.app> --release <libghostty-vt release> --allocator <folder> --reuse-verify --verify-dir <folder-for-copy>
 ```
 
 - Before and after each part the Mac must be cool, on mains power and out of Low Power Mode.
