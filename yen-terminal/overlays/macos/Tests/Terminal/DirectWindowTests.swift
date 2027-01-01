@@ -39,6 +39,28 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    /// A new split must keep the first pane's scroll view. Rebuilding that view is work before `login` starts.
+    @Test func aNewSplitKeepsTheFirstPaneScrollView() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let first = try #require(controller.focusedSurface)
+        #expect(await until { scrollHost(of: first) != nil })
+        let host = try #require(scrollHost(of: first))
+        _ = try await split(controller)
+        #expect(scrollHost(of: first) === host)
+        #expect(first.window === controller.window)
+    }
+
+    private func scrollHost(of surface: NSView) -> SurfaceScrollView? {
+        var view: NSView? = surface
+        while let current = view {
+            if let host = current as? SurfaceScrollView { return host }
+            view = current.superview
+        }
+        return nil
+    }
+
     /// The person checks take for a pane each text area with this help below a window (`terminals` in
     /// `scripts/rebuild/lib/person-copy.ts`), and AppKit answers their requests with these methods.
     @Test func aPersonCheckFindsAndReadsThePanes() async throws {
