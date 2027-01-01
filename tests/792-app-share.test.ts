@@ -39,7 +39,6 @@ import {
 } from "../scripts/rebuild/lib/tracked-host";
 import share from "../yen-app/share.json";
 
-const patches = "scripts/lib/engine-prep/patches";
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf8");
 const paths = share.files.map((file) => file.path);
 const git = (...args: string[]) =>
@@ -186,18 +185,16 @@ describe("the maker", () => {
 	const originalCache = process.env.YEN_VENDOR_CACHE;
 	const originalRelease = process.env.VT_RELEASE;
 	const made = () => join(root, SHARE);
-	const patch = `${patches}/elvish-data-path.old`;
+	const sources = Object.keys(share.sources).sort();
+	const [patch, ...extra] = sources.filter(
+		(path) => basename(path) === "elvish-data-path.old",
+	);
+	if (!patch || extra.length)
+		throw new Error("Expected one Elvish patch input");
 	beforeAll(async () => {
+		expect(git("ls-files", "--", ...sources).sort()).toEqual(sources);
 		template = mkdtempSync(join(tmpdir(), "yen-share-"));
-		for (const path of [
-			...git("ls-files", patches).filter((file) =>
-				file.includes("-data-path."),
-			),
-			SHARE_FILE,
-			"yen-vt/vt-inputs.json",
-			"yen-vt/Sources/YenVT/CLITerminfo.swift",
-			...git("ls-files", SHARE),
-		])
+		for (const path of [...sources, SHARE_FILE, ...git("ls-files", SHARE)])
 			cpSync(join(REPO_ROOT, path), join(template, path), { recursive: true });
 		const { version, source } = JSON.parse(read("yen-vt/vt-inputs.json"));
 		const from = originalCache || join(homedir(), ".cache/yen-vendor");
