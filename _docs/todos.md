@@ -151,13 +151,15 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Holding the size back delayed only the direct pane until release or the background startup deadline.
     Trace creation, layout and attachment on screen before changing shell integration.
     Preserve the first fitted grid and the checks for panes moved or closed before layout.
-    Compare the first Zsh prompt with sessions on and off using the [ordered split traces](16-rebuild.md#acceptance-budgets) from a fresh run of `83`.
-    Identifying each leaf by view instance, in place of the whole tree, kept the scroll views of the other panes in a private probe and still rebuilt the one of the pane that is split.
-    Its position in the view tree changes from a leaf to a branch, so keep that position fixed before trying another identity.
+    Five measured rounds put the first Zsh prompt on direct panes behind stock even with sessions off.
+    The direct ranges with sessions on and off overlapped for both the first split and later splits.
+    Repeat the [ordered split traces](16-rebuild.md#acceptance-budgets) on each new design.
     The failing test is on [`parked/split-scroll`](#parked-branches).
-    Both a flat layout and a stable group of anchored views kept the scroll view but sometimes lost keyboard focus when a neighbor closed.
-    A private controller cache keyed by each live surface object kept the split hierarchy and passed the offscreen focus and release checks.
-    Test its moves between controllers and repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` on screen with both delays.
+    Both a flat layout and anchored views sometimes lost focus when a neighbor closed.
+    A private controller cache kept the split hierarchy and preserved rows during a move between controllers.
+    Compare tear-off and Undo on screen, including whether the returning pane gets a window and responds after the window becomes key.
+    In both hidden builds, Undo restored the source tree after a tear-off but the returning pane still had no window.
+    Repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` with both delays.
     In a right split of the verification copy, both backends kept the original shell marker on the left.
     Both changed the accessibility identities of its text area and scroll area.
     Keep the left and right labels under the horizontal group, and verify scroll position and the first responder separately.
@@ -166,7 +168,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Repeat the quiet comparison before claiming a speedup.
     At 120 by 36 cells, compare unmapped graphics memory and IOAccelerator allocations across repeated prints and returns to idle.
     The direct app used more memory than stock after one pane went idle and less at ten panes with sessions off.
-    Repeat with sessions on and report the app and session processes separately.
+    With sessions on at ten panes, the app alone used less memory than stock.
+    Adding the separate session processes put the total above stock.
+    Report both footprints again after each change.
     Trace idle CPU and wakeups with one tab and five tabs, keeping password detection active.
     In the isolated focused host, the repeating timer polled more often, used fewer instructions and recorded more interrupt wakeups.
     Match the polling interval after each check and isolate work that only the windowed app does.

@@ -119,6 +119,8 @@ def resolve(key, kind):
     return obj
 
 root = resolve(data["rootObject"], "PBXProject")
+if not isinstance(root["targets"], list):
+    sys.exit("Expected an array of host targets")
 native = [resolve(key, "PBXNativeTarget") for key in root["targets"]]
 if sorted(target["name"] for target in native) != targets:
     sys.exit("Unexpected host targets")
@@ -126,7 +128,7 @@ seen = set()
 for target in native:
     group = resolve(target["buildConfigurationList"], "XCConfigurationList")
     ids = group["buildConfigurations"]
-    if len(ids) != len(configs) or seen.intersection(ids):
+    if not isinstance(ids, list) or len(ids) != len(configs) or seen.intersection(ids):
         sys.exit("Unexpected host configuration references")
     seen.update(ids)
     rows = [resolve(key, "XCBuildConfiguration") for key in ids]
