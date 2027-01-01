@@ -345,12 +345,13 @@ describe("what the plan did", () => {
 			"the privacy log holds no Apple event request",
 		],
 	];
-	test("each step that is not the plan's is a finding", () => {
-		for (const [change, finding] of steps)
+	for (const [change, finding] of steps) {
+		test(`each step that is not the plan's is a finding for ${change[0]}`, () => {
 			expect(
 				broken("se-upgrade-killone", (r) => edit(r, change), true),
 			).toContain(finding);
-	});
+		});
+	}
 
 	test("a fault that did not take", () => {
 		const change: Change = (r) => {

@@ -39,6 +39,107 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    /// A new split must keep the first pane's scroll view. Rebuilding that view is work before `login` starts.
+    @Test func aNewSplitKeepsTheFirstPaneScrollView() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let first = try #require(controller.focusedSurface)
+        #expect(await until { scrollHost(of: first) != nil })
+        let host = try #require(scrollHost(of: first))
+        _ = try await split(controller)
+        #expect(scrollHost(of: first) === host)
+        #expect(first.window === controller.window)
+    }
+
+    private func scrollHost(of surface: NSView) -> SurfaceScrollView? {
+        var view: NSView? = surface
+        while let current = view {
+            if let host = current as? SurfaceScrollView { return host }
+            view = current.superview
+        }
+        return nil
+    }
+
+    @Test func movingASplitKeepsBothNeighborsScrollViews() async throws {
+        try configure()
+        let source = try await open()
+        defer { close(source) }
+        let left = try #require(source.focusedSurface)
+        let pane = try await split(source)
+        let destination = try await open()
+        defer { close(destination) }
+        let anchor = try #require(destination.focusedSurface)
+        let leftHost = try #require(scrollHost(of: left))
+        let anchorHost = try #require(scrollHost(of: anchor))
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(await until { surface.ttyName != nil })
+        let tty = try #require(surface.ttyName)
+        destination.performSplitAction(.drop(.init(payload: pane, destination: anchor, zone: .right)))
+        try #require(await until { pane.window === destination.window && pane.window?.firstResponder === pane })
+        #expect(source.surfaceTree.count == 1 && destination.surfaceTree.count == 2)
+        #expect(BaseTerminalController.controller(owning: pane) === destination)
+        #expect(pane.surfaceModel as? YEN.DirectSurface === surface && surface.ttyName == tty && !pane.processExited)
+        #expect(left.window === source.window && scrollHost(of: left) === leftHost)
+        #expect(anchor.window === destination.window && scrollHost(of: anchor) === anchorHost)
+        #expect(scrollHost(of: pane)?.window === destination.window)
+        let mounted = [source, destination].flatMap { views($0.window?.contentView) }
+        #expect(mounted.count { $0 is SurfaceScrollView } == 3)
+    }
+
+    @Test func aClosedWindowCannotResizeItsLastPaneAfterAMove() async throws {
+        try configure()
+        let source = try await open(), destination = try await open()
+        defer { close(destination); close(source) }
+        let pane = try #require(source.focusedSurface), anchor = try #require(destination.focusedSurface)
+        let old = try #require(scrollHost(of: pane))
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        destination.performSplitAction(.drop(.init(payload: pane, destination: anchor, zone: .right)))
+        try #require(await until {
+            pane.window === destination.window && pane.frame.width > 0 && pane.frame.width < old.bounds.width
+        })
+        try #require(old.window == nil && source.window?.isVisible != true)
+        let frame = pane.frame
+        let grid = try #require(surface.host.gridSize)
+        old.needsLayout = true
+        old.layoutSubtreeIfNeeded()
+        #expect(pane.frame == frame)
+        #expect(surface.host.gridSize?.columns == grid.columns)
+        #expect(surface.host.gridSize?.rows == grid.rows)
+    }
+
+    @Test func clearingUndoReleasesTheClosedSplitAndItsScrollViews() async throws {
+        try configure("undo-timeout = 1h")
+        try #require(await until { openTerminals() == 0 })
+        let controller = try await open()
+        defer { close(controller) }
+        let first = try #require(controller.focusedSurface)
+        let manager = try #require(controller.undoManager)
+        weak var closed: YEN.SurfaceView?
+        weak var initial: SurfaceScrollView?
+        weak var restored: SurfaceScrollView?
+        do {
+            let pane = try await split(controller)
+            try #require(await until { openTerminals() == 2 })
+            closed = pane
+            initial = scrollHost(of: pane)
+            try #require(initial != nil)
+            try #require(try act(.closePane, in: pane))
+            try #require(await until { pane.window == nil && controller.focusedSurface === first })
+            try #require(try act(.undo, in: first))
+            try #require(await until { pane.window === controller.window && controller.surfaceTree.count == 2 })
+            restored = scrollHost(of: pane)
+            try #require(restored != nil)
+            try #require(try act(.redo, in: first))
+            try #require(await until { pane.window == nil && controller.surfaceTree.count == 1 })
+        }
+        try #require(await until { manager.groupingLevel == 0 })
+        try #require(closed != nil && openTerminals() == 2)
+        manager.removeAllActions()
+        #expect(await until { closed == nil && initial == nil && restored == nil && openTerminals() == 1 })
+        #expect(first.window === controller.window)
+    }
+
     /// The person checks take for a pane each text area with this help below a window (`terminals` in
     /// `scripts/rebuild/lib/person-copy.ts`), and AppKit answers their requests with these methods.
     @Test func aPersonCheckFindsAndReadsThePanes() async throws {

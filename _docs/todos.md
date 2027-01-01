@@ -163,6 +163,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     In a right split of the verification copy, both backends kept the original shell marker on the left.
     Both changed the accessibility identities of its text area and scroll area.
     Keep the left and right labels under the horizontal group, and verify scroll position and the first responder separately.
+    Move the last pane into another window, reload and resize before the source controller goes away.
+    Check the PTY and renderer against the fitted width after each change.
+    A hidden window sometimes kept 117 columns where only 48 fit.
     A restored pane can reuse a UUID while the scroll view still holds the old instance.
     In a visible build, verify pane ownership, focus and input after replacement, moves, collapse, zoom and undo.
     Repeat the quiet comparison before claiming a speedup.
@@ -197,6 +200,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Check retained memory before changing the cache.
     Keep the frame controls and the text and pixel expectations unchanged.
 
+  Repeat the [key-to-screen measurement](09-quality.md#key-to-screen) on a quiet Mac.
+  Warmup passed, but background activity prevented a scored run.
   Keep both controls.
   Adding one frame of delay must measure slower, and redrawing every row must cost more.
 - [ ] **3. Correct text.** The offscreen tests compare 842 cases with the engine on Macs with and without Osaka Mono.
@@ -242,9 +247,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Run these checks in slice 9.
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
   - A guest account: the whole login path with the username, hushlogin, logical directory, a quoted command and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
-  - On the second Mac, stall only one test session over the existing trusted connection.
-    Check output while detached, a fresh reply from the same process and restoration of the remote pane.
-    Leave [signed Hosts acceptance](#acceptance-matrix) open until the final build and the hands-on session.
   Stop: a session of `2.000` is lost at quit or at a later update.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
@@ -393,8 +395,12 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
   Run the five `cp-candidate` path cases with the signed build.
   In group 5d on the authorized virtual Mac, stage four commands, execute none and stage nothing with remote focus.
   Repeat that check in step 4 of the sitting.
-- [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
-  Repeat the [two-Mac check](#phases) on the signed build, including the isolated stall, detached output, same-process reply and restored pane.
+- [ ] `signed` **Attach to another Mac with the app that ships.**
+  Two Macs passed an isolated client stall, replay of detached output and a fresh reply from the original process.
+  A separate check simulated a transport failure after detach and verified that the same CLI retried.
+  Two hidden app processes saved and restored one direct pane over SSH.
+  Open the pane from Hosts on the signed build, lose and regain the link, then restore the pane after relaunch.
+  Repeat the stall, detached output and same-process checks in that window.
   Check [terminal identity](04-security.md#terminal-identity) and the terminfo entry before and after reattaching to the same session.
   Separately verify that the optional SSH helper uses `xterm-256color` for the connection if terminfo installation fails.
 

@@ -81,6 +81,39 @@ struct CLIAnswersTests {
         #expect(home.text("edited") == "$HOME/\(support)/\(folder)/config.yen")
     }
 
+    @Test(arguments: ["work space", "work\tspace"])
+    func editConfigPassesOneFileAfterTheEditorOptions(_ folder: String) throws {
+        let file = "\(folder)/yen/config.yen"
+        let home = try CLIHome([
+            file: "font-size = 12\n",
+            "editor": "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$HOME/edited\"\n",
+        ])
+        defer { home.remove() }
+        let result = home.run(["+edit-config"], [
+            "XDG_CONFIG_HOME": "$HOME/\(folder)",
+            "EDITOR": "./editor --line 20",
+        ])
+        #expect(result.status == 0)
+        #expect(home.text("edited") == "--line\n20\n$HOME/\(file)\n")
+    }
+
+    @Test(arguments: ["work space", "work'\u{301}shop"])
+    func editConfigKeepsTheShellArgumentsOfTheEditor(_ folder: String) throws {
+        let file = "\(folder)/yen/config.yen"
+        let home = try CLIHome([
+            file: "font-size = 12\n",
+            "editor": "#!/bin/sh\nprintf '%s\\000' \"$@\" > \"$HOME/edited\"\n",
+        ])
+        defer { home.remove() }
+        let result = home.run(["+edit-config"], [
+            "XDG_CONFIG_HOME": "$HOME/\(folder)",
+            "VISUAL": "./editor \"$0\" \"$@\"",
+        ])
+        #expect(result.status == 0)
+        let received = try #require(home.text("edited"))
+        #expect(received.utf8.elementsEqual("/bin/sh\0$HOME/\(file)\0".utf8))
+    }
+
     /// The template goes into the folder of the copy, never into the one of the installed app.
     @Test func anActionOfACopyWritesNoFileOfTheInstalledApp() throws {
         let home = try CLIHome([:])
