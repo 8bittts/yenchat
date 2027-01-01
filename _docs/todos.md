@@ -23,452 +23,395 @@ Routine releases and vendor updates run through `/update-yen`.
 
 ### Build YEN directly on `libghostty-vt`
 
-Build one macOS app around a signed public release of `libghostty-vt`.
+Build one macOS app on the signed public library.
 YEN owns rendering, fonts, configuration, key bindings and process management.
-See the [rebuild guide](16-rebuild.md#terminal-backend) for the design and known gaps.
-
-`2.000` is a reset ([Decisions](00-foundation.md#decisions)): the product is judged as an app built from the ground up, and the only promise to a `1.313` user is that the update installs and the app runs.
-No item below may add migration code, a compatibility path or a stub for an earlier version, and an item that only proves continuity of `1.313` state, parity with `1.313` or a return to `1.313` is retired, not worked.
-
-#### Ship bar
-
-`2.000` ships when each of these is true, and nothing else blocks it:
-
-1. The app links one terminal library, a signed public release with the fix of upstream issue 15464, and builds with the engine tree absent and nothing left that only the engine needed.
-2. The declared gates and the native lanes pass on the tip that ships.
-3. The release gate passes on the signed build, and each of its controls fails.
-4. The guest runs of the features that ship pass on the signed build.
-5. In a guest, a fresh install works, and a populated `1.313` updates through Sparkle, launches and opens a pane.
-6. Two design walks in a row find nothing, and the operator has done the one [hands-on session](#order).
-7. The size and speed measurements are recorded, and the public pages describe the app that ships.
-8. The [final audits](#final-audits) are closed: every line that ships has been read, and the design round is done.
-
-The operator starts the release only when no item above [Publication](#publication) is open.
-A signed-build, release-gate or guest record counts only when it names the app that ships.
+The [reset decision](00-foundation.md#decisions) promises a working update from `1.313`, without migration code or compatibility stubs.
 
 #### Slices
 
 Seven slices remain on `rebuild`.
-Resume at slice 9 with the measured gaps in [phase 2](#phases), then repeat the affected comparisons.
-Keep the engine as the default until slice 10.
-Remove a slice when its last line below is done.
-Landing numbers identify batches of commits, separate from these slice numbers.
-Close a line only after review, verification and integration on `rebuild`.
+Start with slice 9 in the one rebuild worktree.
+The engine remains the default until slice 10.
+Keep `main` for urgent `1.313.x` fixes until [publication](#publication).
 
-| # | Slice | Checks | Can start |
-|---|-------|-------|-----------|
-| 9 | Resolve the measured gaps and verify direct panes on screen and in guests | [Phases 2–8](#phases), [backend tests](#tests-of-the-new-backend) | In progress |
-| 10 | Make direct panes the default | [Phase 9](#phases), [backend tests](#tests-of-the-new-backend) | After 9 |
-| 11 | Remove the engine and its dependencies | [Phase 9](#phases), [removal inventory](#tests-of-the-new-backend) | Prepare now. Remove after 10. |
-| 12 | Read every line and complete the independent audit | [Final audits](#final-audits) | After 11 |
-| 13 | Review the design and prepare the pages | [Final audits](#final-audits), [last changes](#checks-of-the-last-changes), [public surfaces](#public-surfaces-and-documentation) | After 11, alongside 12 |
-| 14 | Verify the signed candidate, guest runs, measurements, pages and automatic updates | [Acceptance](#acceptance-matrix), [build](#the-build-that-ships), [runtime](#runtime-weight), [rehearsal](#release-rehearsal), [screenshots](#public-surfaces-and-documentation) | After 12 and 13 |
-| 15 | Complete one hands-on session and await the release decision | [Checklist](#order), [publication](#publication), [cleanup](#after-publication) | After 14 |
-
-Development can continue while the release waits for a signed public version of `libghostty-vt` newer than 1.1.0 that fixes upstream issue 15464.
-Before shipping, replay the issue stream in the comparison and both pane runs on that release.
-
-#### Parked branches
-
-These branches exist only on the maintainer's Mac, because none may land yet.
-Work in the one `rebuild` worktree, and delete a branch and its row when its change lands.
-
-| Branch | Holds | Lands when |
+| Slice | Remaining work | Start when |
 |---|---|---|
-| `parked/dry-run` | The `notice-pins` gate without the engine, and a dry run in `/update-yen` that stops before signing | The candidate records are renewed: the gate reads 4 more files, which adds 4 findings to the old record. The engine-free rehearsal passed with 39 of 39 controls. |
-| `parked/web-1313` | 2 missing blog weeks and layout fixes for the website of `1.313`, based on `main` | The whole suite of `main` passes and the operator asks for the deployment. 18 desktop record tests fail on `main` without this change too. |
+| 9 | [Verify direct panes and resolve measured gaps](#phases) | Now |
+| 10 | [Switch every build to direct panes](#switch-the-default) | Slice 9 passes |
+| 11 | [Remove the engine and its dependencies](#remove-the-engine) | Prepare now, remove after 10 |
+| 12 | [Read all shipping code and finish the independent audit](#final-audits) | After 11 |
+| 13 | [Review the app and website](#checks-of-the-last-changes) and [prepare public copy](#public-surfaces-and-documentation) | After 11, alongside 12 |
+| 14 | [Build the candidate](#the-build-that-ships), [verify it](#acceptance-matrix), [measure it](#runtime-weight) and [rehearse updates](#release-rehearsal) | After 12 and 13 |
+| 15 | [Complete one hands-on session](#operator-session) and await the [release decision](#publication) | After automated checks on the final image |
 
 #### Order
 
-Land reviewed commits in batches, and run the full gates once for each batch.
-Run the automated checks on the signed build before the hands-on session.
-After the session, verify all six update rehearsals against the final appcast digest, and every other signed and hands-on result, before asking the operator to publish.
+- Start with the visible split transfer and Undo check in [phase 2](#phases).
+  The fix keeps the native scroll view, but the external accessibility elements still change.
+- In parallel, check the system appearance report in a guest and prepare the direct Debug memory check.
+  Use the [second Mac rules](09-quality.md#testing-on-the-second-mac) and separate logs.
+  Run only one screen driver per console and one writer per preference domain.
+- Reserve one quiet Mac for [performance comparisons](#slice-9-decision), with no guest or build running.
+  For display checks, verify both independent backing scales on one host and test capture in a separate window first.
+- Keep the [signed records](#renew-the-records) separate from development evidence.
+  Release signing, notarization, host installation, upload, feed changes, promotion to `main` and deployment remain on hold.
 
-Prepare one checklist for the operator to use in one session with the final signed build.
-Include:
+#### Ship bar
 
-- a pane moved between two displays, one of them on another graphics chip;
-- the two checks by hand, the guest session and a review of the finished pages;
-- the inspector, blur, search, a pane without vsync, two saved sessions side by side, a real input method and VoiceOver;
-- native full screen, the slide of the Quick Terminal at each edge, and `quick-terminal-screen` with two displays;
-- the system beep, a notification, and the attention and badge of the Dock icon;
-- secure input: the shield at a password prompt, and other apps that then get no keys;
-- a `global:` key pressed in another app, and typing after the "Close Tab?" question, which must reach the neighbor tab.
-
-Use the private verification copy of the build under test for slice 9 only.
-Reserve final signed evidence for slice 14 and the operator session for slice 15.
-An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
-For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
-A missing result, an empty suite or an unexplained skip keeps the item open.
-Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen.
-See [testing on the second Mac](09-quality.md#testing-on-the-second-mac) for access, screen checks and parallel work.
-For a check of display scale, use one host with two independent displays and verify both backing scales first; the second Mac comes first, then this Mac.
-Verify the capture command on a separate test window before using a Mac for a visual comparison.
-Run the three terminal comparisons on one quiet Mac with no guest or build running.
+- [ ] Move from `libghostty-vt` 1.1.0 to a newer signed public release containing the fix for [issue 15464](https://github.com/ghostty-org/ghostty/issues/15464).
+  Replay the issue stream in the comparison and both pane runs.
+  Development can continue on the current pin.
+- Require one terminal library, a build without the mirror, clean gates and native lanes, and passing checks and negative controls for the final image.
+- Require a fresh guest install and a populated `1.313` Sparkle update that launches and opens a pane.
+- Complete both audits, two clean design walks, the measurements, the public pages and the operator session.
+  Only the two [live checks](#publication) wait for publication.
 
 #### Rules of the phases
 
-This work makes YEN worse if a feature of Ghostty disappears without an answer from the operator, or if YEN owns code that the library already provides.
-
-- Each phase ends with an app that starts and a commit with its proof.
-  Run every declared gate and keep every test active.
-  Verify the full [pane inventory and concurrency checks](16-rebuild.md#check-the-vt-pane) in both modes.
-  A development checkpoint may carry only candidate failures reproduced on the unchanged base with the same tests and findings.
-  Record both revisions, the failing checks and the evidence for each comparison.
-  New failures, missing results and unrelated failures block the checkpoint.
-  All gates must pass before release.
-- The current engine passes the native lanes until slice 10, so the app on that engine stays a real fallback until then.
-- Freeze the engine pin during the work, and move the library only on purpose.
-- Repeat [the comparison](16-rebuild.md#run-the-comparison), [both pane runs](16-rebuild.md#check-the-vt-pane) and [the Debug startup checks](16-rebuild.md#check-vt-at-debug-startup) after a change of the library, the pane or their runners.
-  Verify linkage and the isolated probe separately from startup in the signed verification copy.
-  Keep startup and the mixed split open until the live checks pass on that build.
-  Stop at a new crash or a difference that no upstream commit explains.
-- Each proof has a control that must fail.
-- A stop ends the work on its phase and brings the measured facts to the operator, who changes the requirement, waits for upstream or takes the fallback.
-- When upstream releases a renderer library, stop and compare it before writing more renderer code.
-- A security fix that cannot wait ships as `1.313.x` from `main`.
+- Reproduce each suspected defect in the signed verification copy before fixing it.
+  Write a failing check first, preserve its control and obtain independent review.
+  Keep Ghostty features unless the operator decides otherwise.
+  Leave library responsibilities in the library.
+- Land reviewed batches on `rebuild` with a working app and evidence tied to the source and test inputs.
+  Run the declared gates once per batch.
+  Verify the [pane inventory and concurrency checks](16-rebuild.md#check-the-vt-pane) in both modes.
+  A development checkpoint may carry only candidate failures with identical tests and diagnostics on the unchanged base.
+  Record both revisions and comparisons.
+  New failures, missing results and unexplained skips block the checkpoint.
+- Freeze the engine pin and keep its native lanes working through the switch.
+  After library, pane or runner changes, repeat [the comparison](16-rebuild.md#run-the-comparison), both pane runs and [Debug startup](16-rebuild.md#check-vt-at-debug-startup).
+  Check linkage, the isolated probe and a live mixed split separately.
+- Follow the [native test rules](09-quality.md#native-test-suite) for visible work.
+  A private verification copy proves only the tested build.
+  Repeat affected checks on changed inputs and collect release evidence against the final candidate.
+- Stop the affected phase for an unexplained difference, a new crash or a stated stop condition.
+  Report the evidence for the operator to decide whether to continue, wait or keep the engine.
 
 #### Phases
 
-For each suspected app issue, reproduce it first in the signed verification copy.
-Fix one area in one branch, and let a reviewer who did not write it read the change.
+Slice 9 covers phases 2 through 8 and the [backend tests](#tests-of-the-new-backend).
 
-- [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
-    1. Startup opens no extra shell, and the first frame shows.
-    2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
-    3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
-    4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
-    5. A collapsed split returns with its last frame during synchronized output, and a hidden tab returns without a black or blank frame, also after Mission Control or a window preview shows it.
-    6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
-  - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
-    Start with the first split, then measure later splits with the [same workload](16-rebuild.md#acceptance-budgets).
-    Most of the gap in Bash and Zsh with sessions off came before macOS created the `login` process.
-    In offscreen Bash splits with sessions off, the direct pane got its first positive size before window attachment.
-    It opened with the fitted grid at attachment, while the engine started before layout and resized later.
-    Holding the size back delayed only the direct pane until release or the background startup deadline.
-    Trace creation, layout and attachment on screen before changing shell integration.
-    Preserve the first fitted grid and the checks for panes moved or closed before layout.
-    Five measured rounds put the first Zsh prompt on direct panes behind stock even with sessions off.
-    The direct ranges with sessions on and off overlapped for both the first split and later splits.
-    Repeat the [ordered split traces](16-rebuild.md#acceptance-budgets) on each new design.
-    Both a flat layout and anchored views sometimes lost focus when a neighbor closed.
-    Keep the [scroll view of each live pane](16-rebuild.md#terminal-backend) across splits while testing the startup cost.
-    Compare tear-off and Undo on screen, including whether the returning pane gets a window and responds after the window becomes key.
-    In both hidden builds, Undo restored the source tree after a tear-off but the returning pane still had no window.
-    Repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` with both delays.
-    In six right splits per build, both backends kept the same shell, visible rows, focus and keyboard input before and after the change.
-    On both backends, macOS reported destruction of the surviving pane’s old text and scroll accessibility elements on split and collapse.
-    Resizing the divider preserved those references.
-    The external references also changed on the neighbor and survivor panes in the new build.
-    With pane headers enabled, both backends kept the group labels, first visible row, focus and typed input.
-    The header reduced the viewport by two rows, so the check for an unchanged last row failed.
-    Collapsing the split restored the original row range.
-    Check VoiceOver continuity with headers on and off, separately from native scroll view reuse.
-    On screen, drag the last pane into another window, then immediately reload and resize it.
-    Use a physical drag for this check.
-    The focus check stopped the automated drag when another window of the app appeared above the target.
-    Check the PTY and renderer against the fitted width after each change.
-    With a stale scroll view, a hidden window sometimes kept 117 columns where only 48 fit.
-    Requiring the scroll view to own the pane kept the PTY and renderer at the fitted width in 12 repeats.
-    A restored pane can reuse a UUID while the scroll view still holds the old instance.
-    In a visible build, verify pane ownership, focus and input after replacement, moves, collapse, zoom and undo.
-    Repeat the quiet comparison before claiming a speedup.
-    At 120 by 36 cells, compare unmapped graphics memory and IOAccelerator allocations across repeated prints and returns to idle.
-    The direct app used more memory than stock after one pane went idle and less at ten panes with sessions off.
-    With sessions on at ten panes, the app alone used less memory than stock.
-    Adding the separate session processes put the total above stock.
-    Report both footprints again after each change.
-    Trace idle CPU and wakeups with one tab and five tabs, keeping password detection active.
-    In the isolated focused host, the repeating timer polled more often, used fewer instructions and recorded more interrupt wakeups.
-    Match the polling interval after each check and isolate work that only the windowed app does.
-  - [ ] Slice 9: profile bulk output in the direct pane with sessions off.
-    Use the compact print in `83` through the cursor reply at the stock size of 120 by 36 cells.
-    In the instrumented `142` probe, bulk output averaged about 1 KiB per read.
-    Reading again immediately rarely combined deliveries and increased the instrumented instruction count for small writes.
-    In a private probe, synchronous delivery reduced instructions and context switches but made the reader wait for parsing.
-    The ranges for process interrupt wakeups overlapped.
-    Isolate the cost of waking the reader.
-    Waiting for 4 KiB or a timer raised the 95th percentile of reply time for 3 KiB bursts.
-    Bulk throughput ranges overlapped.
-    Try batching only bytes already available, keeping the reader independent of a slow parser.
-    Require a prompt reply below the batch limit and the complete tail at exit.
-    Repeat `83` with sessions on and keep the session process separate in CPU and memory comparisons.
-  - [ ] Slice 9: lay out a full frame of changed rows with no more CPU than the engine.
-    Compare CPU time per change for `update-words` and `update-mixed` against the engine on the same quiet Mac.
-    Most ordinary runs are new, while mixed text often needs a run that the cache has evicted.
-    Creating the CoreText typesetter accounts for most of the time on a direct cache miss.
-    Both paths used similar run lengths and font features.
-    For 200 distinct mixed-text updates, the two paths’ typesetter call counts overlapped.
-    Profile row splitting, shaping, tile lookup and object release across all renderer threads.
-    Verify the sequence of distinct images so a missed update cannot look like less work.
-    Check retained memory before changing the cache.
-    Keep the frame controls and the text and pixel expectations unchanged.
+##### 2. Windows and performance
 
-  Repeat the [key-to-screen measurement](09-quality.md#key-to-screen) on a quiet Mac.
-  Warmup passed, but background activity prevented a scored run.
-  Keep both controls.
-  Adding one frame of delay must measure slower, and redrawing every row must cost more.
-- [ ] **3. Correct text.** The offscreen tests compare 842 cases with the engine on Macs with and without Osaka Mono.
-  Four outline triangles differ by one antialiasing sample.
-  - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
-    The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
-    At 1×, check the whole page against the same reference.
-    At both scales, compare ink outside the cell across styled, inverse and wide cells with stock Ghostty.
-    At 2×, Select All matched explicit colors inside those cells in both YEN backends.
-    Compare partial selection and clearing on screen at 1× using the [same checks](16-rebuild.md#text-against-stock-ghostty).
-    At 2×, 13 drags per renderer selected exactly the expected cells, including both directions across wide characters.
-    Selected pixels matched stock within one channel step on direct panes and exactly on engine panes.
-    No pixel outside the selection changed and all 39 clears restored the full comparison area.
-    Across all 14 unselected Display P3 comparisons, the same 26 direct cells differed from stock by more than one step.
-    Eleven differed by two steps and only emoji and U+0378 differed by more.
-    At 1×, repeat the block cursor on emoji, mixed direction and SGR 5 checks, including the [blink control](16-rebuild.md#text-against-stock-ghostty).
-  - [ ] Slice 9: repeat font size, style and family changes during synchronized output.
-    Check the grid, shell size, restored text and restored selection colors in equally sized views.
-    At 2×, Menlo at 11 points filled the last cell of the 144 by 40 grid in both panes after the shell reported that size.
-    The initial windows differed by four points in each dimension.
-    Check the [reload differences](16-rebuild.md#text-against-stock-ghostty) at 1×.
-- [ ] **Slice 9 decision.** Repeat the [quiet comparison](16-rebuild.md#quiet-session) of speed and memory against stock Ghostty after each design.
-  Report the values and ranges to the operator.
-  Continue when text matches apart from documented differences and each speed range overlaps or beats stock Ghostty.
-  If a result remains worse with no overlap after two different designs, stop for the operator to choose further work or the current engine.
-- [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
-  Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`.
-  - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
-    Require one `CSI ? 997` report even when the app reapplies its settings.
-    Check the engine separately for repeated reports on reload before using it as a reference.
-  Control: one changed default fails the comparison of both readers.
-- [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  - [ ] Slice 9: use VoiceOver to read selected text after scrollback in both running panes.
-    Include repeated words, a flag, a combining accent, a rectangular selection and output that changes during the read.
-  - [ ] Slice 9: repeat the long composition with a real input method in both panes of the signed verify copy.
-    The [blocked paste check](16-rebuild.md#state-isolation-in-the-guest) covers scripted input only.
+- [ ] Physically drag the last pane into another window, then immediately reload and resize it.
+  The automated drag stopped when another window covered the target.
+  Check PTY and renderer width against the fitted grid after each change.
+  Compare tear-off and Undo on screen.
+  In hidden windows the restored tree lacked a window for the returning pane.
+  Verify ownership, focus and input after the window becomes key, replacement with the same UUID, collapse, zoom and Undo.
+  Preserve the native scroll view of each live pane and keep both delays in `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` as regression tests.
+- [ ] Run one visible pass with sessions off.
+  Verify one shell and a visible first frame, then check that only the intended pane receives input.
+  Cover clicks, sheets, split moves, the palette, notifications and window changes.
+  Closed views must never reclaim focus.
+  At both scales, check that the display link starts after idle, stops after a clean tick and restarts on tab return.
+  Require the last synchronized frame after collapse and no blank frame after a tab switch, Mission Control or a window preview.
+  Inspect Surface, Keyboard and Terminal IO and verify that password prompts leave no captured input.
+- [ ] Trace creation, layout and attachment on screen before changing shell integration.
+  Earlier traces placed most of the Bash and Zsh split gap before `login`.
+  Preserve the first fitted grid and handle panes moved or closed before layout.
+  Repeat the [ordered split traces](16-rebuild.md#acceptance-budgets) on the current scroll view implementation.
+  Compare first and later prompts with sessions on and off.
+- [ ] At 120 by 36 cells, measure unmapped graphics memory and IOAccelerator allocations across repeated prints and returns to idle.
+  Compare one and ten panes, separating app and session footprints.
+  Trace idle CPU and wakeups with one and five tabs, password detection active and equal polling intervals.
+- [ ] Profile bulk output at 120 by 36 cells with sessions off, from the compact print in `83` through the cursor reply.
+  Isolate reader wakeups in `142` with sessions off, then repeat `83` with sessions on.
+  Report session CPU separately.
+  Test batching only available bytes without waiting for the parser, a timer or a full buffer.
+  Protect short replies, 3 KiB bursts and the complete tail at exit.
+- [ ] Match or beat engine CPU per full-frame change for `update-words` and `update-mixed`.
+  Profile row splitting, CoreText shaping, tile lookup and object release across renderer threads.
+  Check retained memory before changing the cache.
+  Verify every distinct frame, including the pixel and missed-update controls.
+
+##### 3. Text and display scales
+
+- [ ] Finish [stock rendering comparisons](16-rebuild.md#text-against-stock-ghostty) with `129`.
+  At 1×, compare the whole page, partial selection and clearing, emoji block cursors, mixed direction and SGR 5 with the blink control.
+  At both scales compare ink beyond styled, inverse and wide cells.
+  Record a reason for every remaining difference and preserve YEN’s approved colors.
+  At 2× the selection checks passed, but 26 unselected Display P3 cells still exceeded one channel step.
+  Only emoji and U+0378 exceeded two.
+- [ ] Repeat synchronized changes to font size, style and family with equal window dimensions.
+  The earlier 2× windows differed by four points in each dimension.
+  Verify the grid, shell size, restored text and selection colors, including reloads at 1×.
+
+##### 4. Configuration and key bindings
+
+- [ ] Change system appearance in a guest with mode 2031 enabled.
+  Require one `CSI ? 997` report from a direct pane even when settings reapply.
+  Check the engine separately for duplicate reports on reload.
+  Preserve the changed-default control for the two readers.
+
+##### 5. Input and accessibility
+
+- [ ] Check VoiceOver with pane headers on and off during split, divider resize and collapse.
+  On both backends macOS destroyed the old text and scroll elements on split and collapse, but kept them on resize.
+  With headers, the first visible row stayed fixed and the tested viewport lost two rows until collapse.
+  Verify speech continuity separately from native view reuse.
+- [ ] Read selected scrollback in both panes with VoiceOver.
+  Include repeated words, a flag, a combining accent, a rectangle and output changing during speech.
+- [ ] Repeat long composition with a real input method in both backends.
+  Verify candidate window placement at the cursor with combining marks and a wide character at the right edge, including after a display change.
   Stop if a library defect blocks a common layout or input method.
-- [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
-  Confirm that the original process still answers after the sweep of unused sessions.
+- [ ] Verify physical keys during a [blocked paste](16-rebuild.md#state-isolation-in-the-guest) in both backends in a disposable guest.
+  The signed verification copy passed the scripted check with sessions off.
 
-  Run these checks in slice 9.
-  - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
-  - A guest account: the whole login path with the username, hushlogin, logical directory, a quoted command and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
-  Stop: a session of `2.000` is lost at quit or at a later update.
-- [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
-  Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
-  Stop: a clipboard question freezes the window.
-- [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
-- [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
-  Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
-  Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
-  YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
-    Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
-    Open a window of an app built with the [engine tree absent](16-rebuild.md#build-without-the-engine) in that guest run, with the default configuration: its first start had the window turned off and showed only the menus, so no pane of it has been seen.
-  - [ ] Slice 11: remove the engine cross-check from the [theme review](02-design-system.md#upstream-theme-review) when the mirror goes.
-    Keep the direct archive and package checks and the question about every changed collection.
-  - [ ] Slice 11: decide what replaces the Ghostty route of the vendor phase in `/update-yen`: the library route alone, or that route plus a read of Ghostty's changes in an upstream clone without the mirror.
-    [The security rules](04-security.md) say that the audit reads both projects.
-  - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
-    Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
-    Remove only engine-exclusive libraries from the component notice and make the vendor phase of `/update-yen` work without the mirror.
-    Move the pins used by `tests/171` and the `notice-pins` gate of `08` to the signed VT sources and `yen-vt/shader-inputs.json`.
-    Keep the sections that `ToolLibraries.txt` references for Highway, simdutf, uucode and Wuffs, and the shader notices for glslang and SPIRV-Cross.
-    Read the two additional uucode licenses from the full archive pinned by the signed source, because the VT dependency archive omits them.
-    Verify the Zig package hash and the full archive digest before using those files.
-    Move the Elvish and Nushell data path patches used by `app-share.ts` before deleting `scripts/lib/engine-prep`, and update their paths in `yen-app/share.json`.
-    Move those files when retiring the engine capture.
-    An earlier move invalidates the capture in test `567`, then leaves later edits outside the engine digest.
-    Update the release, vendor and native component path checks together.
-    Run tests `713` and `792` against the relocated sources and both complete shell loaders.
-    Then `08` must pass on an app without the engine: `notice-pins` is the only gate that refuses it.
-    Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
-  Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
-  Control: `YENKit` back in the link step fails the check.
-  Stop for operator review if a regression falls outside overlapping measurement ranges.
+##### 6. Processes and sessions
+
+- [ ] Start the app and open a pane alongside a running `1.313` session.
+  Use the verified release helper and require the original process to answer after the unused-session sweep.
+  Attachment to the old session is optional.
+  Stop on a lost `2.000` session at quit or update.
+- [ ] In a guest compare current Bash, fish, Elvish and Nushell loaders with the engine.
+  Cover readable and search-only folders and verify `XDG_DATA_DIRS`.
+- [ ] Check the full guest login path against the [host environment rules](16-rebuild.md#terminal-backend).
+  Cover username, hushlogin, logical directory, quoted commands, literal arguments and inherited variables from Xcode, desktop and shell launches.
+
+##### 7. Product features
+
+- [ ] Run the native suites, guest automation and workspace rows on direct panes.
+  Cover windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit.
+  Stop if a clipboard question freezes the window.
+
+##### 8. Images, effects and actions
+
+- [ ] Verify Kitty images, background images, opacity, blur, custom shaders and executable actions in an engine-free developer build.
+  Run `146-app-actions.ts` and account for every excluded case.
 
 #### Tests of the new backend
 
-This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
+Keep the [27 test families](16-rebuild.md#test-families-of-a-direct-pane) and their negative controls.
+Preserve all 55 reference checks, including AppleScript and rendering, and the matching `e8472f12` archive and `e96bf385` guest records outside the runners’ output paths.
+Repeat affected checks when inputs change and track invalid configuration, restored tab selection and leak growth separately.
 
-- [ ] Find why two panes in a row neither closed nor showed text for 10 seconds, once, in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot` on a loaded Mac.
-  The programs ran: `login`, or the program that it started, was held until the close, which no test forced yet; a lost terminal, fork, exit event and reader are ruled out.
-  The next failure names the child, its state and the bytes it wrote.
-  Capture the pane’s own child process tree before the timeout and compare the two launches.
-  A terminal that another pane takes away does not explain it: 53 forced losses during the start all closed within 4 seconds.
-- [ ] Decide whether a closing pane should end the input of a program that ignores the hangup before it kills it.
-  Such a program once finished in 0.46 seconds when it saved at the end of its input; now it sees no end and gets SIGKILL after 2 seconds.
-  Ghostty gives it no end either, but waits without limit.
-  `revoke` on the terminal is no way to do it: with a program that was still writing it hung, and no new terminal of the whole Mac worked for 9 minutes.
-- [ ] Slice 9: run `sudo` with a program as a pane's own command, close the pane, and check that the program ends and the next pane keeps its terminal.
-  YEN may not kill a child of another user, and no test can start one without a password.
-- [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
-  Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
-  Verify that test with both `umask 022` and `umask 077` before recording its new digest.
-- [ ] Repeat affected [reference checks](16-rebuild.md#terminal-backend) when comparison inputs change.
-  Keep all 55 checks mapped, including AppleScript and rendering.
-  Preserve the `e8472f12` archive and the matching `e96bf385` guest records outside the runners’ fixed output paths.
-  Separate unsigned results from signed, guest, operator and later checks.
-  Track invalid configuration, restored tab selection and leak growth separately.
-  Repeat crash comparisons in an isolated guest.
-  Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
-  Reject new private reports and keep ambiguous or missing evidence open.
-- [ ] `signed` Repeat `12` on the installed release after its walkthrough.
-- [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
-  Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
-- [ ] Resolve the four assertion differences that [the batch](../scripts/rebuild/137-gate-batch.ts) rejects on the unchanged branch.
-  Renew the seven added inputs in test `245` and the bundle and offline records in `256`.
-  The latter now include the third-party component notice, and the offline records also include test `171`.
-  Keep the expected digests fixed until the signed records are renewed.
-- [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
-  Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
-  Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Slice 10, family 25: crash the app in a guest and check that `+crash-report` and `12` name the same macOS report.
-- [ ] Slice 14: run [`146-app-actions`](16-rebuild.md#build-without-the-engine) on the signed app for `169`, `GFB-cli.boo`, `GFB-cli.crash-report`, `GFB-cli.show-config` and family 22.
-  Record the 3 rows again with `20 --yen-app`.
-  For family 25, find the function of a crash with `atos` and the archived dSYM.
-- [ ] Slice 11: require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
-  This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
-  - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
-  - Rewrite tests `45`, `163`, `267` and `457`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
-  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `755`, `761` and `790`.
-    `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
-  - Remove its paths from these tests, which pass without it: `153`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641` and `794`.
-  - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
-  - Give `RemoteHostsPaletteContractTests`, `TerminalPresentationSettingsTests`, `WindowBorderRenderingPolicyTests` and `TerminalViewContainerTests` types of YEN, because each uses a type of the engine's wrapper files.
-  - Give `AppKeysTests`, `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests` and `DirectWindowTests` recorded answers of the engine in place of a live engine pane or reader, because each compares with one.
-  - Remove the engine's types from `SurfaceView_SearchStateTests` and `TerminalChromeAppearanceTests`.
+- [ ] Capture the child process tree, state and output before the timeout in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot`.
+  Compare both launches under load.
+  Forced terminal loss did not reproduce the stall.
+- [ ] Decide whether to end input before killing a child that ignores hangup.
+  Test a program that saves on end of input against the current two-second kill deadline.
+  Avoid `revoke`, which blocked new terminals during a write.
+- [ ] With an authorized guest account, close a pane running its own `sudo` command.
+  Verify that the process ends and the next pane retains its terminal without YEN signaling another user’s child.
+- [ ] Run a separate direct Debug diagnostic for [group 6a](16-rebuild.md#person-checks).
+  Verify the build inputs and active backend.
+  `54 --vt-release` marks a scratch build that the official recorder refuses.
+  Preserve that refusal and check more than 100 classes, zero leaked YEN classes and no leaked-byte growth from round 10 to 50.
+- [ ] Repeat crash comparisons in an isolated guest with `scripts/manual/12-check-recent-crashes.sh` on both fresh report folders.
+  Compare macOS headers with archived YEN and zmx binary IDs.
+  Reject new private reports and keep ambiguous or missing results open.
 
-Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
-For 23 of the 27 families the current app or its printed list is the reference.
+#### Slice 9 decision
+
+- [ ] Repeat the [quiet comparison](16-rebuild.md#quiet-session) on each design, including [key to screen](09-quality.md#key-to-screen).
+  The earlier split measurements predate the scroll fix and key-to-screen warmup yielded no score.
+  Adding a frame of delay must measure slower and redrawing all rows must cost more.
+  Report values and ranges to the operator.
+  Continue when text matches apart from documented differences and speed ranges overlap or beat stock Ghostty.
+  After two different designs with a worse nonoverlapping result, stop for the operator to decide.
+
+#### Switch the default
+
+- [ ] Slice 10 turns on direct panes in every build.
+  Pass the gates, native suites and guest runs on that default before removing the engine.
+  Launch separately with `keybind = chain=new_tab` as the first setting in a config file and in a theme.
+  With the default configuration, verify a visible window and working pane in a guest with [the engine tree absent](16-rebuild.md#build-without-the-engine).
+  A menu-only launch does not count.
+- [ ] For family 25 crash the app in a guest and match `+crash-report` to the same macOS report found by the recent crash checker.
+
+#### Remove the engine
+
+Slice 11 can prepare inventories and reference captures now.
+Retire the engine only after slice 10 passes.
+Keep user files and the MIT and component notices for everything that stays.
+
+- [ ] Freeze the final engine answers and frames before removing live comparisons.
+  Reuse the 80 recorded answers in `EngineAnswers.json` and verify them against the pinned engine before removal.
+  Include `83`, selection, reloads and the last engine size, startup, memory and throughput measurements.
+  Compare the new build on the same workload and stop for operator review on a nonoverlapping regression.
+- [ ] Remove `YENKit`, its mirror, patches, branding, Zig overlays, backend, redundant interface, build switches and obsolete runners.
+  Update the tracked project, `54`, `scripts/rebuild/lib/vt-debug.ts`, `scripts/rebuild/lib/vt-static.ts` and `linked-engines`.
+  Build with the mirror absent, verify the header and linked versions agree and fail if a second engine returns.
+- [ ] Replace the mirror in `04`, the vendor flow, [publish step P1](../.agents/skills/update-yen/references/zip-publish.md) and the prerequisites in [AGENTS.md](../AGENTS.md).
+  Choose how to review upstream changes without a permanent mirror while preserving [both upstream audits](04-security.md).
+  Remove the engine cross-check from [theme review](02-design-system.md#upstream-theme-review) and retain direct archive and package checks for each changed collection.
+  Remove `msgfmt` from environment validation and host pins once its last build consumer is gone.
+- [ ] Move both Elvish and Nushell data path patches with the engine capture before deleting `scripts/lib/engine-prep`.
+  Update `yen-app/share.json`, release, vendor and native component path checks together.
+  Preserve the name rules in `prepare-engine.sh` and `brand-urls.sed` for `inherited-merge.ts` before retiring their sources.
+  Moving the shell patches early breaks test `567` and leaves subsequent edits outside the digest.
+  Repeat `713`, `792` and both full shell loaders.
+- [ ] Move `171` and the `08` notice checks to the signed VT sources and `yen-vt/shader-inputs.json`.
+  Remove only engine-exclusive entries.
+  Retain Highway, simdutf, uucode and Wuffs as referenced by `ToolLibraries.txt`, plus glslang and SPIRV-Cross.
+  Verify the full uucode archive digest and Zig package hash before reading the two licenses absent from the dependency archive.
+  Retain the three font licenses and include `minisign` when checking signed inputs.
+  Rehearse `08` without the engine using the isolated [parked change](#parked-branches).
+  Require a clean run on the candidate after renewal.
+
+##### Removal inventory
+
+Repeat the full Bun suite without the engine tree and search for remaining dependencies.
+Keep each behavior and negative control until its requirement changes.
+
+- Retire tests `152`, `200`, `475`, `692` and `739` with the engine preparation.
+  Retire `10-update-ghostty.sh`, `136`, `138`, `139` and the app’s `KeyEventSynthesizeTests` after confirming equivalent pane coverage.
+- Rewrite the patch and surface checks in `45`, `163`, `267`, `457`, `738` and `742`.
+  Keep recorded answers for `755` and `761` and use signed archives for upstream text.
+- Adapt the checks that depend on the prepared tree or the dual build.
+  - Check vendor, gate and input tests `119`, `120`, `123`, `127`, `138`, `139`, `145`, `171`, `190`, `192`, `194`, `203`, `206`, `212`, `216`, `231`, `245`, `246-bundled-themes`, `250`, `255`.
+  - Check app and runtime tests `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `595`, `610`, `640`, `649`, `727`, `736`, `772`, `790`, `795`, `798`, `799`.
+  - Preserve positive detection of engine types in `798` and `799` with fixtures.
+  - Remove obsolete paths in `153`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641` and `794`.
+- Update scripts `03`, `04`, `05`, `14-vendor.sh`, `42`, `gen-third-party-notices.ts`, `native/01` and the vendor skill.
+  Review rebuild scripts `08`, `20`, `21`, `54`, `86` through `88`, `100`, `132`, `133`, `135` and `140`.
+  Check remaining users of `zig-sdk-workaround.sh` before retiring the engine build.
+  Preserve the zmx and metadata controls when replacing mirror checks.
+- Replace engine types in `RemoteHostsPaletteContractTests`, `TerminalPresentationSettingsTests`, `WindowBorderRenderingPolicyTests`, `TerminalViewContainerTests`, `SurfaceView_SearchStateTests` and `TerminalChromeAppearanceTests`.
+  Replace live comparisons in `AppKeysTests`, `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests`, `DirectWindowTests` and `DirectFrameTests` with verified references.
 
 #### Final audits
 
-The operator asked for these audits before `2.000` ships ([Decisions](00-foundation.md#decisions)).
-This work makes YEN worse if a refactor changes what a user sees or loses without a test that would notice, or if a cleanup of an inherited file makes the next engine bump harder to merge.
-
-- [ ] Slice 12: read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
-  A first read has begun, because this code stays when the engine goes; the lines of phase 9 are read again afterward.
-  Each fault below was seen in a run and needs its fix on `rebuild`:
-  - [ ] `+ssh` changes each byte of its arguments and environment that is not UTF-8.
-  - [ ] The time to read key bindings grows with the square of their number, so a theme with thousands of them holds the launch.
-  - [ ] Restore the lock cursor at a password prompt.
-    Compare canonical input with echo off against a noncanonical control with echo off.
-
-  Each of these comes from reading only; write a failing test first, or drop it:
-  - [ ] An image placement of extreme size, a pane wider than 16384 pixels, a line style at a tiny font size, or an extreme number in a key sequence of a `+action` ends the app or stops its drawing.
-  - [ ] A flood of bells, titles or folder reports fills the main queue without a limit.
-  - [ ] Two hosts that are added to the SSH cache at once lose one of them.
-  - [ ] A pointer over a link in a prompt colors the padding, and an inverse full block has another color than in the engine.
-- [ ] Slice 12: **finish the second, independent audit of `2.000`**: fresh reviewers read every change made since the first audit, the whole new backend included, and each finding closes before the build.
-  A reviewer reads only code that it did not write.
-  Check [the agreed removals](00-foundation.md#decisions) against `tests/fixtures/removed-names.ts` and the final bundle.
-- [ ] Slice 13: review every running app and website surface in light and dark mode with the existing design system.
-  Fix alignment, spacing, wording, contrast, focus and motion faults until two consecutive walks find nothing.
-  Known: accent text is tuned to the white window background, so on the palette's light gray it reaches about 4.2:1 of the 4.5:1 it needs.
+- [ ] Slice 12 requires a line-by-line review of everything that ships, including the removal changes.
+  Check defects, unnecessary cost and duplication, then run all gates and native lanes together.
+- [ ] Reproduce and fix the three observed defects.
+  Preserve non-UTF-8 argument and environment bytes in `+ssh`.
+  Avoid quadratic loading of large key binding sets.
+  Restore the password lock cursor with echo off in canonical mode and a noncanonical control.
+- [ ] Reproduce or dismiss these code review leads before changing behavior.
+  - Test extreme image sizes, widths over 16,384 pixels, tiny line styles and extreme key sequence numbers in executable actions.
+  - Check whether bells, titles or directory reports can fill the main queue.
+  - Add two SSH cache entries concurrently and check that both survive.
+  - Compare link padding and inverse full block colors with the engine.
+- [ ] Have independent reviewers read every change since the first audit, including the whole new backend.
+  Close each verified defect and compare [agreed removals](00-foundation.md#decisions) with `tests/fixtures/removed-names.ts` and the final bundle.
 
 #### Checks of the last changes
 
-Include these checks in the [design round](#final-audits) with a verification copy.
+- [ ] Slice 13 uses a verification copy to review all app and website surfaces in light and dark mode.
+  Fix alignment, spacing, wording, contrast, focus and motion until two consecutive walks find nothing.
+  Check palette accent text against its actual light gray background at 4.5:1.
+- [ ] Check full screen with an update visible.
+  Exercise Settings reset, rollback, outside edits, linked files and a failed save.
+- [ ] If an isolated guest has verified microphone input, try Dictation with only Accessibility and Microphone.
+  Otherwise defer this experiment until after release.
+  Cover on-device recognition, insertion, partial recovery, missing models, foreground and background first use, denial and revocation.
+  Only the active app may request an undetermined permission.
+  Keep [current permission checks](11-speech-to-text.md#permissions) until the shortcut, transcript and insertion work without Speech Recognition.
 
-- [ ] Full screen with an update shown, and in Settings: reset, rollback, an outside change, a linked file and a failed save.
+#### Renew the records
 
-- [ ] Before `2.000`, try Dictation with only Accessibility and Microphone if a clean, isolated guest is available.
-  If no suitable guest is available, defer the trial until after release.
-  Verify microphone input in the guest first.
-  Test on-device recognition, insertion and recovery of partial text after an error.
-  Check the unavailable state when the language model is missing.
-  Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
-  Test first use with YEN active and in the background.
-  Check that only the active app can ask for an undetermined permission.
-  Verify recovery after denial and revocation in each state.
+Seven tests currently fail across `240`, `245`, `252`, `253` and `256`.
+The [batch checker](../scripts/rebuild/137-gate-batch.ts) rejects four changed diagnostics in `245` and `256` even on the unchanged base.
+Keep the frozen digests until renewal.
 
-#### Acceptance matrix
-
-This work makes YEN worse if a retired row hides a defect in a feature that ships, or if a kept row forces code for a promise the reset dropped.
-
-Each pending row names what ends it in its `waits_for`: a run, a native suite, a step of the [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) or a [check by hand on this Mac](16-rebuild.md#checks-by-hand-on-this-mac).
-No row is waived.
-Only the live checks in `scripts/06-verify-download-links.sh` and `tests/10-production.prod.ts` can wait until publication.
-Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
-
-- [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
-- [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
-  Renew the config guest record with `scripts/rebuild/98-guest-config.ts` and rerun `tests/240-guest-config.test.ts`.
-  In the same run, make a crash folder that cannot be read, that a closed parent hides or that is a link fail instead of counting as 0 in `guest-sessions.ts`, `guest-auto.ts` and `reports()` of `guest-run.ts` in `scripts/rebuild/lib/`; the change voids the 3 `au-shell` records, so renew them then.
-  For malformed UTF-8 in `font-family`, require validation to name the setting and exit 1.
-  Require successful configuration display, an open pane and unchanged user bytes.
-  For scripted quit, verify the second tab stays selected before closing the split, after closing it and on return.
-  Require the split to stay closed and the no-save control to change.
-  Run the five `cp-candidate` path cases with the signed build.
-  In group 5d on the authorized virtual Mac, stage four commands, execute none and stage nothing with remote focus.
-  Repeat that check in step 4 of the sitting.
-- [ ] `signed` **Attach to another Mac with the app that ships.**
-  Two Macs passed an isolated client stall, replay of detached output and a fresh reply from the original process.
-  A separate check simulated a transport failure after detach and verified that the same CLI retried.
-  Two hidden app processes saved and restored one direct pane over SSH.
-  Open the pane from Hosts on the signed build, lose and regain the link, then restore the pane after relaunch.
-  Repeat the stall, detached output and same-process checks in that window.
-  Check [terminal identity](04-security.md#terminal-identity) and the terminfo entry before and after reattaching to the same session.
-  Separately verify that the optional SSH helper uses `xterm-256color` for the connection if terminfo installation fails.
+- [ ] Prepare the candidate inputs before signing.
+  Review [the parked dry run](#parked-branches) and the private guest and fixture fixes saved with `dbcfee647` for tests `208`, `253`, `605`, `643` and `724`.
+  Set the shared parent modes explicitly in [test 605](../tests/605-private-state-folders.test.ts) and verify both `umask 022` and `umask 077` before recording its digest.
+- [ ] Make the crash folder checks in `guest-sessions.ts`, `guest-auto.ts` and `reports()` in `guest-run.ts` fail on unreadable folders, inaccessible parents and symlinks.
+  Renew the three affected `au-shell` records with the candidate.
+- [ ] Refresh the candidate gates, bundle inventory and offline matrix, including the component notice, test `171`, `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts`.
+  Renew guest config, automation and signed receipts for the same inputs.
+  Remove the batch failure list and its digests once the records are renewed.
+  Require a clean full suite.
 
 #### The build that ships
 
-This work makes YEN worse if the signed build comes from another path than the tested one, or if a gate keeps passing on files that no longer ship.
+- [ ] Reconcile the changes on `main` with the release branch before freezing candidate inputs.
+  Confirm that publication can fast-forward and that the reviewed commit still passes the native lanes and both design walks.
+- [ ] Once authorized, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, including for repeats.
+  For the same 84 theme changes in `ghostty-themes-release-20261221-150527-81b7607.tgz` (81 additions and 3 changes), record the approved `--keep` under the new run ID.
+  Ask only if the list differs.
+- [ ] Build and notarize the final candidate and run the release gate with every negative control.
+  Freeze `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` until publication.
+  Never launch the signing original or the app inside the image.
+  Use the required matching copies for tests.
 
-- [ ] `signed` Build and notarize the final candidate after the native lanes and both design walks pass.
-  Run the release gate and verify that every negative control fails as expected.
-  Replace the earlier candidate records and renew the guest evidence for this image.
-  In its vendor run, the operator's answer to the theme review for `2.000` is "keep", for the 84 changes of `ghostty-themes-release-20261221-150527-81b7607.tgz` (3 changed, 81 added, none removed).
-  When the review lists the same archive and changes, the run records that answer itself with `--keep`, because each record is tied to one run; ask the operator only when the list differs.
-  Require [all three runtime captures](16-rebuild.md#captures) and their rows to pass `102 --check` and `13-runtime-capture-rows.ts --check` on the final candidate.
+#### Acceptance matrix
 
-From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.
-Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.
-Release signing remains on hold.
-A previous approval to repeat a build does not authorize another release signature, notarization, upload, feed change, push to `main` or deployment.
-For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, using the reviewed commit.
+Use [the row checks](16-rebuild.md#what-a-row-waits-for) as the single list of individual proofs.
+Run `bun scripts/rebuild/124-row-waits.ts --check` for current totals and `--release` before publication.
+Of 251 rows, 145 pass and 106 are pending.
+Of those pending, 57 need only runs, 10 need only suites and 39 need a person, sometimes alongside other evidence.
+104 rows need work before publication and two require the live release.
+These are evidence requirements shared by the tasks below.
+
+- [ ] Record the native lanes for the candidate and run every outstanding automated check against the required build.
+  No row is waived.
+  Require [all three runtime captures](16-rebuild.md#captures) to pass `102 --check` and `13-runtime-capture-rows.ts --check`.
+- [ ] Renew `98-guest-config`, test `240` and all five `cp-candidate` path cases.
+  Invalid UTF-8 in `font-family` must name the setting and exit 1 during validation.
+  Display the configuration, open a pane and preserve the original bytes.
+  For scripted quit, verify tab two stays selected before closing the split, after closing it and after relaunch.
+  Require the split to remain closed and the no-save control to differ.
+- [ ] Run [the app actions](16-rebuild.md#build-without-the-engine) on the signed build for `169` and family 22.
+  Record `GFB-cli.boo`, `GFB-cli.crash-report` and `GFB-cli.show-config` again with `20 --yen-app`.
+  For family 25 resolve the crashing function with `atos` and the archived dSYM.
+- [ ] From Hosts on the signed build attach to another Mac, lose and regain the link and restore the pane after relaunch.
+  Check a stall, detached output, a fresh reply from the same process, [terminal identity](04-security.md#terminal-identity) and terminfo before and after reattachment.
+  Verify the optional SSH helper falls back to `xterm-256color` if terminfo installation fails.
+  In group 5d stage four commands on the authorized virtual Mac, execute none and stage nothing with remote focus.
 
 #### Runtime weight
 
-This work makes YEN worse if a removed poll hides a state change a user relies on, or if a reordered key path changes what a key does.
-No speed claim is made before the measurement. [Decisions](00-foundation.md#decisions)
-
-- [ ] `signed` **Measure** the signed build against stock Ghostty and `1.313` in one session on a quiet Mac, with every agent paused and the `/benchmark` rules: size, launch, idle CPU and wakeups, memory with 1 and 10 panes, key to screen (`83` times key to shell only), pane start to prompt, and scroll throughput.
-  If sessions or the rounded pane clip is the limiter, test a `ReleaseFast` `zmx` and corner covers.
+- [ ] Measure the signed app against stock Ghostty and `1.313` in one quiet session with agents paused under `/benchmark`.
+  Report size, launch, idle CPU and wakeups, memory with one and ten panes, key to screen, pane to prompt and scroll throughput.
+  `83` measures key to shell only.
+  If sessions or the rounded pane clip limits the result, test a `ReleaseFast` zmx and corner covers.
 
 #### Release rehearsal
 
-- [ ] `signed` Repeat [the automatic rehearsals](16-rebuild.md#update-rehearsal) with the final notarized archive and Sparkle signature.
-  Run `ur-fresh`, `ur-update`, `ur-controls` and `ur-old`.
-- [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
-  On a Mac in another language, look at the window of Sparkle's Updater during an update from 2.000 to a later build: every word in English.
-  Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
-- [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, opening Hosts once, and the menus, Settings, an open panel and an alert in English while the app language is Arabic.
-  Run `ur-click` and `ur-next` in steps 12 and 13.
-- [ ] `signed` Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
-  Recheck every human judgment and command receipt against the final image using [the recording procedure](16-rebuild.md#what-a-person-saw).
+- [ ] Run [the automated rehearsals](16-rebuild.md#update-rehearsal) with the notarized archive and Sparkle signature.
+  Require `ur-fresh`, `ur-update`, `ur-controls` and `ur-old`.
+- [ ] Check each update state, Restart to Update with Settings in front, a minimized window and another Space, one capsule with native tabs, a quiet failed check and the palette row.
+  Verify that quitting after Download installs the update.
+  Close a pane, quit within 30 seconds and relaunch with restoration enabled.
+  The closed pane must stay closed.
 
 #### Public surfaces and documentation
 
-This work makes YEN worse if a public page or a document describes an app that no longer exists.
-Prepare the copy and identify changed screens in slice 13.
-Keep public changes on `rebuild` until release.
+- [ ] In slice 13 prepare the copy and list changed screens.
+  In slice 14 recapture affected manual screenshots and check the homepage, manual, blog, release notes, `public/llms.txt`, privacy and terms against the signed app.
+  Keep changes on `rebuild` until publication.
+  Edit the copy without individual approvals and omit warnings about `1.313` settings or sessions.
+- [ ] Confirm that the signed app no longer writes engine crash records before publishing the disclosure.
+  Set `LEGAL_LAST_UPDATED` when the privacy change ships.
 
-- [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
-  Confirm that the signed app no longer writes engine crash records before publishing the new disclosure.
-- [ ] `signed` **Finish the website's copy**: read the homepage, the manual, the blog, the release notes, `public/llms.txt`, privacy and terms against the signed app, and correct and rewrite them.
-  The operator approved this without a pick for each line, and decided that no page and no release note warns a `1.313` user about settings or running sessions.
-- [ ] `operator` Look at the finished pages once before the release.
+#### Operator session
+
+Prepare one checklist for slice 15 and [record only what the operator observes](16-rebuild.md#what-a-person-saw).
+
+- [ ] Complete the [guest sitting](16-rebuild.md#one-sitting-at-the-guests-screen), including privacy prompts, a second account, Keychain, Dictation, sleep and wake, terminal links and Hosts.
+  Repeat group 5d in step 4.
+  Check English menus, Settings, panel and alert with the app language set to Arabic.
+  Run `ur-click` and `ur-next` in steps 12 and 13.
+  Check English Updater text on a non-English system during the simulated `1.999` to `2.000` update.
+- [ ] Complete both [hardware checks](16-rebuild.md#checks-by-hand-on-this-mac) by disconnecting a dictation headset and a display.
+  Move a pane across displays on different graphics chips.
+  Test blur, search, the inspector, a pane without vsync, two saved sessions side by side, real composition and VoiceOver.
+- [ ] Check native full screen, the Quick Terminal slide at each edge and `quick-terminal-screen` with two displays.
+  Check the system beep, notifications, Dock attention and badge, and a global shortcut in another app.
+  At a password prompt verify the shield and confirm that other apps receive no keys.
+  After the close question check that typing reaches the neighboring tab.
+  Review the finished pages once.
+- [ ] After the installed walkthrough repeat the recent crash check.
+  Verify all six update rehearsals against the final appcast digest and every human and automated receipt against the image.
+  Rehearse [P1 and P2](../.agents/skills/update-yen/references/zip-publish.md) in an isolated copy of the main checkout after the sitting.
+  Stop before P3.
 
 #### Publication
 
-- [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen publish`; stop on a skipped step, an empty receipt or an unexplained warning.
-  Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
+- [ ] The operator starts publication with `/update-yen publish` only after every required check above passes.
+  Only the two live rows and the expressly deferrable Dictation experiment may remain open before publication.
+  Stop on a skipped step, an empty receipt or an unexplained warning.
+  Keep the previous signed artifact available to ship the last good code under a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
 
 - [ ] `operator` Merge into `main` and deploy with the release.
   Verify the serving commit and the live pages.
   Run `YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod` and require the receipt for `EPV-signing-notarization` and `EPV-download-route`.
-  Verify the live app links in the same run of `tests/10-production.prod.ts`.
+  Require `tests/10-production.prod.ts` to run `scripts/06-verify-download-links.sh` successfully and verify all three live app redirects.
   Require a 308 from both `/docs/config` and `/docs/config/reference` to `https://yen.chat/#guide`.
   Require a 308 from `/docs/install/release-notes/<version>` to `https://blog.yen.chat/releases`.
   Check the final destinations after promotion.
@@ -478,6 +421,16 @@ Keep public changes on `rebuild` until release.
 - [ ] `operator` Delete `yen-rh-base` from the second Mac after the live checks pass.
   Retire the release worktrees and branches only after checking ownership and preserving unique work.
   Keep `main`, `rebuild` and concurrent work intact, then remove the completed plan.
+
+#### Parked branches
+
+Keep both local branches backed up outside the working tree until their prerequisites hold.
+Remove each branch and its row when its change lands.
+
+| Branch | Scope | Condition |
+|---|---|---|
+| `parked/dry-run` | Engine-free `notice-pins` and an `/update-yen` rehearsal that stops before signing | Integrate with candidate renewal because the gate tracks four more inputs. |
+| `parked/web-1313` | Two missing blog weeks and layout fixes for `1.313` | Separate from `2.000`. Wait for a clean `main` suite and an explicit deployment request. |
 
 ### After 2.000
 
@@ -496,5 +449,7 @@ A new line states its decision and names the [baseline rows](../rebuild/rows/gho
 ---
 ## WATCH
 
-- Read each new `libghostty-vt` release while the [phases](#phases) run: a fix for one of the [known gaps](16-rebuild.md#terminal-backend) or a renderer library changes a phase, and the fix of issue 15464 is a condition for the release.
-- Check on occasion whether Ghostty has left GitHub (https://mitchellh.com/writing/ghostty-leaving-github); the `/update-yen` vendor phase breaks when it does, and `scripts/lib/upstream.sh` holds the forge plumbing.
+- Check each new `libghostty-vt` release for fixes to the [known gaps](16-rebuild.md#terminal-backend).
+  If upstream releases a renderer library, pause renderer work and compare it first.
+- Watch for [Ghostty’s move off GitHub](https://mitchellh.com/writing/ghostty-leaving-github).
+  Update the forge adapter in `scripts/lib/upstream.sh` for `/update-yen` when it moves.
