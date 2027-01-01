@@ -186,6 +186,35 @@ describe("02-sync-versions writes the tracked host's version from version.json",
 		}
 	}
 
+	for (const target of [MODEL, HOST_PROJECT]) {
+		test(`rejects a stale build number hidden behind a second assignment in ${target}`, () => {
+			const dir = tree("2.000");
+			const field =
+				target === MODEL
+					? '"CURRENT_PROJECT_VERSION": "1313",'
+					: "CURRENT_PROJECT_VERSION = 1313;";
+			const duplicate = field.replace("1313", "STALE");
+			const changed = read(dir, target).replace(
+				field,
+				`${duplicate}\n\t\t\t\t${field}`,
+			);
+			expect(changed).toContain(duplicate);
+			put(dir, target, changed);
+			expectInvalidVersions(dir);
+		});
+	}
+
+	test("requires both app and test configurations to belong to native targets", () => {
+		const dir = tree("2.000");
+		const changed = read(dir, HOST_PROJECT).replace(
+			"isa = PBXNativeTarget;",
+			"isa = PBXAggregateTarget;",
+		);
+		expect(changed).toContain("isa = PBXAggregateTarget;");
+		put(dir, HOST_PROJECT, changed);
+		expectInvalidVersions(dir);
+	});
+
 	test("rejects a build number moved from a target to project settings despite the same count", () => {
 		const dir = tree("2.000");
 		const model = JSON.parse(read(dir, MODEL));

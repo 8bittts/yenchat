@@ -452,6 +452,8 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 `scripts/lib/version-utils.sh` alone derives `CFBundleVersion`, `sparkle:version`, the DMG and checksum file names; never strip dots by hand.
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
 `02-sync-versions.sh` writes `package.json`, `yen-app/YEN.xcodeproj/project.pbxproj` and `rebuild/tracked/project-model.json`, from which that project is written.
+Both host files must declare the release version and build number exactly once in Debug, Release and ReleaseLocal for both YEN and YENTests.
+The check follows the Xcode target references so a value in the wrong configuration cannot replace a missing one.
 `07-stage-release.sh` stages the 3 files for the release commit, and refuses a version whose image GitHub does not serve.
 `finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` made with the Sparkle key.
 A signature that does not verify against the key of the app stops the run before the upload.

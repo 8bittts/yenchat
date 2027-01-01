@@ -78,10 +78,61 @@ HOST_MODEL="$REPO_ROOT/rebuild/tracked/project-model.json"
 HOST_PROJECT="$REPO_ROOT/yen-app/YEN.xcodeproj/project.pbxproj"
 sed -i '' -E "s/\"MARKETING_VERSION\": \"[0-9]+\.[0-9]+\"/\"MARKETING_VERSION\": \"$VERSION\"/g; s/\"CURRENT_PROJECT_VERSION\": \"[0-9]+\"/\"CURRENT_PROJECT_VERSION\": \"$VERSION_INT\"/g" "$HOST_MODEL"
 sed -i '' -E "s/MARKETING_VERSION = [0-9]+\.[0-9]+;/MARKETING_VERSION = $VERSION;/g; s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $VERSION_INT;/g" "$HOST_PROJECT"
-if grep -Eq "\"MARKETING_VERSION\": \"([^\"]*)\"" "$HOST_MODEL" &&
-    ! grep -E "\"(MARKETING_VERSION|CURRENT_PROJECT_VERSION)\": " "$HOST_MODEL" | grep -Ev "\"MARKETING_VERSION\": \"$VERSION\"|\"CURRENT_PROJECT_VERSION\": \"$VERSION_INT\"" > /dev/null &&
-    grep -q "MARKETING_VERSION = $VERSION;" "$HOST_PROJECT" &&
-    ! grep -E "(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = " "$HOST_PROJECT" | grep -Ev "MARKETING_VERSION = $VERSION;|CURRENT_PROJECT_VERSION = $VERSION_INT;" > /dev/null; then
+if python3 - "$HOST_MODEL" "$HOST_PROJECT" "$VERSION" "$VERSION_INT" <<'PY'
+import json
+import re
+import subprocess
+import sys
+
+model, project, version, build = sys.argv[1:]
+targets = ["YEN", "YENTests"]
+configs = ["Debug", "Release", "ReleaseLocal"]
+
+def check(scope, settings):
+    if sorted(settings) != configs:
+        sys.exit(f"Unexpected configurations in {scope}")
+    for name, fields in settings.items():
+        if fields.get("MARKETING_VERSION") != version or fields.get("CURRENT_PROJECT_VERSION") != build:
+            sys.exit(f"Incorrect version in {scope}.{name}")
+
+# JSON and plutil can discard a duplicate assignment while parsing.
+def read(path):
+    with open(path) as source:
+        text = source.read()
+    for key in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION"):
+        if len(re.findall(rf'\b{key}"?\s*[:=]', text)) != len(targets) * len(configs):
+            sys.exit(f"Unexpected number of {key} fields in {path}")
+    return text
+
+settings = json.loads(read(model))["settings"]
+for name in targets:
+    check(f"model.{name}", settings[name])
+
+data = json.loads(subprocess.check_output(
+    ["/usr/bin/plutil", "-convert", "json", "-o", "-", "-"], input=read(project).encode()
+))
+
+def resolve(key, kind):
+    obj = data["objects"][key]
+    if obj["isa"] != kind:
+        sys.exit(f"Expected {kind} for {key}")
+    return obj
+
+root = resolve(data["rootObject"], "PBXProject")
+native = [resolve(key, "PBXNativeTarget") for key in root["targets"]]
+if sorted(target["name"] for target in native) != targets:
+    sys.exit("Unexpected host targets")
+seen = set()
+for target in native:
+    group = resolve(target["buildConfigurationList"], "XCConfigurationList")
+    ids = group["buildConfigurations"]
+    if len(ids) != len(configs) or seen.intersection(ids):
+        sys.exit("Unexpected host configuration references")
+    seen.update(ids)
+    rows = [resolve(key, "XCBuildConfiguration") for key in ids]
+    check(target["name"], {row["name"]: row["buildSettings"] for row in rows})
+PY
+then
     UPDATED+=("tracked host")
 else
     echo "ERROR: a version field of the tracked host was not set to $VERSION ($VERSION_INT)"
