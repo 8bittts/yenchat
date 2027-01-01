@@ -13,8 +13,9 @@
 //
 // Usage: caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder>
 //   --app <YEN.app> --reference <Ghostty.app> --release <libghostty-vt release>
-//   --allocator <folder of run.sh> --may-sign [--verify-dir <folder>]
+//   --allocator <folder of run.sh> (--may-sign | --reuse-verify) [--verify-dir <folder>]
 //   [--old-engine <folder of libyen-internal.a>]
+// --reuse-verify needs the existing --verify-dir and never signs a copy.
 // --old-engine adds a last part, the panes without a window against that engine;
 // every other part uses the engine of this repository.
 //        … --check --work <folder>    only says whether the Mac is ready
@@ -25,6 +26,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
+import { requireSigningWord, sharedVerifyCopy } from "./83-app-runtime";
 import { engineLibrary } from "./142-pane-compare";
 import {
 	argValue,
@@ -50,11 +52,15 @@ import { runSession, type SessionStep } from "./lib/quiet-session";
 import { compileWatch, watchWith } from "./lib/quiet-watch";
 
 const INPUTS = ["app", "reference", "release", "allocator"] as const;
-type Inputs = Record<(typeof INPUTS)[number], string> & {
-	oldEngine: string | undefined;
-	/** The same verify copy serves both runners and every retry. */
+/** The same verify copy serves both runners and every retry. */
+type VerifyCopy = {
+	verifyMode: "--may-sign" | "--reuse-verify";
 	verifyDir: string;
 };
+type Inputs = Record<(typeof INPUTS)[number], string> &
+	VerifyCopy & {
+		oldEngine: string | undefined;
+	};
 const ENDED =
 	"If you changed the display for this session and it is over, set the refresh rate back in System Settings > Displays.";
 
@@ -67,7 +73,7 @@ export function steps(inputs: Inputs, runs: number): SessionStep[] {
 		app,
 		"--app",
 		reference,
-		"--may-sign",
+		inputs.verifyMode,
 		"--verify-dir",
 		verifyDir,
 	];
@@ -162,16 +168,12 @@ function standIn(step: SessionStep): SessionStep {
 	};
 }
 
-function readInputs(work: string): Inputs {
+function readInputs(copy: VerifyCopy): Inputs {
 	const given = INPUTS.map((name): [string, string] => {
 		const path = argValue(`--${name}`);
 		if (!path) throw new Error(`--${name} <path> is required`);
 		return [name, resolve(path)];
 	});
-	if (!process.argv.includes("--may-sign"))
-		throw new Error(
-			"YEN runs as a copy with another signature; ask the operator, then pass --may-sign",
-		);
 	const old = argValue("--old-engine");
 	if (old && !existsSync(old))
 		throw new Error(`--old-engine names nothing: ${old}`);
@@ -182,7 +184,7 @@ function readInputs(work: string): Inputs {
 			given.map(([name, path]) => [name, realpathSync(path)]),
 		) as Record<(typeof INPUTS)[number], string>),
 		oldEngine: old && realpathSync(old),
-		verifyDir: resolve(argValues("--verify-dir")[0] ?? join(work, "signed")),
+		...copy,
 	};
 }
 
@@ -210,6 +212,7 @@ function identityOf(inputs: Inputs, runs: number): Record<string, string> {
 			? engineLibrary(inputs.oldEngine).digest
 			: "none",
 		"the signed copy folder": inputs.verifyDir,
+		"the copy mode": inputs.verifyMode,
 		"the allocator's program": digest(join(inputs.allocator, "main.swift")),
 		"the commit": git(["rev-parse", "HEAD"]),
 		"the number of runs": String(runs),
@@ -227,7 +230,11 @@ function requireAccess(work: string): void {
 		throw new Error(asked.stderr.trim().split("|").at(-1) || "no key tool");
 }
 
-async function dryRun(work: string, runs: number): Promise<string[]> {
+async function dryRun(
+	work: string,
+	runs: number,
+	copy: VerifyCopy,
+): Promise<string[]> {
 	process.on("exit", () => console.log(ENDED));
 	console.log("Dry run: no app starts and no number is a measurement.");
 	const problems = quietProblems(readFacts());
@@ -238,7 +245,7 @@ async function dryRun(work: string, runs: number): Promise<string[]> {
 			string
 		>),
 		oldEngine: argValue("--old-engine"),
-		verifyDir: join(work, "signed"),
+		...copy,
 	};
 	const reading: QuietReading = {
 		at: new Date().toISOString(),
@@ -251,15 +258,17 @@ async function dryRun(work: string, runs: number): Promise<string[]> {
 	return runSession({
 		work,
 		steps: steps(inputs, runs).map(standIn),
-		identity: { "the dry run": "yes" },
+		identity: { "the dry run": "yes", ...copy },
 		check: async () => reading,
 		watch: () => () => undefined,
 		say: console.log,
 	});
 }
 
-async function measure(opts: Options): Promise<string[]> {
-	const inputs = readInputs(opts.work);
+async function measure(opts: Options, copy: VerifyCopy): Promise<string[]> {
+	const inputs = readInputs(copy);
+	if (copy.verifyMode === "--reuse-verify")
+		sharedVerifyCopy(copy.verifyDir, inputs.app, undefined);
 	const identity = identityOf(inputs, opts.runs);
 	requireAccess(opts.work);
 	const [own] = readFacts().displays;
@@ -280,11 +289,16 @@ async function main(): Promise<number> {
 		throw new Error(
 			"This session has no --smoke mode. Use --dry to preview the commands.",
 		);
+	const dry = process.argv.includes("--dry");
+	const check = process.argv.includes("--check");
+	const reuse = process.argv.includes("--reuse-verify");
+	if (reuse || !(dry || check))
+		requireSigningWord([{ copy: "verify" }], process.argv);
 	const work = argValue("--work");
 	if (work) mkdirSync(work, { recursive: true });
 	const opts = parseOptions(process.argv, checkWorkDir(work));
 	watchSignals();
-	if (process.argv.includes("--check")) {
+	if (check) {
 		const reading = await requireQuiet(opts);
 		requireAccess(opts.work);
 		console.log(
@@ -293,9 +307,15 @@ async function main(): Promise<number> {
 		console.log(rateLine(reading));
 		return 0;
 	}
-	const open = process.argv.includes("--dry")
-		? await dryRun(opts.work, opts.runs)
-		: await measure(opts);
+	const copy: VerifyCopy = {
+		verifyMode: reuse ? "--reuse-verify" : "--may-sign",
+		verifyDir: resolve(
+			argValues("--verify-dir")[0] ?? join(opts.work, "signed"),
+		),
+	};
+	const open = dry
+		? await dryRun(opts.work, opts.runs, copy)
+		: await measure(opts, copy);
 	return open.length === 0 ? 0 : 1;
 }
 

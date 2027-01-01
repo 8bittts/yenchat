@@ -9,7 +9,7 @@
 // sessions are off, because a stock Ghostty has none.
 //
 // Usage: bun scripts/rebuild/146-key-screen.ts --app <YEN.app> --app <Ghostty.app> --work <scratch>
-//   [--runs 5] [--smoke] [--max-busy 2] [--may-sign] [--verify-dir <folder>]
+//   [--runs 5] [--smoke] [--max-busy 2] [--may-sign | --reuse-verify] [--verify-dir <folder>]
 //        bun scripts/rebuild/146-key-screen.ts --access --work <scratch>    only names the permissions
 // Writes <scratch>/keys.json, control.json and each receipt. Prints a VALUE
 // line per number, a VERDICT line per comparison, CONTROL|held or

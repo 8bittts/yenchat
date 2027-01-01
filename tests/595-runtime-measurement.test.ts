@@ -1565,6 +1565,46 @@ describe("the shell startup runner", () => {
 	});
 });
 
+test("reuse requires an existing folder", () => {
+	const yen = { process: "yenverify", domain: "d", copy: "verify" } as const;
+	const folder = join(scratch, "reuse-arguments");
+	const args = ["--reuse-verify", "--verify-dir", folder];
+	const check =
+		(...argv: string[]) =>
+		() =>
+			requireSigningWord([yen], argv);
+	expect(check("--reuse-verify")).toThrow();
+	expect(check(...args)).toThrow();
+	mkdirSync(folder);
+	expect(check(...args)).not.toThrow();
+	expect(check(...args, "--verify-dir", folder)).toThrow();
+	const file = join(folder, "file");
+	writeFileSync(file, "not a directory");
+	expect(check("--reuse-verify", "--verify-dir", file)).toThrow();
+	expect(check("--verify-dir", folder)).toThrow();
+});
+
+test("reuse and signing are mutually exclusive in either order", () => {
+	const yen = { process: "yenverify", domain: "d", copy: "verify" } as const;
+	const args = ["--reuse-verify", "--verify-dir", scratch];
+	expect(() => requireSigningWord([yen], [...args, "--may-sign"])).toThrow();
+	expect(() => requireSigningWord([yen], ["--may-sign", ...args])).toThrow();
+});
+
+test("reuse never creates a missing copy or repairs an incomplete one", () => {
+	const folder = join(scratch, "reuse-missing");
+	const source = join(scratch, "reuse-source.app");
+	mkdirSync(source);
+	writeFileSync(join(source, "app"), "original");
+	const reuse = () => sharedVerifyCopy(folder, source, undefined);
+	expect(reuse).toThrow();
+	expect(existsSync(folder)).toBe(false);
+	mkdirSync(folder);
+	expect(reuse).toThrow("incomplete");
+	expect(existsSync(join(folder, "signed.json"))).toBe(false);
+	expect(existsSync(join(folder, "YENVerify.app"))).toBe(false);
+});
+
 test("one signature serves rehearsal, both runners and a restart", () => {
 	const folder = join(scratch, "shared");
 	const source = join(scratch, "source.app");
@@ -1580,12 +1620,16 @@ test("one signature serves rehearsal, both runners and a restart", () => {
 			return app;
 		});
 	const app = run();
+	const reuse = () => sharedVerifyCopy(folder, source, undefined);
+	expect(reuse()).toBe(app);
 	for (let i = 0; i < 3; i++) expect(run()).toBe(app);
 	writeFileSync(join(source, "app"), "new");
 	expect(run).toThrow("changed");
+	expect(reuse).toThrow("changed");
 	writeFileSync(join(source, "app"), "original");
 	writeFileSync(join(app, "app"), "other");
 	expect(run).toThrow("changed");
+	expect(reuse).toThrow("changed");
 	expect(made).toBe(1);
 });
 

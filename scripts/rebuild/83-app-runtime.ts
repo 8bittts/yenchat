@@ -29,10 +29,10 @@
 // macOS can ask, and a refusal ends the run at once.
 //
 // Usage: bun scripts/rebuild/83-app-runtime.ts --app <app> [--app <app>]... --work <scratch>
-//   [--runs 5] [--smoke] [--max-busy 2] [--engine-panes] [--may-sign] [--verify-dir <folder>] [--allow]
+//   [--runs 5] [--smoke] [--max-busy 2] [--engine-panes] [--may-sign | --reuse-verify] [--verify-dir <folder>] [--allow]
 // --engine-panes measures the first app twice, with direct panes and with
 // panes of the engine it still links. --may-sign is the operator's word for
-// the Developer ID signature of the verify copy; without it a YEN app is refused.
+// a Developer ID signature. --reuse-verify requires an existing signed copy.
 // Writes <scratch>/runtime.json. Prints a VALUE line per number, a VERDICT line
 // per comparison and RAN|app-runtime|label=<measured|not a measurement>
 // apps=<n> runs=<n> launches=<n>, or FAIL and exit 1 (128 and the signal's
@@ -255,13 +255,25 @@ export function sidesOf(
 
 /** The verify copy of a YEN app is signed with the release's identity, which only the operator allows. */
 export function requireSigningWord(
-	targets: MeasuredApp[],
+	targets: Pick<MeasuredApp, "copy">[],
 	argv: string[],
 ): void {
+	if (argv.includes("--reuse-verify")) {
+		if (argv.includes("--may-sign"))
+			throw new Error("--reuse-verify conflicts with --may-sign");
+		const folders = argValues("--verify-dir", argv);
+		if (
+			folders.length !== 1 ||
+			!folders[0] ||
+			!statSync(folders[0], { throwIfNoEntry: false })?.isDirectory()
+		)
+			throw new Error("--reuse-verify requires one existing --verify-dir");
+		return;
+	}
 	if (argv.includes("--may-sign")) return;
 	if (targets.some((target) => target.copy === "verify"))
 		throw new Error(
-			"a YEN app runs as a copy signed with the release's Developer ID; ask the operator, then pass --may-sign",
+			"use --reuse-verify with an existing --verify-dir or ask the operator before passing --may-sign",
 		);
 }
 
@@ -351,11 +363,16 @@ function makeCopy(work: string, app: string, target: MeasuredApp): string {
 	if (run("xattr", ["-p", "com.apple.quarantine", app]).status === 0)
 		throw new Error(`${app} is quarantined; measure a copy that is not`);
 	if (target.copy === "verify") {
+		requireSigningWord([target], process.argv);
 		const folder = argValues("--verify-dir")[0];
 		if (!folder) return makeVerifyCopy(work, app, freshDir(work, "verify"));
 		checkWorkDir(dirname(folder));
-		const copy = sharedVerifyCopy(folder, app, () =>
-			makeVerifyCopy(work, app, folder),
+		const copy = sharedVerifyCopy(
+			folder,
+			app,
+			process.argv.includes("--may-sign")
+				? () => makeVerifyCopy(work, app, folder)
+				: undefined,
 		);
 		mustRun("bash", [
 			join(REPO_ROOT, "scripts/lib/verify-check-only-copy.sh"),
@@ -382,12 +399,13 @@ function makeCopy(work: string, app: string, target: MeasuredApp): string {
 export function sharedVerifyCopy(
 	folder: string,
 	source: string,
-	sign: () => string,
+	sign: (() => string) | undefined,
 ): string {
 	const receipt = join(folder, "signed.json");
 	const app = join(folder, "YENVerify.app");
 	const original = manifestSha256(source);
 	if (!existsSync(folder)) {
+		if (!sign) throw new Error("the signed verify copy is missing");
 		mkdirSync(folder);
 		if (realpathSync(sign()) !== realpathSync(app))
 			throw new Error("unexpected location of verify copy");

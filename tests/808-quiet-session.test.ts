@@ -343,6 +343,7 @@ describe("the command", () => {
 				release: "vt",
 				allocator: "alloc",
 				verifyDir: "copy",
+				verifyMode: "--may-sign",
 				oldEngine: undefined,
 			},
 			5,
@@ -475,6 +476,88 @@ describe("the command", () => {
 		);
 		expect(summary).not.toContain("--engine ");
 	}, 60_000);
+
+	test("dry reuse previews both runners without granting signing on a retry", () => {
+		const work = mkdtempSync(join(scratch, "reuse-"));
+		const folder = mkdtempSync(join(scratch, "copy-"));
+		const preview = (...flags: string[]) =>
+			command("--dry", "--work", work, ...flags);
+		const args = ["--reuse-verify", "--verify-dir", folder];
+		const dry = preview(...args);
+		expect(dry.status, dry.stderr).toBe(0);
+		const summary = readFileSync(join(work, "summary.txt"), "utf8");
+		expect(summary).not.toContain("--may-sign");
+		const shown = summary.match(/^DRY\|.*--reuse-verify.*$/gm) ?? [];
+		expect(shown).toHaveLength(2);
+		expect(shown[0]).toContain("83-app-runtime.ts");
+		expect(shown[1]).toContain("146-key-screen.ts");
+		for (const line of shown) expect(line).toContain(`--verify-dir ${folder}`);
+		expect(readdirSync(folder)).toEqual([]);
+		expect(preview(...args).status).toBe(0);
+		expect(preview("--may-sign", "--verify-dir", folder).status).toBe(1);
+		expect(preview("--reuse-verify", "--verify-dir", scratch).status).toBe(1);
+	}, 60_000);
+
+	test("reuse rejects missing, invalid and conflicting flags even in a dry run", () => {
+		const work = mkdtempSync(join(scratch, "invalid-"));
+		const folder = ["--verify-dir", scratch];
+		const real = [
+			"--app",
+			"/a",
+			"--reference",
+			"/r",
+			"--release",
+			"/v",
+			"--allocator",
+			"/m",
+		];
+		for (const mode of [["--dry"], real]) {
+			for (const flags of [
+				[],
+				["--verify-dir", join(scratch, "absent")],
+				["--verify-dir", cli],
+				[...folder, ...folder],
+				["--may-sign", ...folder],
+			]) {
+				const trial = command(
+					"--work",
+					work,
+					...mode,
+					"--reuse-verify",
+					...flags,
+				);
+				expect(trial.status).toBe(1);
+				expect(trial.stderr).toContain("--reuse-verify");
+			}
+		}
+		expect(readdirSync(work)).toEqual([]);
+	}, 60_000);
+
+	test("reuse stops before session setup for an incomplete copy", () => {
+		const work = mkdtempSync(join(scratch, "incomplete-"));
+		const folder = mkdtempSync(join(scratch, "empty-"));
+		const app = mkdtempSync(join(scratch, "source-"));
+		writeFileSync(join(app, "app"), "original");
+		const trial = command(
+			"--work",
+			work,
+			"--app",
+			app,
+			"--reference",
+			app,
+			"--release",
+			app,
+			"--allocator",
+			app,
+			"--reuse-verify",
+			"--verify-dir",
+			folder,
+		);
+		expect(trial.status).toBe(1);
+		expect(trial.stderr).toContain("incomplete verify copy");
+		expect(readdirSync(folder)).toEqual([]);
+		expect(readdirSync(work)).toEqual([]);
+	});
 
 	test("resume needs the full set of results even when the saved file list is incomplete", () => {
 		const work = join(scratch, "partial");
