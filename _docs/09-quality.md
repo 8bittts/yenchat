@@ -164,6 +164,11 @@ Check the actual terminal's screen capture, event posting and Automation grants 
 Follow the [run guards](16-rebuild.md#run-guards) and keep the installed apps and user sessions intact.
 If a runner refuses an existing process, use another independent check until that process exits.
 Record the launch, target, observed result and cleanup for each test window.
+Allow for the installed app’s periodic session check before taking the first state snapshot.
+Use `sweepWait` in `scripts/rebuild/lib/runtime-workload.ts` to avoid writes to the session log and preferences during a run.
+A changed snapshot still fails the run.
+The installed app and verification copy share the YEN selection clipboard.
+Test clipboard writes only in the [disposable guest](16-rebuild.md#disposable-macos-guest).
 
 Check each prerequisite separately.
 `130` checks idle time and console access for its own run.

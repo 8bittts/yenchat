@@ -206,6 +206,12 @@ The input method uses cell offsets from the viewport.
 Accessibility uses UTF-16 offsets into the full text including scrollback.
 When a direct pane loses focus, it releases its held keys.
 The new responder drops the physical key release unless it received the press.
+Set `keybind = super+arrow_up=unbind` in the test configuration so the default shortcut does not consume the press.
+Enable key release reporting with `CSI > 3 u` in each raw terminal.
+Hold Command+Up across a focus change and release the keys in both orders.
+Repeat in both directions on screen and test both monitor registration orders separately in the native suite.
+Require one Up release in the original pane, none in its neighbor and a working next key in the neighbor.
+The engine sends an extra Up release to the neighbor, so it cannot serve as the reference for this check.
 A pane reports to the app through `HostPaneDelegate`: events that need no answer, actions the app says it did or did not do, and questions that wait for a person.
 An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
@@ -1816,6 +1822,16 @@ For a separate block cursor check, turn off both echo and canonical input before
 With only echo off, Ghostty treats canonical input as a password prompt and draws a lock instead.
 The reference runs again unchanged and must be equal; another font size and a run without ligatures must differ.
 It opens 5 windows in turn, sends no key, and needs an unlocked screen and the screen recording permission of the terminal that runs it.
+
+Check partial selection separately from the whole page.
+Verify `copy-on-select = false` in all three test configurations before dragging to protect the host clipboards.
+Use the same font, Display P3 profile and explicit selection colors in stock Ghostty and both YEN backends.
+Measure the actual grid before printing the page.
+Allow room for window padding and the status indicator outside the comparison area.
+Drag across bold, italic and inverse text, and across both halves of wide characters in both directions.
+Require the expected cells to change, compare their pixels with stock, and check that pixels outside those cells stay unchanged.
+Clear each selection and compare the entire area with its original bytes.
+Keep any differences in the unselected page separate.
 
 Check SGR 5 separately at each display scale.
 Print the same word twice on one row, once plain and once with SGR 5.

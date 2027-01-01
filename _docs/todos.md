@@ -158,10 +158,13 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     In both hidden builds, Undo restored the source tree after a tear-off but the returning pane still had no window.
     Repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` with both delays.
     In six right splits per build, both backends kept the same shell, visible rows, focus and keyboard input before and after the change.
-    The external accessibility references for the text and scroll areas still changed on every split and return.
-    The same check failed on neighbor and survivor panes in the new build.
-    Check VoiceOver continuity across these changes separately from native scroll view reuse.
-    Repeat the group labels, scroll position, focus and input checks with pane headers enabled.
+    On both backends, macOS reported destruction of the surviving pane’s old text and scroll accessibility elements on split and collapse.
+    Resizing the divider preserved those references.
+    The external references also changed on the neighbor and survivor panes in the new build.
+    With pane headers enabled, both backends kept the group labels, first visible row, focus and typed input.
+    The header reduced the viewport by two rows, so the check for an unchanged last row failed.
+    Collapsing the split restored the original row range.
+    Check VoiceOver continuity with headers on and off, separately from native scroll view reuse.
     On screen, drag the last pane into another window, then immediately reload and resize it.
     Use a physical drag for this check.
     The focus check stopped the automated drag when another window of the app appeared above the target.
@@ -210,14 +213,15 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Four outline triangles differ by one antialiasing sample.
   - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
     The operator keeps YEN's own colors for `2.000`, so [the known color differences](16-rebuild.md#text-against-stock-ghostty) are the expected result.
-    At 2×, the common Display P3 comparison leaves only emoji and U+0378 above two steps.
     At 1×, check the whole page against the same reference.
-    At both scales, compare ink outside the cell and selection across styled, inverse and wide cells with stock Ghostty.
+    At both scales, compare ink outside the cell across styled, inverse and wide cells with stock Ghostty.
     At 2×, Select All matched explicit colors inside those cells in both YEN backends.
-    At 2× offscreen, both YEN backends matched the expected selection boundaries on styled and inverse text and whole wide characters.
-    Clearing the selection restored every pixel in the compared region.
-    Drags ending inside either half of a wide character selected complete glyphs in both directions.
-    Compare partial selection and clearing on screen against stock Ghostty at both scales.
+    Compare partial selection and clearing on screen at 1× using the [same checks](16-rebuild.md#text-against-stock-ghostty).
+    At 2×, 13 drags per renderer selected exactly the expected cells, including both directions across wide characters.
+    Selected pixels matched stock within one channel step on direct panes and exactly on engine panes.
+    No pixel outside the selection changed and all 39 clears restored the full comparison area.
+    Across all 14 unselected Display P3 comparisons, the same 26 direct cells differed from stock by more than one step.
+    Eleven differed by two steps and only emoji and U+0378 differed by more.
     At 1×, repeat the block cursor on emoji, mixed direction and SGR 5 checks, including the [blink control](16-rebuild.md#text-against-stock-ghostty).
   - [ ] Slice 9: repeat font size, style and family changes during synchronized output.
     Check the grid, shell size, restored text and restored selection colors in equally sized views.
@@ -235,9 +239,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Check the engine separately for repeated reports on reload before using it as a reference.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  - [ ] Slice 9: hold Command+Up in a running pane, change focus and release the keys in both orders.
-    Require exactly one Up release in the original pane and none in the other.
-    Check the extra release in the engine peer in both monitor orders.
   - [ ] Slice 9: use VoiceOver to read selected text after scrollback in both running panes.
     Include repeated words, a flag, a combining accent, a rectangular selection and output that changes during the read.
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both panes of the signed verify copy.
@@ -273,6 +274,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Read the two additional uucode licenses from the full archive pinned by the signed source, because the VT dependency archive omits them.
     Verify the Zig package hash and the full archive digest before using those files.
     Move the Elvish and Nushell data path patches used by `app-share.ts` before deleting `scripts/lib/engine-prep`, and update their paths in `yen-app/share.json`.
+    Move those files when retiring the engine capture.
+    An earlier move invalidates the capture in test `567`, then leaves later edits outside the engine digest.
+    Update the release, vendor and native component path checks together.
     Run tests `713` and `792` against the relocated sources and both complete shell loaders.
     Then `08` must pass on an app without the engine: `notice-pins` is the only gate that refuses it.
     Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
