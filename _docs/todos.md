@@ -146,13 +146,18 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: reduce the cost of opening and keeping a direct pane.
     Start with the first split, then measure later splits with the [same workload](16-rebuild.md#acceptance-budgets).
     Most of the gap in Bash and Zsh with sessions off came before macOS created the `login` process.
-    Measure window attachment and the first positive pane size before changing shell integration.
+    In offscreen Bash splits with sessions off, the direct pane got its first positive size before window attachment.
+    It opened with the fitted grid at attachment, while the engine started before layout and resized later.
+    Holding the size back delayed only the direct pane until release or the background startup deadline.
+    Trace creation, layout and attachment on screen before changing shell integration.
+    Preserve the first fitted grid and the checks for panes moved or closed before layout.
     Compare the first Zsh prompt with sessions on and off using the [ordered split traces](16-rebuild.md#acceptance-budgets) from a fresh run of `83`.
     Identifying each leaf by view instance, in place of the whole tree, kept the scroll views of the other panes in a private probe and still rebuilt the one of the pane that is split.
     Its position in the view tree changes from a leaf to a branch, so keep that position fixed before trying another identity.
     The failing test is on [`parked/split-scroll`](#parked-branches).
     Both a flat layout and a stable group of anchored views kept the scroll view but sometimes lost keyboard focus when a neighbor closed.
-    Repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` in fresh processes with both delays.
+    A private controller cache keyed by each live surface object kept the split hierarchy and passed the offscreen focus and release checks.
+    Test its moves between controllers and repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` on screen with both delays.
     In a right split of the verification copy, both backends kept the original shell marker on the left.
     Both changed the accessibility identities of its text area and scroll area.
     Keep the left and right labels under the horizontal group, and verify scroll position and the first responder separately.
@@ -200,7 +205,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     At 2×, Select All matched explicit colors inside those cells in both YEN backends.
     At 2× offscreen, both YEN backends matched the expected selection boundaries on styled and inverse text and whole wide characters.
     Clearing the selection restored every pixel in the compared region.
-    Check endpoints inside a wide glyph, then compare partial selection and clearing on screen against stock Ghostty at both scales.
+    Drags ending inside either half of a wide character selected complete glyphs in both directions.
+    Compare partial selection and clearing on screen against stock Ghostty at both scales.
     At 1×, repeat the block cursor on emoji, mixed direction and SGR 5 checks, including the [blink control](16-rebuild.md#text-against-stock-ghostty).
   - [ ] Slice 9: repeat font size, style and family changes during synchronized output.
     Check the grid, shell size, restored text and restored selection colors in equally sized views.
@@ -273,6 +279,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Find why two panes in a row neither closed nor showed text for 10 seconds, once, in `HostLaunchSettingsTests.aShellCommandExpandsWordsAndADirectOneDoesNot` on a loaded Mac.
   The programs ran: `login`, or the program that it started, was held until the close, which no test forced yet; a lost terminal, fork, exit event and reader are ruled out.
   The next failure names the child, its state and the bytes it wrote.
+  Capture the pane’s own child process tree before the timeout and compare the two launches.
   A terminal that another pane takes away does not explain it: 53 forced losses during the start all closed within 4 seconds.
 - [ ] Decide whether a closing pane should end the input of a program that ignores the hangup before it kills it.
   Such a program once finished in 0.46 seconds when it saved at the end of its input; now it sees no end and gets SIGKILL after 2 seconds.
@@ -295,7 +302,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] Resolve the four assertion differences that [the batch](../scripts/rebuild/137-gate-batch.ts) rejects on the unchanged branch.
-  Check the candidate inputs in test `245` and the three bundle and offline matrix failures in `256`.
+  Renew the seven added inputs in test `245` and the bundle and offline records in `256`.
+  The latter now include the third-party component notice, and the offline records also include test `171`.
   Keep the expected digests fixed until the signed records are renewed.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
@@ -306,8 +314,6 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   For family 25, find the function of a crash with `atos` and the archived dSYM.
 - [ ] Slice 11: require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
-  - Make version sync reject missing build numbers in the host project and model.
-    The preparation phase can report success when only the marketing version remains.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
   - Rewrite tests `45`, `163`, `267` and `457`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
   - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `755`, `761` and `790`.

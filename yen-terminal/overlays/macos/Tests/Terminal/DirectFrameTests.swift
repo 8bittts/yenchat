@@ -58,6 +58,17 @@ struct DirectFrameTests: DirectAppTests {
             return [16, 8, 0].map { Int(pixels[at] >> $0 & 255) }
         }
 
+        func hasSelectionBackground(row: Int, column: Int) -> Bool {
+            let w = width / Self.columns, h = pixels.count / width / Self.rows
+            for y in (row * h)..<((row + 1) * h) {
+                let start = y * width + column * w
+                for pixel in pixels[start..<(start + w)] {
+                    if [0, 8, 16].allSatisfy({ abs(Int(pixel >> $0 & 255) - 80) <= 2 }) { return true }
+                }
+            }
+            return false
+        }
+
         static let columns = 96
         /// The rows of the page, from the one of the first marker to the one of the last.
         static let rows = 29
@@ -80,9 +91,26 @@ struct DirectFrameTests: DirectAppTests {
         try #require(try await pages(direct: direct, lines, moved: moved).first)
     }
 
+    private struct Drag {
+        let row: Int
+        let columns: Range<Int>
+        let text: String
+        let start, end: Double
+
+        init(_ row: Int, _ columns: Range<Int>, _ text: String, from start: Double? = nil, to end: Double? = nil) {
+            self.row = row
+            self.columns = columns
+            self.text = text
+            self.start = start ?? Double(columns.lowerBound) + 0.15
+            self.end = end ?? Double(columns.upperBound) - 0.15
+        }
+    }
+
     /// The page with the first settings, and again after each change of them, with one word selected. The program holds
     /// its output while the settings change (mode 2026), and then reads the size of its terminal.
-    private func pages(direct: Bool, _ lines: String = "", then changes: [String] = [], moved: Bool = false) async throws -> [Page] {
+    private func pages(
+        direct: Bool, _ lines: String = "", then changes: [String] = [], moved: Bool = false, selecting drags: [Drag] = []
+    ) async throws -> [Page] {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -175,6 +203,38 @@ struct DirectFrameTests: DirectAppTests {
             throw Unfinished(state: "direct \(direct) width \(last?.width ?? 0) drawable \(taken.state) text \(view.surfaceModel?.contents(visibleOnly: true).prefix(200) ?? "")")
         }
         var pages = [try await settled()]
+        if !drags.isEmpty {
+            let surface = try #require(view.surfaceModel), first = pages[0]
+            let scale = try #require(view.window?.backingScaleFactor)
+            try #require(first.selected?.isEmpty ?? true)
+            func move(_ row: Int, _ column: Double) {
+                surface.sendMousePos(.init(x: Double(first.left) / scale + column * view.cellSize.width,
+                                           y: Double(first.top) / scale + (Double(row) + 0.5) * view.cellSize.height))
+            }
+            for drag in drags {
+                let (row, columns, text) = (drag.row, drag.columns, drag.text)
+                move(row, drag.start)
+                _ = surface.sendMouseButton(.init(action: .press, button: .left))
+                move(row, drag.end)
+                _ = surface.sendMouseButton(.init(action: .release, button: .left))
+                let marked = try await settled(after: first)
+                #expect(marked.selected == text)
+                #expect(marked.text == first.text && marked.grid == first.grid)
+                let changed = Set(marked.different(from: first).keys)
+                #expect(changed == Set(columns.map { [row, $0] }), "\(text)")
+                for column in columns {
+                    #expect(marked.hasSelectionBackground(row: row, column: column), "\(text) \(column)")
+                }
+                pages.append(marked)
+
+                move(1, 0.5)
+                _ = surface.sendMouseButton(.init(action: .press, button: .left))
+                _ = surface.sendMouseButton(.init(action: .release, button: .left))
+                let cleared = try await settled(after: marked)
+                let restored = cleared.pixels == first.pixels && cleared.text == first.text && cleared.grid == first.grid
+                #expect(restored && (cleared.selected?.isEmpty ?? true), "\(text)")
+            }
+        }
         for (n, change) in changes.enumerated() {
             func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: name).path) }
             if n == 0 {
@@ -262,6 +322,34 @@ struct DirectFrameTests: DirectAppTests {
         for pages in [engine, direct] {
             #expect(pages[1].grid != pages[0].grid && pages[1].width < pages[0].width)
             #expect(pages[2] == pages[0], "\(pages[2].grid) \(pages[2].different(from: pages[0]))")
+        }
+    }
+
+    @Test func aPartialSelectionChangesOnlyItsCellsAndClears() async throws {
+        let drags = [
+            Drag(5, 16..<21, "quart"), Drag(5, 16..<22, "quartz"), Drag(6, 16..<22, "quartz"),
+            Drag(7, 13..<18, "nvers"), Drag(7, 10..<14, "s in"), Drag(7, 70..<77, "bold it"),
+            // 字 spans cells 2 and 3, か spans 4 and 5 on the page of 129.
+            Drag(9, 2..<6, "字か"),
+            Drag(9, 2..<4, "字", to: 4.15), Drag(9, 2..<6, "字か", to: 4.85),
+            Drag(9, 4..<6, "か", from: 5.85, to: 3.85), Drag(9, 2..<6, "字か", from: 5.85, to: 3.15),
+            Drag(9, 2..<6, "字か", from: 3.15, to: 4.85), Drag(9, 2..<6, "字か", from: 4.85, to: 3.15)
+        ]
+        let settings = """
+            window-colorspace = display-p3
+            copy-on-select = false
+            selection-background = #505050
+            selection-foreground = #ffffff
+
+            """
+        let engine = try await pages(direct: false, settings, selecting: drags)
+        let direct = try await pages(direct: true, settings, selecting: drags)
+        try #require(engine.count == drags.count + 1 && direct.count == engine.count)
+        let baseline = direct[0].different(from: engine[0])
+        let rows = Set(drags.map { $0.row })
+        try #require(baseline.keys.allSatisfy { $0.count == 2 && !rows.contains($0[0]) })
+        for (index, drag) in drags.enumerated() {
+            #expect(direct[index + 1].different(from: engine[index + 1]) == baseline, "\(drag.text)")
         }
     }
 

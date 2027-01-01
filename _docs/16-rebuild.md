@@ -999,6 +999,8 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
 `DirectFrameTests` draws the page of `129` with both engines and compares the pictures that they hand to macOS.
+Its partial drags check selected text, changed cells, the selection background and exact restoration after clearing.
+They cross styled and inverse text and approach the middle of wide characters from either direction.
 `DirectMemoryTests` does the four steps of person group `6a` on a direct pane and reads `leaks` after rounds 10 and 50.
 `TypedConfigTests` compares the Swift settings with the engine's values.
 `AppKeysTests` compares the work of each key that no pane takes with the engine's, and runs the app's own shortcuts from a pane.
