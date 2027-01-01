@@ -28,6 +28,9 @@
 //   and the interrupt wakeups (a timer or an event) the kernel charged to it
 //   since it started. The package-idle count stays 0 on a Mac with other work,
 //   so it is not used. Fails when one process gives no reading.
+// births <app pid> <shell pid>...
+//   For splits without sessions, prints <shell pid> <login_us> <shell_us>
+//   in argument order only if every shell descends from the app through login.
 // watch
 //   Prints one JSON line twice a second until it is stopped: whether the screen
 //   is locked, the frontmost app, and the windows on screen from front to back.
@@ -48,13 +51,40 @@ func executablePath(_ pid: pid_t) -> String? {
     return n > 0 ? String(cString: buf) : nil
 }
 
-func startMicros(_ pid: pid_t) -> Int64 {
+func processInfo(_ pid: pid_t) -> kinfo_proc? {
+    guard pid > 1 else { return nil }
     var info = kinfo_proc()
     var size = MemoryLayout<kinfo_proc>.stride
     var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-    guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return -1 }
+    guard sysctl(&mib, 4, &info, &size, nil, 0) == 0,
+          size == MemoryLayout<kinfo_proc>.stride, info.kp_proc.p_pid == pid else { return nil }
+    return info
+}
+
+func startMicros(_ info: kinfo_proc) -> Int64 {
     let tv = info.kp_proc.p_un.__p_starttime
     return Int64(tv.tv_sec) * 1_000_000 + Int64(tv.tv_usec)
+}
+
+func births(_ arguments: ArraySlice<String>) -> Int32 {
+    let pids = arguments.compactMap { pid_t($0) }
+    guard pids.count >= 2, pids.map({ String($0) }).elementsEqual(arguments),
+          Set(pids).count == pids.count,
+          let app = processInfo(pids[0]), app.kp_eproc.e_ucred.cr_uid == getuid() else { return 1 }
+    let appStart = startMicros(app)
+    var rows: [String] = []
+    for pid in pids.dropFirst() {
+        // The fixture can replace the shell with sleep after writing its prompt marker.
+        guard let shell = processInfo(pid), shell.kp_eproc.e_ucred.cr_uid == getuid(),
+              let login = processInfo(shell.kp_eproc.e_ppid), login.kp_eproc.e_ppid == app.kp_proc.p_pid,
+              login.kp_eproc.e_ucred.cr_uid == 0,
+              withUnsafeBytes(of: login.kp_proc.p_comm, { $0.starts(with: "login\0".utf8) }) else { return 1 }
+        let loginStart = startMicros(login), shellStart = startMicros(shell)
+        guard appStart > 0, appStart <= loginStart, loginStart <= shellStart else { return 1 }
+        rows.append("\(pid) \(loginStart) \(shellStart)")
+    }
+    print(rows.joined(separator: "\n"))
+    return 0
 }
 
 func waitWindow(app: String, timeoutMs: Int) -> Int32 {
@@ -73,7 +103,8 @@ func waitWindow(app: String, timeoutMs: Int) -> Int32 {
             let b = (w[kCGWindowBounds as String] as? [String: Any]) ?? [:]
             let width = (b["Width"] as? Double) ?? 0, height = (b["Height"] as? Double) ?? 0
             if layer == 0 && width >= 200 && height >= 100 {
-                print("pid=\(pid) id=\(w[kCGWindowNumber as String] as? Int ?? 0) window_us=\(seen) start_us=\(startMicros(pid)) w=\(Int(width)) h=\(Int(height))")
+                let start = processInfo(pid).map(startMicros) ?? -1
+                print("pid=\(pid) id=\(w[kCGWindowNumber as String] as? Int ?? 0) window_us=\(seen) start_us=\(start) w=\(Int(width)) h=\(Int(height))")
                 return 0
             }
         }
@@ -175,9 +206,11 @@ case "keys" where args.count == 6:
     exit(sendKeys(source: args[2], count: Int(args[3]) ?? 0, intervalMs: Int(args[4]) ?? 100))
 case "usage" where args.count >= 3:
     exit(usage(args[2...].map { pid_t($0) ?? 0 }))
+case "births":
+    exit(births(args[2...]))
 case "watch" where args.count == 2:
     watch()
 default:
-    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | permission <pid> <limit ms> | ask <pid> <limit ms> | keys <script text> <count> <interval ms> <limit ms> | usage <pid>... | watch\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: runtime-probe window <app> <timeout ms> | permission <pid> <limit ms> | ask <pid> <limit ms> | keys <script text> <count> <interval ms> <limit ms> | usage <pid>... | births <app pid> <shell pid>... | watch\n".data(using: .utf8)!)
     exit(2)
 }

@@ -5,6 +5,9 @@
 // number for one.
 
 import { statSync } from "node:fs";
+import { SPLITS } from "./run-guard-script";
+
+export const BASH_SPLITS = 3;
 
 /** One launch of a run. */
 export interface Variant {
@@ -43,23 +46,27 @@ const part = (key: string, change: Partial<Variant>): Variant => ({
 const TABBED = { tabs: true, suffix: `-${TABS}-tabs` };
 
 /**
- * The launches of one app. The first has the release's defaults and does the
- * whole workload; the others print, or start bash panes. A stock Ghostty has
- * neither sessions nor pane styles.
+ * The launches of one app. The first has the release defaults.
+ * A stock Ghostty has neither sessions nor pane styles.
  */
 export function variantsFor(copy: "verify" | "as-is"): Variant[] {
 	if (copy === "as-is")
 		return [
 			{ ...SHIPPED, sessions: false },
-			part("bash", { sessions: false, shell: "bash" }),
+			part("bash", { sessions: false, shell: "bash", suffix: "" }),
 			part("tabs", { sessions: false, ...TABBED }),
 		];
 	return [
 		SHIPPED,
-		part("sessions-off", { sessions: false }),
+		part("sessions-off", { sessions: false, full: true }),
 		part("compact", { pane: "compact" }),
 		part("compact-sessions-off", { pane: "compact", sessions: false }),
-		part("bash", { shell: "bash" }),
+		part("bash", { shell: "bash", suffix: "" }),
+		part("bash-sessions-off", {
+			shell: "bash",
+			sessions: false,
+			suffix: "-sessions-off",
+		}),
 		part("tabs", TABBED),
 	];
 }
@@ -121,7 +128,15 @@ export function absentLines(
 		`idle-cpu-${TABS}-tabs`,
 		`idle-wakeups-${TABS}-tabs`,
 		`memory-${TABS}-tabs`,
-		...(copy === "verify" ? ["memory-sessions-10-panes"] : []),
+		...(copy === "verify"
+			? [
+					"memory-sessions-10-panes",
+					"key-latency-send-key-sessions-off",
+					"pane-first-prompt-zsh-sessions-off",
+					"memory-10-panes-sessions-off",
+					"pane-first-prompt-bash-sessions-off",
+				]
+			: []),
 	].map((metric) => `ABSENT|${name}|${metric}|${reason}`);
 }
 
@@ -140,7 +155,7 @@ export function paneConfig(variant: Variant, home: string): string {
 		: "";
 }
 
-// The prompt is on screen when zle starts to read a line, after every precmd
+// The zle hook runs when the editor starts reading a line, after every precmd
 // hook of the app's integration. The stamp is a new file: its birth time needs
 // no clock in the shell, so zsh and bash are timed alike. The first shell then
 // runs the workload; a later one sleeps, so a stray key runs nothing.
@@ -248,6 +263,87 @@ export function keyValues(text: string): Record<string, string> {
 /** The milliseconds since the epoch at which a stamp file was made. */
 export function stampMs(path: string): number {
 	return Number(statSync(path, { bigint: true }).birthtimeNs) / 1e6;
+}
+
+export interface PaneEvent {
+	pid: number;
+	requestUs: number;
+	replyUs: number;
+	promptUs: number;
+}
+
+export function paneEvent(
+	event: string,
+	marker: string,
+	promptUs: number,
+): PaneEvent {
+	const match = /^0 (\d+) (\d+) ok$/.exec(event.trim());
+	const pid = Number(/^pane-([1-9]\d*)$/.exec(marker)?.[1]);
+	const requestUs = Number(match?.[1]);
+	const replyUs = Number(match?.[2]);
+	if (
+		![pid, requestUs, replyUs, promptUs].every(
+			(n) => Number.isSafeInteger(n) && n > 0,
+		) ||
+		replyUs < requestUs ||
+		promptUs <= requestUs ||
+		Math.max(replyUs, promptUs) - requestUs >= 30_000_000
+	)
+		throw new Error("invalid pane request, reply or prompt");
+	return { pid, requestUs, replyUs, promptUs };
+}
+
+function processBirths(event: PaneEvent, line: string) {
+	const match = /^(\d+) (\d+) (\d+)$/.exec(line);
+	const loginUs = Number(match?.[2]);
+	const shellUs = Number(match?.[3]);
+	if (
+		Number(match?.[1]) !== event.pid ||
+		!Number.isSafeInteger(loginUs) ||
+		!Number.isSafeInteger(shellUs) ||
+		!(
+			event.requestUs < loginUs &&
+			loginUs < shellUs &&
+			shellUs <= event.promptUs
+		)
+	)
+		throw new Error("invalid pane process or creation time");
+	return { loginUs, shellUs };
+}
+
+export function splitTrace(
+	variant: Variant,
+	events: PaneEvent[],
+	births: string | null,
+) {
+	const rows = births === null ? [] : births.trim().split("\n");
+	if (
+		events.length !==
+			(variant.shell === "bash" ? BASH_SPLITS : SPLITS.length) ||
+		new Set(events.map((e) => e.pid)).size !== events.length ||
+		(variant.sessions ? births !== null : rows.length !== events.length)
+	)
+		throw new Error("incomplete or unexpected split process records");
+	const splits = events.map((event, i) => {
+		const previous = events[i - 1];
+		if (
+			previous &&
+			event.requestUs <= Math.max(previous.replyUs, previous.promptUs)
+		)
+			throw new Error("overlapping split requests");
+		const row = rows[i];
+		return {
+			split: i + 1,
+			...event,
+			...(row === undefined ? {} : processBirths(event, row)),
+		};
+	});
+	return {
+		shell: variant.shell,
+		pane: variant.pane,
+		sessions: variant.sessions,
+		splits,
+	};
 }
 
 /** Seconds the print took; throws unless it ran whole and the terminal confirmed it. */

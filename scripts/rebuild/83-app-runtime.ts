@@ -142,6 +142,7 @@ import {
 import {
 	absentLines,
 	automationRefusal,
+	BASH_SPLITS,
 	BASHRC,
 	focusProblem,
 	frontSamples,
@@ -150,10 +151,13 @@ import {
 	keyLatencies,
 	keyValues,
 	launchPreferences,
+	type PaneEvent,
 	paneConfig,
+	paneEvent,
 	scrollRate,
 	scrollSeconds,
 	scrollText,
+	splitTrace,
 	stampMs,
 	sweepWait,
 	TABS,
@@ -178,7 +182,6 @@ const SETTLE_MS = 1000;
 const IDLE_SETTLE_MS = 2000;
 // The idle window ends before YEN's session sweep, 30 s after the launch.
 const IDLE_WINDOW_MS = 12000;
-const BASH_SPLITS = 3;
 /** The longest one app's run may take, apart from the wait for a quiet Mac. */
 const RUN_LIMIT_MS = 15 * 60 * 1000;
 /** More than one launch takes from its first guard to its last. */
@@ -784,7 +787,10 @@ function stepCores(
 	return cores;
 }
 
+type SplitTrace = ReturnType<typeof splitTrace>;
+
 export interface Observed {
+	splitTrace?: SplitTrace;
 	values: Record<string, number>;
 	cores: Record<string, Record<string, number>>;
 	busy: number[];
@@ -797,7 +803,6 @@ export interface Observed {
 async function scrollStep(
 	step: Step,
 	fixture: Fixture,
-	variant: Variant,
 	seen: Observed,
 ): Promise<void> {
 	const first = stepUsage(step);
@@ -807,7 +812,7 @@ async function scrollStep(
 		throw new Error("the fixture shell never finished the print");
 	const last = stepUsage(step);
 	const text = readFileSync(path, "utf8");
-	const metric = `scroll-throughput${variant.suffix}`;
+	const metric = "scroll-throughput";
 	const bytes = statSync(join(fixture.home, "s.txt")).size;
 	seen.values[metric] = scrollRate(text, bytes, SCROLL_REPEAT);
 	seen.cores[metric] = stepCores(
@@ -858,11 +863,7 @@ async function keyStep(
 }
 
 /** CPU and wakeups of a focused window that prints nothing, and other work on the Mac. */
-async function idleStep(
-	step: Step,
-	suffix: string,
-	seen: Observed,
-): Promise<void> {
+async function idleStep(step: Step, seen: Observed): Promise<void> {
 	await pause(IDLE_SETTLE_MS);
 	const mac = startBusyReading();
 	const at = nowMs();
@@ -873,10 +874,9 @@ async function idleStep(
 	const cores = stepCores(step, first, last, seconds);
 	const own = Object.values(cores).reduce((sum, n) => sum + n, 0);
 	seen.busy.push(Math.max(0, mac() - own));
-	seen.cores[`idle-cpu${suffix}`] = cores;
-	seen.values[`idle-cpu${suffix}`] =
-		(cores[step.ctx.target.process] as number) * 100;
-	seen.values[`idle-wakeups${suffix}`] = wakeupRate(
+	seen.cores["idle-cpu"] = cores;
+	seen.values["idle-cpu"] = (cores[step.ctx.target.process] as number) * 100;
+	seen.values["idle-wakeups"] = wakeupRate(
 		first.app.wakeups,
 		last.app.wakeups,
 		seconds,
@@ -888,14 +888,14 @@ async function openPanes(
 	{ ctx, state }: Step,
 	fixture: Fixture,
 	commands: string[],
-): Promise<number[]> {
+): Promise<PaneEvent[]> {
 	if (!state.mayScript) throw new Error("no permission to open a pane");
 	const prompts = () =>
 		readdirSync(fixture.out).filter((f) => f.startsWith("pane-"));
 	const known = new Set(prompts());
 	if (known.size > 0)
 		throw new Error(`${known.size} panes opened that the run did not ask for`);
-	const times: number[] = [];
+	const events: PaneEvent[] = [];
 	for (const command of commands) {
 		const refused = refusal(state, ctx.app);
 		if (refused || !state.target)
@@ -907,41 +907,50 @@ async function openPanes(
 			"1",
 			"0",
 			String(ANSWER_LIMIT_MS),
-		]).split(" ");
+		]);
 		const added = () => prompts().filter((f) => !known.has(f));
 		if (!(await waitFor(() => added().length > 0, 30000)))
-			throw new Error(`pane ${times.length + 2} had no prompt`);
+			throw new Error(`pane ${events.length + 2} had no prompt`);
 		const [name, ...more] = added();
 		if (!name || more.length > 0)
 			throw new Error("one command opened more than one pane");
 		known.add(name);
-		times.push(
-			promptLatency(stampMs(join(fixture.out, name)), Number(sent[1])),
+		const promptUs = Number(
+			statSync(join(fixture.out, name), { bigint: true }).birthtimeNs / 1000n,
 		);
+		events.push(paneEvent(sent, name, promptUs));
 	}
-	return times;
+	return events;
 }
 
 async function splitStep(
 	step: Step,
 	fixture: Fixture,
-	shell: Variant["shell"],
-	count: number,
+	variant: Variant,
 	seen: Observed,
 ): Promise<void> {
 	if (!step.state.mayScript) return;
-	const metric = `pane-first-prompt-${shell}`;
+	const metric = `pane-first-prompt-${variant.shell}`;
+	const count = variant.shell === "bash" ? BASH_SPLITS : SPLITS.length;
 	const first = stepUsage({ ...step, zmx: [] });
 	const at = nowMs();
-	const times = await openPanes(step, fixture, SPLITS.slice(0, count));
+	const events = await openPanes(step, fixture, SPLITS.slice(0, count));
 	const last = stepUsage({ ...step, zmx: [] });
-	seen.values[metric] = median(times);
 	seen.cores[metric] = stepCores(
 		{ ...step, zmx: [] },
 		first,
 		last,
 		(nowMs() - at) / 1000,
 	);
+	requireSessions(step.ctx, fixture, variant, count + 1);
+	const births = variant.sessions
+		? null
+		: mustRun(step.ctx.probe, [
+				"births",
+				String(step.state.pid),
+				...events.map((e) => String(e.pid)),
+			]);
+	seen.splitTrace = splitTrace(variant, events, births);
 }
 
 /** Hide the first pane behind new tabs; the newest one is then the window that must stay in front. */
@@ -1068,8 +1077,8 @@ async function tabsIdle(
 ): Promise<void> {
 	if (!state.mayScript) return;
 	const zmx = requireSessions(ctx, fixture, variant, TABS);
-	await idleStep({ ctx, state, zmx }, variant.suffix, seen);
-	seen.values[`memory${variant.suffix}`] = memoryMiB([state.pid]);
+	await idleStep({ ctx, state, zmx }, seen);
+	seen.values.memory = memoryMiB([state.pid]);
 }
 
 async function observe(
@@ -1097,14 +1106,13 @@ async function observe(
 	const watched = nowMs();
 	try {
 		if (variant.tabs) await tabsIdle(step, fixture, variant, seen);
-		else if (variant.shell === "zsh")
-			await scrollStep(step, fixture, variant, seen);
-		else await splitStep(step, fixture, "bash", BASH_SPLITS, seen);
+		else if (variant.shell === "zsh") await scrollStep(step, fixture, seen);
+		else await splitStep(step, fixture, variant, seen);
 		if (variant.full) {
 			await keyStep(step, fixture, runDir, seen);
 			seen.values["memory-1-pane"] = memoryMiB([state.pid]);
-			await idleStep(step, "", seen);
-			await splitStep(step, fixture, "zsh", SPLITS.length, seen);
+			await idleStep(step, seen);
+			await splitStep(step, fixture, variant, seen);
 			if (state.mayScript) await tenPanesMemory(step, fixture, variant, seen);
 		}
 		const away = focusProblem(
@@ -1322,13 +1330,48 @@ function afterRun(ctx: Ctx, before: Snapshot, left: RecordedProc[]): string[] {
 	].filter(Boolean);
 }
 
+function mergeMetrics<T>(
+	round: Record<string, T>,
+	launch: Record<string, T>,
+	suffix: string,
+) {
+	for (const [key, value] of Object.entries(launch)) {
+		const name = key + suffix;
+		if (Object.hasOwn(round, name))
+			throw new Error(`duplicate runtime metric: ${name}`);
+		round[name] = value;
+	}
+}
+
+export function mergeLaunch(
+	round: MeasuredRun & { splitTraces: SplitTrace[] },
+	seen: Observed,
+	variant: Variant,
+	mayScript: boolean,
+) {
+	const trace = seen.splitTrace;
+	if (
+		Boolean(trace) !== (mayScript && (variant.full || variant.shell === "bash"))
+	)
+		throw new Error(`unexpected split coverage for ${variant.key}`);
+	if (trace) {
+		seen.values[`pane-first-prompt-${variant.shell}`] = median(
+			trace.splits.map((e) => (e.promptUs - e.requestUs) / 1000),
+		);
+		round.splitTraces.push(trace);
+	}
+	mergeMetrics(round.values, seen.values, variant.suffix);
+	mergeMetrics(round.cores, seen.cores, variant.suffix);
+	round.busy_cores.push(...seen.busy);
+}
+
 /** Every launch of one app in one round. */
 async function oneRound(
 	ctx: Ctx,
 	i: number,
 	reported: boolean,
 ): Promise<MeasuredRun> {
-	const r = newRun(i, reported);
+	const r = { ...newRun(i, reported), splitTraces: [] as SplitTrace[] };
 	r.busy_cores.push(await waitForQuiet(ctx.opts));
 	const began = nowMs();
 	const shapes = new Map<string, string>();
@@ -1344,9 +1387,7 @@ async function oneRound(
 			observe,
 		});
 		throwIfInterrupted();
-		Object.assign(r.values, seen.values);
-		Object.assign(r.cores, seen.cores);
-		r.busy_cores.push(...seen.busy);
+		mergeLaunch(r, seen, variant, ctx.noEvents === "");
 		shapes.set(variant.key, seen.shape);
 		receipts.push(seen.receipt);
 	}
@@ -1469,6 +1510,12 @@ function limiters(runs: MeasuredRun[]): Record<string, Limiter> {
 	};
 }
 
+export function stockMetric(metric: string): string {
+	return higherIsBetter(metric)
+		? "scroll-throughput"
+		: metric.replace(/-sessions-off$/, "");
+}
+
 async function main(): Promise<void> {
 	const opts = parseOptions(process.argv, checkWorkDir(argValue("--work")));
 	const apps = argValues("--app");
@@ -1508,8 +1555,7 @@ async function main(): Promise<void> {
 			limiters: limiters(ctx.runs),
 		})),
 		higherIsBetter,
-		standIn: (metric) =>
-			higherIsBetter(metric) ? "scroll-throughput" : metric,
+		standIn: stockMetric,
 		within: [
 			["scroll-throughput", "scroll-throughput-sessions-off"],
 			["scroll-throughput", "scroll-throughput-compact"],
@@ -1521,7 +1567,8 @@ async function main(): Promise<void> {
 		notes: [
 			"A YEN app is measured as its signed verify copy with the release's defaults: sessions on, Comfortable panes. A stock Ghostty is an unchanged copy.",
 			"CPU, wakeups and memory are of the app's own process. The session processes are apart: their CPU is in cores, their memory is memory-sessions-10-panes.",
-			"Each launch has a new home, so the first pane also makes the app's copy of zmx.",
+			"Each launch has a new home. The first pane with sessions enabled also makes the app's copy of zmx.",
+			"Each run keeps ordered event and shell prompt times in splitTraces. With sessions off it includes login and shell process creation.",
 			"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
 			"A print ends when the terminal has read it, not when it is drawn.",
 			"The bash panes run macOS's bash with a startup file of the run; the engine adds no integration to it.",

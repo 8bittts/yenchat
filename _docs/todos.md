@@ -147,7 +147,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Start with the first split, then measure later splits with the [same workload](16-rebuild.md#acceptance-budgets).
     Most of the gap in Bash and Zsh with sessions off came before macOS created the `login` process.
     Measure window attachment and the first positive pane size before changing shell integration.
-    Check the first Zsh prompt separately with sessions on and off.
+    Compare the first Zsh prompt with sessions on and off using the [ordered split traces](16-rebuild.md#acceptance-budgets) from a fresh run of `83`.
     Identifying each leaf by view instance, in place of the whole tree, kept the scroll views of the other panes in a private probe and still rebuilt the one of the pane that is split.
     Its position in the view tree changes from a leaf to a branch, so keep that position fixed before trying another identity.
     The failing test is on [`parked/split-scroll`](#parked-branches).

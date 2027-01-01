@@ -23,6 +23,7 @@ import {
 	alive,
 	footprintMiB,
 	measuredApp,
+	mergeLaunch,
 	onlyCopyProblem,
 	openArguments,
 	parseUsage,
@@ -32,6 +33,7 @@ import {
 	runtimeOpenEnv,
 	sharedVerifyCopy,
 	sidesOf,
+	stockMetric,
 	wakeupRate,
 	writeRuntimeConfig,
 } from "../scripts/rebuild/83-app-runtime";
@@ -73,7 +75,9 @@ import {
 	keyValues,
 	launchPreferences,
 	paneConfig,
+	paneEvent,
 	scrollRate,
+	splitTrace,
 	stampMs,
 	sweepWait,
 	variantsFor,
@@ -305,6 +309,151 @@ describe("the keys", () => {
 	});
 });
 
+describe("split diagnostics", () => {
+	const off = variantsFor("as-is").find((v) => v.shell === "bash");
+	const on = variantsFor("verify").find((v) => v.shell === "bash");
+	if (!off || !on) throw new Error("missing Bash launch");
+	const events = [
+		paneEvent("0 1000 1030 ok", "pane-20", 1100),
+		paneEvent("0 1200 1210 ok", "pane-21", 1270),
+		paneEvent("0 1300 1400 ok", "pane-22", 1350),
+	];
+	const rows = ["20 1010 1020", "21 1220 1250", "22 1310 1330"];
+
+	test("the first split stays first, even when the reply comes after creation or the prompt", () => {
+		expect(splitTrace(off, events, rows.join("\n")).splits).toEqual([
+			{
+				split: 1,
+				pid: 20,
+				requestUs: 1000,
+				replyUs: 1030,
+				loginUs: 1010,
+				shellUs: 1020,
+				promptUs: 1100,
+			},
+			{
+				split: 2,
+				pid: 21,
+				requestUs: 1200,
+				replyUs: 1210,
+				loginUs: 1220,
+				shellUs: 1250,
+				promptUs: 1270,
+			},
+			{
+				split: 3,
+				pid: 22,
+				requestUs: 1300,
+				replyUs: 1400,
+				loginUs: 1310,
+				shellUs: 1330,
+				promptUs: 1350,
+			},
+		]);
+		expect(splitTrace(on, events, null).splits).toEqual(
+			events.map((e, i) => ({ split: i + 1, ...e })),
+		);
+	});
+
+	test("the run file keeps split order, both medians and the readings for each session setting", () => {
+		const side = subject("split", [1]);
+		const round = {
+			...measured(0, 0, { values: {} }),
+			splitTraces: [] as ReturnType<typeof splitTrace>[],
+		};
+		const blank = {
+			values: {},
+			cores: { "pane-first-prompt-bash": { yen: 1 } },
+			receipt: "",
+			busy: [],
+			shape: "",
+		};
+		expect(() => mergeLaunch(round, blank, on, true)).toThrow("coverage");
+		const withSessions = splitTrace(on, events, null);
+		const without = variantsFor("verify").find(
+			(v) => v.shell === "bash" && !v.sessions,
+		);
+		if (!without) throw new Error("missing sessions-off Bash");
+		const noSessions = splitTrace(
+			without,
+			events.map((e) => ({ ...e, promptUs: e.promptUs + 10 })),
+			rows.join("\n"),
+		);
+		mergeLaunch(
+			round,
+			{ ...blank, values: {}, splitTrace: withSessions },
+			on,
+			true,
+		);
+		mergeLaunch(
+			round,
+			{ ...blank, values: {}, splitTrace: noSessions },
+			without,
+			true,
+		);
+		side.runs = [round];
+		const file = runFile(session([side]));
+		expect(file.subjects.split?.runs[0]).toMatchObject({
+			splitTraces: [withSessions, noSessions],
+			values: {
+				"pane-first-prompt-bash": 0.07,
+				"pane-first-prompt-bash-sessions-off": 0.08,
+			},
+			cores: {
+				"pane-first-prompt-bash": { yen: 1 },
+				"pane-first-prompt-bash-sessions-off": { yen: 1 },
+			},
+		});
+		expect(() =>
+			mergeLaunch(
+				round,
+				{ ...blank, values: {}, splitTrace: withSessions },
+				on,
+				true,
+			),
+		).toThrow("duplicate");
+	});
+
+	test("invalid, missing, duplicated and mismatched evidence fails", () => {
+		for (const text of [
+			"",
+			"0 0 1010 ok",
+			"0 1000 999 ok",
+			"0 1000 1050 error",
+			"1 1000 1050 ok",
+			"0 1000 30001000 ok",
+			"0 1000 1001 ok\n0 1002 1003 ok",
+		])
+			expect(() => paneEvent(text, "pane-20", 1100)).toThrow();
+		for (const prompt of [NaN, 999, 1000, 30001000])
+			expect(() => paneEvent("0 1000 1010 ok", "pane-20", prompt)).toThrow();
+		expect(() => paneEvent("0 1000 1010 ok", "pane-x", 1100)).toThrow();
+		for (const row of [
+			"",
+			"21 1010 1020",
+			"20 990 1020",
+			"20 1020 1010",
+			"20 1010 1101",
+			"20 1010 1020 extra",
+		])
+			expect(() =>
+				splitTrace(off, events, [row, ...rows.slice(1)].join("\n")),
+			).toThrow();
+		expect(() => splitTrace(off, events, null)).toThrow();
+		expect(() => splitTrace(off, events, rows.slice(1).join("\n"))).toThrow();
+		expect(() => splitTrace(on, events, rows.join("\n"))).toThrow();
+		expect(() => splitTrace(on, [...events].reverse(), null)).toThrow();
+		expect(() =>
+			splitTrace(
+				on,
+				events.map((e) => ({ ...e, pid: 20 })),
+				null,
+			),
+		).toThrow();
+		expect(() => splitTrace(on, events.slice(1), null)).toThrow();
+	});
+});
+
 describe("the launches of one run", () => {
 	test("YEN prints with sessions on and off in each pane style, and stock Ghostty once", () => {
 		const yen = variantsFor("verify");
@@ -319,17 +468,27 @@ describe("the launches of one run", () => {
 			"on comfortable",
 			"on compact",
 		]);
-		// The whole workload runs as the release ships: sessions on, Comfortable.
-		expect(yen.filter((v) => v.full)).toEqual([
-			expect.objectContaining({ sessions: true, pane: "comfortable" }),
-		]);
+		for (const copy of ["verify", "as-is"] as const) {
+			const variants = variantsFor(copy);
+			const modes = copy === "verify" ? [true, false] : [false];
+			for (const shell of ["zsh", "bash"]) {
+				const splits = variants.filter(
+					(v) => v.shell === shell && (v.full || v.shell === "bash"),
+				);
+				expect(splits).toEqual(
+					modes.map((sessions, i) =>
+						expect.objectContaining({
+							sessions,
+							pane: "comfortable",
+							suffix: i === 0 ? "" : "-sessions-off",
+						}),
+					),
+				);
+			}
+		}
 		expect(
 			variantsFor("as-is").filter((v) => v.shell === "zsh" && !v.tabs),
 		).toHaveLength(1);
-		for (const copy of ["verify", "as-is"] as const)
-			expect(variantsFor(copy).filter((v) => v.shell === "bash")).toHaveLength(
-				1,
-			);
 	});
 
 	test("each app idles once with hidden tabs, apart from the launch that opens 10 panes", () => {
@@ -554,7 +713,14 @@ describe("the permission to control an app", () => {
 			"memory-5-tabs",
 		];
 		expect(metrics("as-is")).toEqual(events);
-		expect(metrics("verify")).toEqual([...events, "memory-sessions-10-panes"]);
+		expect(metrics("verify")).toEqual([
+			...events,
+			"memory-sessions-10-panes",
+			"key-latency-send-key-sessions-off",
+			"pane-first-prompt-zsh-sessions-off",
+			"memory-10-panes-sessions-off",
+			"pane-first-prompt-bash-sessions-off",
+		]);
 	});
 
 	test("no event is sent before it is known, the quit included", () => {
@@ -609,6 +775,26 @@ describe("the probe", () => {
 		expect(quick.status).toBe(0);
 		expect(quick.stdout.trim().split("\n")).toHaveLength(2);
 	}, 60_000);
+
+	test("a pane needs its own login parent under the measured app", async () => {
+		const child = Bun.spawn(["/bin/sleep", "60"]);
+		try {
+			expect(child.exitCode).toBeNull();
+			for (const pids of [
+				[child.pid],
+				[child.pid, child.pid],
+				[process.pid],
+				[2 ** 30],
+			]) {
+				const refused = ask("births", String(process.pid), ...pids.map(String));
+				expect(refused.status).toBe(1);
+				expect(refused.stdout).toBe("");
+			}
+		} finally {
+			child.kill();
+			await child.exited;
+		}
+	});
 
 	test("the permission for a process that does not run is no answer", () => {
 		const gone = ask("permission", String(2 ** 30), "10000");
@@ -747,6 +933,36 @@ describe("a comparison", () => {
 			range: [7, 9],
 			runs: 5,
 		});
+	});
+
+	test("matches each sessions-off split with the same mode in YEN and the only mode in stock", () => {
+		const direct = subject("direct", [1]);
+		const engine = subject("engine", [1]);
+		const stock = subject("stock", [1]);
+		const base = { "pane-first-prompt-bash": 10, "pane-first-prompt-zsh": 10 };
+		const both = {
+			...base,
+			"pane-first-prompt-bash-sessions-off": 5,
+			"pane-first-prompt-zsh-sessions-off": 5,
+		};
+		for (const run of [...direct.runs, ...engine.runs]) run.values = both;
+		for (const run of stock.runs) run.values = base;
+		const file = runFile({
+			...session([direct, engine, stock]),
+			standIn: stockMetric,
+		});
+		for (const shell of ["bash", "zsh"]) {
+			const name = `pane-first-prompt-${shell}`;
+			const pairs = file.comparisons.filter(
+				(c) => c.metric === `${name}-sessions-off`,
+			);
+			expect(
+				pairs.map((c) => [c.against, c.against_metric ?? c.metric, c.ratio]),
+			).toEqual([
+				["engine", `${name}-sessions-off`, 1],
+				["stock", name, 0.5],
+			]);
+		}
 	});
 
 	test("key comparisons require the one-frame delay to measure slower", () => {

@@ -1488,7 +1488,12 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
   Every number without a suffix has those settings.
 - The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
 - For a split diagnostic, separate the first split from later ones and compare the same shell, pane style and session setting.
-  Record the request, event reply, creation of the login and shell processes, and prompt hook separately.
+  Each round in `runtime.json` keeps the ordered splits in `splitTraces`, with the shell, pane style and session setting.
+  Each split records the request, event reply and prompt hook in microseconds since the epoch.
+  With sessions off, the probe reads the creation times of the login and shell processes after the batch and verifies their parentage.
+  With sessions on, the session daemon changes the process tree, so the trace omits those times.
+  The pane metric remains the median from request to prompt across all splits.
+  Compare stock with the `-sessions-off` values to keep the session setting the same.
   Process creation can precede the event reply.
   A prompt hook measures shell readiness and gives no time for the first visible frame.
 - Compare absolute memory at startup and idle as well as the change within each launch.
@@ -1512,7 +1517,8 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 
 `83` needs the operator at the Mac, signed in with the screen unlocked, and hands off.
 
-- With Automation access, each round launches six variants per YEN pane mode and three for stock Ghostty, including the hidden-tab runs.
+- With Automation access, each round launches seven variants per YEN pane mode and three for stock Ghostty, including the hidden-tab runs.
+  Both the full Zsh workload and the Bash splits run with sessions on and off in YEN.
   Each launch opens a window in front and fails if another window covers it.
 - `83` marks the first-launch setup of 1.313 as done, because its setup window takes the focus and an unfocused terminal uses less memory and wakes less often.
 - Quit every YENVerify and Ghostty first; the run refuses to start while one runs.
