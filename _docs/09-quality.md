@@ -139,6 +139,25 @@ See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 The native lanes build and test the tracked host, and `scripts/rebuild/50-native-lanes.ts` records what each lane ran ([Native test record](16-rebuild.md#native-test-record)).
 Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`; running them starts the Debug test host, which opens windows, so a native run needs a dedicated screen session.
 
+Test keyboard focus after reopening a split in a signed verification copy.
+Run both backends with sessions and pane headers off.
+Use two disposable terminal readers that record only the test letters and keep their own process and terminal identities.
+
+1. Print enough numbered rows for scrollback, verify a test key in the first reader and scroll up one page.
+   Press Command-D to split right and verify a key in the new reader.
+2. Close the focused right pane with Command-W.
+   Confirm that focus returns to the left pane, then press Command-Z within the default five seconds.
+   Check that both original readers and their terminals return and the left pane keeps its visible rows.
+3. Without clicking or switching panes, read the focused accessibility element and send `d` to the same app window.
+   Require focus inside the restored tree and exactly one `d` in the corresponding reader.
+   A focused window alone fails this check.
+4. As a separate control, focus the other pane with Command-Option-Left or Command-Option-Right and send `e`.
+   If neither pane received `d`, target the right pane.
+   Require `e` only there and check both transcripts for delayed input.
+
+The controller’s `focusedSurface` alone cannot prove key delivery.
+Record the accessibility result and the delivered keys separately.
+
 ### Testing on the second Mac
 
 The maintainer grants standing permission to use the designated second Mac at any time for YEN tests.

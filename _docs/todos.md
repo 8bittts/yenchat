@@ -99,6 +99,10 @@ Slice 9 covers phases 2 through 8 and the [backend tests](#tests-of-the-new-back
 
 ##### 2. Windows and performance
 
+- [ ] Fix the [lost first key after Undo](09-quality.md#native-test-suite) before continuing the window checks.
+  On both backends Undo restored the readers and visible rows, but the window held focus and neither pane received `d`.
+  Command-Option-Right restored focus and only the right pane received `e`.
+  Add a failing regression for actual key delivery, then repeat the visible check on both backends before testing reload, resize and zoom.
 - [ ] Physically drag the last pane into another window, then immediately reload and resize it.
   The automated drag stopped when another window covered the target.
   Check PTY and renderer width against the fitted grid after each change.
