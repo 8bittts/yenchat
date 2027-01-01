@@ -6332,6 +6332,7 @@
 	},
 	"themes": {
 		"archive": "https://deps.files.ghostty.org/ghostty-themes-release-20261204-190047-9ad0646.tgz",
-		"sha256": "db51c8d59415c0f132eb8681c94714d56ae1aef09b88c0163f0ab05f04257b90"
+		"sha256": "db51c8d59415c0f132eb8681c94714d56ae1aef09b88c0163f0ab05f04257b90",
+		"zig_hash": "N-V-__8AAFUCCQBGdtWZXuZGHrEG2msdvZpadw2u4ZHhcADE"
 	}
 }

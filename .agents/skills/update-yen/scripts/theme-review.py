@@ -34,7 +34,10 @@ def dependency(zon):
     require(len(entries) == 1, "Expected one active theme dependency")
     fields = re.findall(r'^\s*\.(url|hash)\s*=\s*"([^"]+)"', entries[0], re.M)
     require(sorted(key for key, _ in fields) == ["hash", "url"], "Expected one theme URL and hash")
-    url, pin = dict(fields)["url"], dict(fields)["hash"]
+    return collection(dict(fields)["url"], dict(fields)["hash"])
+
+
+def collection(url, pin):
     require(re.fullmatch(r"https://deps\.files\.ghostty\.org/ghostty-themes-release-[a-zA-Z0-9-]+\.tgz", url),
             "Unexpected theme archive URL")
     require(re.fullmatch(r"[A-Za-z0-9_-]{48}", pin), "Unexpected theme package hash")
@@ -120,9 +123,15 @@ def inventory():
     digest = manifest["themes"]["sha256"]
     require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest), "Missing direct archive digest")
     before = pinned(manifest)
-    local = dependency((ROOT / "yen-terminal/ghostty/build.zig.zon").read_text())
-    require(local[0] == manifest["themes"]["archive"], "The engine moved the theme pin")
-    return manifest["themes"], local, before
+    source = manifest["themes"]
+    local = collection(source["archive"], source["zig_hash"])
+    engine = ROOT / "yen-terminal/ghostty"
+    try:
+        engine.lstat()
+    except FileNotFoundError:
+        return source, local, before
+    require(dependency((engine / "build.zig.zon").read_text()) == local, "The engine moved the theme pin")
+    return source, local, before
 
 
 def review(options):

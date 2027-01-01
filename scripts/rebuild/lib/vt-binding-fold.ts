@@ -1,18 +1,28 @@
 // bun scripts/rebuild/lib/vt-binding-fold.ts > BindingFold.swift
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
-import { ENGINE_DIR, NOTICE_PATH } from "../../lib/third-party-components";
-import { REPO_ROOT } from "./host";
+import { NOTICE_PATH } from "../../lib/third-party-components";
+import { unpackVTSource } from "./app-share";
+import { freshDir, REPO_ROOT } from "./host";
 
 const commit = "1fb73433bba5d93366c57f23ff2e9d7939746500";
 const archive = `https://deps.files.ghostty.org/uucode-${commit}.tar.gz`;
 const pkg = "uucode-0.2.0-ZZjBPm6FVgBcY-79AHV8ckQj86z0JwOyVyj89VeZrEiv";
 
 function caseFolding() {
-	const engine = join(REPO_ROOT, ENGINE_DIR);
-	const zon = readFileSync(join(engine, "build.zig.zon"), "utf8");
+	const work = freshDir(tmpdir(), "yen-fold");
+	try {
+		return readFolding(unpackVTSource(REPO_ROOT, work));
+	} finally {
+		rmSync(work, { recursive: true, force: true });
+	}
+}
+
+function readFolding(release: string) {
+	const zon = readFileSync(join(release, "engine/build.zig.zon"), "utf8");
 	const entries = [...zon.matchAll(/^\s*\.uucode\s*=\s*\.\{([^}]+)\}/gm)];
 	assert.equal(entries.length, 1, "Expected one active uucode dependency");
 	const body = entries[0]?.[1] ?? "";
@@ -26,7 +36,7 @@ function caseFolding() {
 		"Review uucode pin",
 	);
 	const data = readFileSync(
-		join(engine, "zig-pkg", pkg, "ucd/CaseFolding.txt"),
+		join(release, "packages", pkg, "ucd/CaseFolding.txt"),
 	);
 	assert.equal(
 		sha256(data),

@@ -90,6 +90,7 @@ test "$1" = fetch && test -s "${"${!#}"}" && echo ${pin}
 	mkdirSync(file("ghostty"));
 	const manifest = JSON.stringify({
 		themes: {
+			zig_hash: pin,
 			archive: url.replace("release-test", "release-baseline"),
 			sha256: createHash("sha256")
 				.update(readFileSync(file("baseline.tgz")))
@@ -198,6 +199,35 @@ test("ambiguous pins, missing signed commits and failed verification leave no us
 	);
 	expect(call().text).toContain("signed commit");
 }, 15000);
+
+test("without an engine the direct pins still require a verified collection and a decision", () => {
+	const { file, call, put, manifest } = fixture();
+	rmSync(file("yen-terminal/ghostty"), { recursive: true });
+	const report = call();
+	expect(report.status, report.text).toBe(0);
+	expect(report.text).toContain("changes=5 answer=pending");
+	const id = report.text.match(/review=([a-f0-9]{64})/)?.[1] ?? "";
+	expect(call("--check").text).toContain("Theme decision required");
+	expect(call("--keep", id).status).toBe(0);
+	expect(call("--check").status).toBe(0);
+
+	const config = JSON.parse(manifest);
+	for (const value of [undefined, "", "A".repeat(48)]) {
+		config.themes.zig_hash = value;
+		put("yen-app/share.json", JSON.stringify(config));
+		expect(call("--check").status).toBe(1);
+	}
+	config.themes.zig_hash = pin;
+	config.themes.archive = "https://example.com/other.tgz";
+	put("yen-app/share.json", JSON.stringify(config));
+	expect(call().text).toContain("Unexpected theme archive URL");
+}, 15000);
+
+test("an incomplete engine cannot pass as an absent engine", () => {
+	const { file, local, call } = fixture();
+	rmSync(file(local));
+	expect(call().status).toBe(1);
+});
 
 test("the local package hash and archive digest must match the baseline", () => {
 	const { put, local, baseline, call, manifest } = fixture();

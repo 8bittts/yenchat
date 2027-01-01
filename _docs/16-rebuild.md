@@ -374,8 +374,8 @@ The next leaf clears the old record before it runs.
 Treat closed surfaces separately and leave global or all-pane actions to the host.
 Parsing a valid action does not establish whether it is available in a particular pane.
 
-The [generator](../scripts/rebuild/lib/vt-binding-fold.ts) reads the pinned engine's Unicode case folding data and the project's notice.
-Verify the engine pin, package hash, Unicode data digest and notice before regenerating the table after an update.
+The [generator](../scripts/rebuild/lib/vt-binding-fold.ts) reads Unicode case folding data from the signed VT release and the license from the project's notice.
+It uses the [direct resource verifier](#direct-pane-resources) for both source archives and checks the uucode URL, package hash, Unicode data digest and notice.
 Run `bun scripts/rebuild/lib/vt-binding-fold.ts` and compare its output with `yen-vt/Sources/YenVT/BindingFold.swift`.
 The table groups individual scalars whose full case folding mappings match.
 It does not turn a string of several input scalars into a single trigger.

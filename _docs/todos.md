@@ -59,7 +59,7 @@ Close a line only after review, verification and integration on `rebuild`.
 |---|-------|-------|-----------|
 | 9 | Resolve the measured gaps and verify direct panes on screen and in guests | [Phases 2–8](#phases), [backend tests](#tests-of-the-new-backend) | In progress |
 | 10 | Make direct panes the default | [Phase 9](#phases), [backend tests](#tests-of-the-new-backend) | After 9 |
-| 11 | Remove the engine and its dependencies | [Phase 9](#phases), [removal inventory](#tests-of-the-new-backend) | After 10 |
+| 11 | Remove the engine and its dependencies | [Phase 9](#phases), [removal inventory](#tests-of-the-new-backend) | Prepare now. Remove after 10. |
 | 12 | Read every line and complete the independent audit | [Final audits](#final-audits) | After 11 |
 | 13 | Review the design and prepare the pages | [Final audits](#final-audits), [last changes](#checks-of-the-last-changes), [public surfaces](#public-surfaces-and-documentation) | After 11, alongside 12 |
 | 14 | Verify the signed candidate, guest runs, measurements, pages and automatic updates | [Acceptance](#acceptance-matrix), [build](#the-build-that-ships), [runtime](#runtime-weight), [rehearsal](#release-rehearsal), [screenshots](#public-surfaces-and-documentation) | After 12 and 13 |
@@ -67,6 +67,17 @@ Close a line only after review, verification and integration on `rebuild`.
 
 Development can continue while the release waits for a signed public version of `libghostty-vt` newer than 1.1.0 that fixes upstream issue 15464.
 Before shipping, replay the issue stream in the comparison and both pane runs on that release.
+
+#### Parked branches
+
+These branches exist only on the maintainer's Mac, because none may land yet.
+Work in the one `rebuild` worktree, and delete a branch and its row when its change lands.
+
+| Branch | Holds | Lands when |
+|---|---|---|
+| `parked/dry-run` | The `notice-pins` gate without the engine, and a dry run in `/update-yen` that stops before signing | The candidate records are renewed: the gate reads 4 more files, which adds 4 findings to the old record. The engine-free rehearsal passed with 39 of 39 controls. |
+| `parked/split-scroll` | A failing test: a new split replaces the first pane's scroll view | A fix turns it green in slice 9 |
+| `parked/web-1313` | 2 missing blog weeks and layout fixes for the website of `1.313`, based on `main` | The whole suite of `main` passes and the operator asks for the deployment. 18 desktop record tests fail on `main` without this change too. |
 
 #### Order
 
@@ -137,7 +148,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Most of the gap in Bash and Zsh with sessions off came before macOS created the `login` process.
     Measure window attachment and the first positive pane size before changing shell integration.
     Check the first Zsh prompt separately with sessions on and off.
-    Try keeping unaffected scroll views by view instance.
+    Identifying each leaf by view instance, in place of the whole tree, kept the scroll views of the other panes in a private probe and still rebuilt the one of the pane that is split.
+    Its position in the view tree changes from a leaf to a branch, so keep that position fixed before trying another identity.
+    The failing test is on [`parked/split-scroll`](#parked-branches).
     A restored pane can reuse a UUID while the scroll view still holds the old instance.
     In a visible build, verify pane ownership, focus and input after replacement, moves, collapse, zoom and undo.
     Repeat the quiet comparison before claiming a speedup.
@@ -227,13 +240,18 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
     Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
     Open a window of an app built with the [engine tree absent](16-rebuild.md#build-without-the-engine) in that guest run, with the default configuration: its first start had the window turned off and showed only the menus, so no pane of it has been seen.
-  - [ ] Slice 11: the [theme review](02-design-system.md#upstream-theme-review) takes the package hash of the current themes from the engine tree; give it another verified source.
-    Keep the question about every changed collection and the check of the direct pin.
+  - [ ] Slice 11: remove the engine cross-check from the [theme review](02-design-system.md#upstream-theme-review) when the mirror goes.
+    Keep the direct archive and package checks and the question about every changed collection.
   - [ ] Slice 11: decide what replaces the Ghostty route of the vendor phase in `/update-yen`: the library route alone, or that route plus a read of Ghostty's changes in an upstream clone without the mirror.
     [The security rules](04-security.md) say that the audit reads both projects.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
-    Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
+    Remove only engine-exclusive libraries from the component notice and make the vendor phase of `/update-yen` work without the mirror.
+    Move the pins used by `tests/171` and the `notice-pins` gate of `08` to the signed VT sources and `yen-vt/shader-inputs.json`.
+    Keep the sections that `ToolLibraries.txt` references for Highway, simdutf, uucode and Wuffs, and the shader notices for glslang and SPIRV-Cross.
+    Read the two additional uucode licenses from the full archive pinned by the signed source, because the VT dependency archive omits them.
+    Verify the Zig package hash and the full archive digest before using those files.
+    Move the Elvish and Nushell data path patches used by `app-share.ts` before deleting `scripts/lib/engine-prep`, and update their paths in `yen-app/share.json` and test `792`.
     Then `08` must pass on an app without the engine: `notice-pins` is the only gate that refuses it.
     Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
@@ -268,6 +286,9 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Slice 9: repeat group 6a on the launched Debug build with direct panes; `DirectMemoryTests` does its four checks without the screen.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
+- [ ] Resolve the four assertion differences that [the batch](../scripts/rebuild/137-gate-batch.ts) rejects on the unchanged branch.
+  Check the candidate inputs in test `245` and the three bundle and offline matrix failures in `256`.
+  Keep the expected digests fixed until the signed records are renewed.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
@@ -279,10 +300,10 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
   - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
   - Rewrite tests `45`, `163`, `267`, `457` and `713`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
-  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `749`, `755`, `761`, `790` and `792`.
+  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `755`, `761`, `790` and `792`.
     `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
   - Remove its paths from these tests, which pass without it: `153`, `211`, `231`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641`, `702`, `740` and `794`.
-  - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts`, `manual/26` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
+  - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
   - Give `RemoteHostsPaletteContractTests`, `TerminalPresentationSettingsTests`, `WindowBorderRenderingPolicyTests` and `TerminalViewContainerTests` types of YEN, because each uses a type of the engine's wrapper files.
   - Give `AppKeysTests`, `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests` and `DirectWindowTests` recorded answers of the engine in place of a live engine pane or reader, because each compares with one.
   - Remove the engine's types from `SurfaceView_SearchStateTests` and `TerminalChromeAppearanceTests`.

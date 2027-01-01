@@ -106,8 +106,9 @@ The [V1 workflow](../.agents/skills/update-yen/references/vendor-check.md#theme-
 The review distinguishes picker entries from upstream names that YEN overrides.
 A decision covers only the listed comparison in the current run.
 The review never updates a theme or a pin.
-For an approved upstream collection change, update the archive and SHA-256 in `yen-app/share.json` and review every resulting theme digest.
-While the app uses the engine, its dependency URL and Zig package hash must also select this collection.
+For an approved upstream collection change, update the archive, SHA-256 and Zig package hash in `yen-app/share.json` and review every resulting theme digest.
+When the engine tree is present, its dependency URL and Zig package hash must match the direct pins.
+A missing manifest in an existing tree stops the review.
 Follow the [engine recording procedure](../.agents/skills/update-yen/references/vendor-commit.md#record-the-engine) and check the upstream license and archive in the generated notices.
 Run the [direct resource check](16-rebuild.md#direct-pane-resources), verify the bundle and refresh the catalog before repeating V1.
 The rebuild keeps the engine pin frozen, so a changed collection waits until the engine goes.

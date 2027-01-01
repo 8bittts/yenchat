@@ -126,7 +126,7 @@ function writeThemes(themes: Buffer, work: string, out: string) {
 		);
 }
 
-function writeShellFiles(root: string, work: string, out: string) {
+export function unpackVTSource(root: string, work: string) {
 	const pin = join(root, VT_PIN);
 	const { version } = JSON.parse(readFileSync(pin, "utf8"));
 	const release = process.env.VT_RELEASE;
@@ -139,6 +139,11 @@ function writeShellFiles(root: string, work: string, out: string) {
 		unpacked,
 		...(release ? [] : ["--fetch"]),
 	]);
+	return unpacked;
+}
+
+function writeShellFiles(root: string, work: string, out: string) {
+	const unpacked = unpackVTSource(root, work);
 	const from = join(unpacked, "engine/src/shell-integration");
 	const files = readdirSync(from, { recursive: true, withFileTypes: true })
 		.filter((entry) => entry.isFile() && entry.name !== "README.md")
