@@ -15,7 +15,7 @@ public enum CLIAction: String, CaseIterable, Sendable {
     public static func run(_ system: CLISystem) -> Int32? {
         do {
             guard let action = try detect(system.arguments) else { return nil }
-            return action.run(system)
+            return system.checkingOutput(action.run)
         } catch {
             system.errorOutput("""
                 YEN failed to initialize! If you're executing YEN from the command line

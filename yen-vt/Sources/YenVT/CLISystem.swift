@@ -22,6 +22,7 @@ public struct CLISystem {
     var input = STDIN_FILENO
     var output = STDOUT_FILENO
     var error = STDERR_FILENO
+    private var outputFailed: (() -> Void)?
     /// Runs a program in place of this one.
     var replaceProcess: ([String]) -> Replacement
 
@@ -50,9 +51,20 @@ public struct CLISystem {
         replaceProcess = { Self.replaceProcess($0, environment) }
     }
 
+    func checkingOutput(_ action: (CLISystem) -> Int32) -> Int32 {
+        var invocation = self
+        var failed = false
+        invocation.outputFailed = { failed = true }
+        let status = action(invocation)
+        return status == 0 && failed ? 1 : status
+    }
+
     func output(_ text: String) { write(Array(text.utf8)) }
     func errorOutput(_ text: String) { Self.write(Array(text.utf8), to: error) }
-    func write(_ bytes: [UInt8]) { Self.write(bytes, to: output) }
+    func write(_ bytes: [UInt8]) {
+        if !Self.write(bytes, to: output) { outputFailed?() }
+    }
+
     func isTerminal(_ descriptor: Int32) -> Bool { isatty(descriptor) == 1 }
 
     /// The first of these variables that has a value.
