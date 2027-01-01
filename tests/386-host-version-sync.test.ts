@@ -204,6 +204,20 @@ describe("02-sync-versions writes the tracked host's version from version.json",
 		});
 	}
 
+	for (const field of ["targets", "buildConfigurations"]) {
+		test(`rejects a dictionary of valid IDs in place of the ${field} array`, () => {
+			const dir = tree("2.000");
+			const list = new RegExp(`${field} = \\(([^)]*)\\);`, "g");
+			const changed = read(dir, HOST_PROJECT).replace(
+				list,
+				(_, ids: string) => `${field} = {${ids.replaceAll(",", " = 1;")}};`,
+			);
+			expect(changed).toContain(`${field} = {`);
+			put(dir, HOST_PROJECT, changed);
+			expectInvalidVersions(dir);
+		});
+	}
+
 	test("requires both app and test configurations to belong to native targets", () => {
 		const dir = tree("2.000");
 		const changed = read(dir, HOST_PROJECT).replace(
