@@ -241,7 +241,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
   - [ ] Slice 9: use VoiceOver to read selected text after scrollback in both running panes.
     Include repeated words, a flag, a combining accent, a rectangular selection and output that changes during the read.
-  - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both panes of the signed verify copy.
+  - [ ] Slice 9: repeat the long composition with a real input method in both panes of the signed verify copy.
+    The [blocked paste check](16-rebuild.md#state-isolation-in-the-guest) covers scripted input only.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.

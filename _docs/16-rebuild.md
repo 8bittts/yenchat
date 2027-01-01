@@ -2110,6 +2110,17 @@ Only a guest isolates all of these, so a run that touches one belongs in the gue
 
 ### State isolation in the guest
 
+For a blocked paste, verify that the clone has no host folders or clipboard bridge before writing to YEN's named selection pasteboard.
+Check that the board is empty and unchanged, then call `clearContents` before writing the fixture.
+Clear only the item that still has the fixture's marker and change count.
+Repeat on each backend with sessions off and bracketed paste on.
+
+Send 256 KiB through `paste_from_selection` to a raw terminal.
+Read one byte, then stop reading while sending eight scripted keys to that same pane.
+Check that the pane still answers before resuming the reader.
+Require both paste delimiters, every payload byte, then the eight key bytes in order and no extra bytes.
+Check physical key delivery and long input method composition separately.
+
 `101` launches a verify copy through the run guards in a clone whose home holds decoys, and its controls must fail: the release-identifier copy, which writes the release domain, a changed control file, an include outside the fixture, a wrong process, 2 apps on one session folder and a written clipboard.
 
 ```bash
