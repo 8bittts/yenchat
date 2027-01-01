@@ -196,6 +196,31 @@ struct DirectWindowTests: DirectAppTests {
         #expect(receivesKeys)
     }
 
+    @Test func undoingSplitCloseDeliversTheNextKeyToOnePane() async throws {
+        try configure("command = /bin/sh -c 'stty raw -echo; printf READY; exec cat -v'")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window)
+        let left = try #require(controller.focusedSurface)
+        let right = try await split(controller)
+        func output(_ view: YEN.SurfaceView) -> String {
+            view.surfaceModel?.contents(visibleOnly: true) ?? ""
+        }
+        try #require(await until { output(left).contains("READY") && output(right).contains("READY") })
+        window.sendEvent(try press("a", 0, []))
+        try #require(await until { output(right).contains("READYa") })
+        try #require(try act(.closePane, in: right))
+        try #require(await until { right.window == nil && window.firstResponder === left })
+        try #require(try act(.undo, in: left))
+        try #require(await until { right.window === window && left.window === window })
+        try #require(await until { window.firstResponder === left || window.firstResponder === right })
+        let target = try #require(window.firstResponder as? YEN.SurfaceView)
+        let neighbor = target === left ? right : left
+        window.sendEvent(try press("d", 2, []))
+        #expect(await until { output(target).contains(target === left ? "READYd" : "READYad") })
+        #expect(!output(neighbor).contains("d"))
+    }
+
     @Test func goToSplitMovesTheKeys() async throws {
         try configure()
         let controller = try await open()
