@@ -327,7 +327,8 @@ macOS keys an Accessibility or Automation grant to the code requirement, so an a
 The fixed identifier and Team ID let one grant cover every later copy; the script refuses while a copy is running.
 The builder checks for a running `yenverify` and for processes using the destination executable, including a copy relaunched as `yen`.
 Wait for the session that owns the running copy.
-When two sessions verify at once, give each its own folder with `YEN_VERIFY_DIR`: the grant follows the identifier and Team ID, not the path, while one shared path lets a later build replace an earlier session's copy in the middle of its test.
+Give each retained build its own `YEN_VERIFY_DIR` so the next build cannot replace its copy.
+Follow the rules for [testing on the second Mac](09-quality.md#testing-on-the-second-mac) when scheduling concurrent work.
 Identify the scripted window by its scratch-directory tab titles and confirm it with `lsappinfo`.
 The verifier writes over only the `config.yen` in the copy's own Application Support folder, and it refuses `com.yenchat.yen` while that app has a settings file.
 It puts the file back at the end, also after Ctrl-C, and keeps its backup and names the folder when it cannot; only a killed run or a power cut leaves its file in place.
@@ -348,11 +349,13 @@ open -n -a "$HOME/.local/state/yen/verify/YENVerify.app" --env YEN_CONFIG_PATH="
   A copy built from source that carries `app-support-main-bundle` keeps the engine's Application Support and Caches folders, and its bundled CLI's `yen config reset`, there too ([Persisted state](16-rebuild.md#persisted-state)).
   Hash the installed `config.yen`, `backgrounds/` and `scratchpad.txt` before and after the pass.
 - Do not toggle Launch at Login, which registers the scratch bundle as a login item, or pick a notification sound, which plays aloud.
-- Every YEN process owns its own Moving Wallpaper switch: the installed app, each verify copy and the Debug test host read different preference domains.
+- The installed app, Debug host and verification app store Moving Wallpaper settings in separate preference domains.
+  All verification copies share one domain.
   A copy with the switch on covers the operator's desktop while their own Settings show it off.
   Leave the copy's switch off when the pass ends, delete the `com.yenchat.yen.movingWallpaper.*` keys you wrote, and never write `enabled` again for a copy the operator may have switched off.
 - Launching the copy or activating it with `open -a` takes keyboard focus, and the operator's keystrokes then land in its terminal.
-  Tell the operator before the pass and keep activations few.
+  On the primary Mac, tell the operator before the pass.
+  Keep activations few on either Mac.
 - A launch can put a `UserNotificationCenter` alert and then System Settings in front of the copy.
   Neither shows in an app-filtered screenshot, so read `lsappinfo front` when input stops landing.
 - `18-make-verify-copy.sh` takes the Release host app, or another one with `--app`.

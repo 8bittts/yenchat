@@ -72,7 +72,8 @@ The probe checks the installer guard, runs two manual checks, and verifies that 
 With `found` as its second argument and a copy older than the feed, it verifies that the check opens Settings on General and no sheet.
 Run it with no windows open to check the macOS menu bar fallback.
 Use the [Sparkle verification procedure](05-infrastructure.md#sparkle-updates) for delta application and recovery after an unexpected relaunch.
-Quit a verify copy by the pid recorded when it launched, never by a name pattern: the verify identity is shared between concurrent native lanes, so a pattern can quit another lane's copy.
+Quit only the verify copy with the recorded PID and launch identity.
+A name pattern can quit another session’s copy.
 A code read, a unit test and an offscreen render have each been wrong about the same panel.
 An offscreen `NSHostingView` render showed `.tint(.red)` leaving a bordered button unchanged, while the running Settings window draws that button red.
 A Settings window can render dark while the system appearance is Light, so confirm the rendered appearance before reporting a contrast finding.
@@ -136,7 +137,40 @@ The overlays compile with no deprecation warning at the macOS 27 deployment targ
 See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 
 The native lanes build and test the tracked host, and `scripts/rebuild/50-native-lanes.ts` records what each lane ran ([Native test record](16-rebuild.md#native-test-record)).
-Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`; running them starts the Debug test host, which opens windows, so a native run needs a dedicated session on the operator's screen.
+Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`; running them starts the Debug test host, which opens windows, so a native run needs a dedicated screen session.
+
+### Testing on the second Mac
+
+The maintainer grants standing permission to use the designated second Mac at any time for YEN tests.
+Use any available app, including Rex and Ghostty, and control the screen for routine test prompts without asking again.
+This includes signing a private [verification copy](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp) when the build changes.
+Release signing, installation, publication and the [hands-on checks](16-rebuild.md#one-sitting-at-the-guests-screen) remain separate.
+Keep host names and connection details in private operator notes.
+
+Run independent work in parallel across both Macs.
+Use one source worktree, separate scratch directories and a separate log for each job.
+For example, run builds and headless checks on the development Mac while the second Mac drives a window.
+Run one screen test per console and one writer per preference domain.
+Before opening windows, check the active account, an unlocked screen, five idle minutes and no competing screen or build job.
+Stop on user input, a lock or a change of target.
+If a runner stops at a privacy prompt, handle the required access separately before restarting it.
+Keep guest-only tests inside a disposable guest.
+Reserve the measurement Mac for the [quiet session](16-rebuild.md#quiet-session) and run its comparisons in order.
+
+Rex can host commands and control its own panes.
+Target a dedicated session and pane by ID.
+Use the [pinned Ghostty reference](16-rebuild.md#text-against-stock-ghostty) for comparisons that require stock rendering.
+Check the actual terminal's screen capture, event posting and Automation grants before relying on it.
+Follow the [run guards](16-rebuild.md#run-guards) and keep the installed apps and user sessions intact.
+If a runner refuses an existing process, use another independent check until that process exits.
+Record the launch, target, observed result and cleanup for each test window.
+
+Check each prerequisite separately.
+`130` checks idle time and console access for its own run.
+`15 --quiet` checks that the watched files stay unchanged.
+`147 --check` checks the measurement Mac and capture and event access.
+It refuses a running Ghostty or YENVerify by executable name.
+Check Automation separately, and run the two-display checks outside the quiet session.
 
 ### Key to screen
 

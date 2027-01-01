@@ -44,9 +44,21 @@ class BaseTerminalController: NSWindowController,
         didSet { syncFocusToSurfaceTree() }
     }
 
+    private var scrollHosts: [ObjectIdentifier: SurfaceScrollView] = [:]
+
+    func scrollHost(for surface: YEN.SurfaceView, size: CGSize) -> SurfaceScrollView {
+        let key = ObjectIdentifier(surface)
+        if let host = scrollHosts[key] { return host }
+        let host = SurfaceScrollView(contentSize: size, surfaceView: surface)
+        scrollHosts[key] = host
+        return host
+    }
+
     /// The tree of splits within this terminal window.
     @Published var surfaceTree: SplitTree<YEN.SurfaceView> = .init() {
         didSet {
+            let retained = Set(surfaceTree.map { ObjectIdentifier($0) })
+            scrollHosts = scrollHosts.filter { retained.contains($0.key) }
             Self.updateSurfaceControllers(self, from: oldValue, to: surfaceTree)
             surfaceTreeDidChange(from: oldValue, to: surfaceTree)
         }

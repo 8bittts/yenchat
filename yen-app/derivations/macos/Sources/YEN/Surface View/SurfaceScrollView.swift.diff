@@ -37,10 +37,23 @@
 -            })
 -        }}
 +        // macOS 27 handles scroll pocket geometry without a frame observer.
-@@ -300 +287 @@
+@@ -166,0 +154,3 @@
++    // A closed window can still receive updates after another window adopts its pane.
++    private var ownsSurface: Bool { surfaceView.superview === documentView }
++
+@@ -168,0 +159 @@
++        guard ownsSurface else { return }
+@@ -200,0 +192 @@
++        guard ownsSurface else { return }
+@@ -208,0 +201 @@
++        guard ownsSurface else { return }
+@@ -267,0 +261 @@
++        guard ownsSurface else { return }
+@@ -300 +294,2 @@
 -        guard let scrollbar = notification.userInfo?[SwiftUI.Notification.Name.ScrollbarKey] as? Ghostty.Action.Scrollbar else {
++        guard ownsSurface else { return }
 +        guard let scrollbar = notification.userInfo?[SwiftUI.Notification.Name.ScrollbarKey] as? YEN.Action.Scrollbar else {
-@@ -307,44 +293,0 @@
+@@ -307,44 +301,0 @@
 -    /// Handles a change in the frame of NSScrollPocket styling overlays
 -    ///
 -    /// NSScrollView instances are set up with a subview hierarchy which, as far

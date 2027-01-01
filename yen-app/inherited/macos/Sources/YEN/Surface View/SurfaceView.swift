@@ -590,11 +590,24 @@ extension YEN {
         /// The best approach is to wrap this view in a GeometryReader and pass in the geo.size.
         let size: CGSize
 
-        func makeNSView(context: Context) -> SurfaceScrollView {
-            return SurfaceScrollView(contentSize: size, surfaceView: view)
+        func makeNSView(context: Context) -> NSView {
+            let slot = NSView(frame: NSRect(origin: .zero, size: size))
+            let host = BaseTerminalController.controller(owning: view)?.scrollHost(for: view, size: size)
+                ?? SurfaceScrollView(contentSize: size, surfaceView: view)
+            host.removeFromSuperview()
+            host.frame = slot.bounds
+            host.autoresizingMask = [.width, .height]
+            slot.addSubview(host)
+            return slot
         }
 
-        func updateNSView(_ scrollView: SurfaceScrollView, context: Context) {
+        static func dismantleNSView(_ slot: NSView, coordinator: ()) {
+            // A new leaf may already have reparented the host before the old leaf goes away.
+            slot.subviews.first?.removeFromSuperview()
+        }
+
+        func updateNSView(_ slot: NSView, context: Context) {
+            guard let scrollView = slot.subviews.first as? SurfaceScrollView else { return }
             // SwiftUI may defer frame updates under system load (e.g., memory
             // pressure, heavy I/O) or when external window managers trigger rapid
             // layout changes. When that happens, the scroll view's bounds can

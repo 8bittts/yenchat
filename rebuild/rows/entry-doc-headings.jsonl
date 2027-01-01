@@ -98,6 +98,7 @@
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Native Test Suite","id":"EDH-09-quality.native-test-suite","kind":"h2","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Sign-off","id":"EDH-09-quality.sign-off","kind":"h3","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Target-app coverage (acceptance criterion 1 — all required)","id":"EDH-09-quality.target-app-coverage-acceptance-criterion-1-all-required","kind":"h3","owner":"_docs/09-quality.md"}
+{"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Testing on the second Mac","id":"EDH-09-quality.testing-on-the-second-mac","kind":"h3","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Web Quality Baselines","id":"EDH-09-quality.web-quality-baselines","kind":"h2","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Why this is manual-only, and the environment constraints","id":"EDH-09-quality.why-this-is-manual-only-and-the-environment-constraints","kind":"h3","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"zmx Daemon Shutdown","id":"EDH-09-quality.zmx-daemon-shutdown","kind":"h2","owner":"_docs/09-quality.md"}

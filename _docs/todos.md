@@ -76,7 +76,6 @@ Work in the one `rebuild` worktree, and delete a branch and its row when its cha
 | Branch | Holds | Lands when |
 |---|---|---|
 | `parked/dry-run` | The `notice-pins` gate without the engine, and a dry run in `/update-yen` that stops before signing | The candidate records are renewed: the gate reads 4 more files, which adds 4 findings to the old record. The engine-free rehearsal passed with 39 of 39 controls. |
-| `parked/split-scroll` | A failing test: a new split replaces the first pane's scroll view | A fix turns it green in slice 9 |
 | `parked/web-1313` | 2 missing blog weeks and layout fixes for the website of `1.313`, based on `main` | The whole suite of `main` passes and the operator asks for the deployment. 18 desktop record tests fail on `main` without this change too. |
 
 #### Order
@@ -96,14 +95,13 @@ Include:
 - secure input: the shield at a password prompt, and other apps that then get no keys;
 - a `global:` key pressed in another app, and typing after the "Close Tab?" question, which must reach the neighbor tab.
 
-Use the existing private verification copy for slice 9 only.
+Use the private verification copy of the build under test for slice 9 only.
 Reserve final signed evidence for slice 14 and the operator session for slice 15.
 An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
 For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
 A missing result, an empty suite or an unexplained skip keeps the item open.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen.
-Run automated screen checks only on an unlocked, active console after at least five idle minutes, with no competing screen or build job.
-Leave system prompts to the operator, and check screen recording and input access without prompting or changing preferences.
+See [testing on the second Mac](09-quality.md#testing-on-the-second-mac) for access, screen checks and parallel work.
 For a check of display scale, use one host with two independent displays and verify both backing scales first; the second Mac comes first, then this Mac.
 Verify the capture command on a separate test window before using a Mac for a visual comparison.
 Run the three terminal comparisons on one quiet Mac with no guest or build running.
@@ -154,18 +152,22 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Five measured rounds put the first Zsh prompt on direct panes behind stock even with sessions off.
     The direct ranges with sessions on and off overlapped for both the first split and later splits.
     Repeat the [ordered split traces](16-rebuild.md#acceptance-budgets) on each new design.
-    The failing test is on [`parked/split-scroll`](#parked-branches).
     Both a flat layout and anchored views sometimes lost focus when a neighbor closed.
-    A private controller cache kept the split hierarchy and preserved rows during a move between controllers.
+    Keep the [scroll view of each live pane](16-rebuild.md#terminal-backend) across splits while testing the startup cost.
     Compare tear-off and Undo on screen, including whether the returning pane gets a window and responds after the window becomes key.
     In both hidden builds, Undo restored the source tree after a tear-off but the returning pane still had no window.
     Repeat `closingANeighborDuringASplitLeavesTheKeysInTheNewPane` with both delays.
-    In a right split of the verification copy, both backends kept the original shell marker on the left.
-    Both changed the accessibility identities of its text area and scroll area.
-    Keep the left and right labels under the horizontal group, and verify scroll position and the first responder separately.
-    Move the last pane into another window, reload and resize before the source controller goes away.
+    In six right splits per build, both backends kept the same shell, visible rows, focus and keyboard input before and after the change.
+    The external accessibility references for the text and scroll areas still changed on every split and return.
+    The same check failed on neighbor and survivor panes in the new build.
+    Check VoiceOver continuity across these changes separately from native scroll view reuse.
+    Repeat the group labels, scroll position, focus and input checks with pane headers enabled.
+    On screen, drag the last pane into another window, then immediately reload and resize it.
+    Use a physical drag for this check.
+    The focus check stopped the automated drag when another window of the app appeared above the target.
     Check the PTY and renderer against the fitted width after each change.
-    A hidden window sometimes kept 117 columns where only 48 fit.
+    With a stale scroll view, a hidden window sometimes kept 117 columns where only 48 fit.
+    Requiring the scroll view to own the pane kept the PTY and renderer at the fitted width in 12 repeats.
     A restored pane can reuse a UUID while the scroll view still holds the old instance.
     In a visible build, verify pane ownership, focus and input after replacement, moves, collapse, zoom and undo.
     Repeat the quiet comparison before claiming a speedup.
@@ -349,7 +351,6 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
   Each of these comes from reading only; write a failing test first, or drop it:
   - [ ] An image placement of extreme size, a pane wider than 16384 pixels, a line style at a tiny font size, or an extreme number in a key sequence of a `+action` ends the app or stops its drawing.
   - [ ] A flood of bells, titles or folder reports fills the main queue without a limit.
-  - [ ] `+edit-config` leaves some characters of the folder name to the shell.
   - [ ] Two hosts that are added to the SSH cache at once lose one of them.
   - [ ] A pointer over a link in a prompt colors the padding, and an inverse full block has another color than in the engine.
 - [ ] Slice 12: **finish the second, independent audit of `2.000`**: fresh reviewers read every change made since the first audit, the whole new backend included, and each finding closes before the build.
@@ -417,8 +418,8 @@ This work makes YEN worse if the signed build comes from another path than the t
 
 From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.
 Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.
-Signing remains on hold.
-A previous approval to repeat a build does not authorize another signature, notarization, upload, feed change, push to `main` or deployment.
+Release signing remains on hold.
+A previous approval to repeat a build does not authorize another release signature, notarization, upload, feed change, push to `main` or deployment.
 For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, using the reviewed commit.
 
 #### Runtime weight

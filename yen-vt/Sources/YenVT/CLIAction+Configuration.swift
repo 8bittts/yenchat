@@ -110,8 +110,8 @@ extension CLIAction {
                 """ + link)
             return 1
         }
-        let escaped = path.map { "\\\"'$`*? |()".contains($0) ? "\\\($0)" : "\($0)" }.joined()
-        let command = "\(editor) \(escaped)"
+        let escaped = path.replacingOccurrences(of: "'", with: "'\\''", options: .literal)
+        let command = "\(editor) '\(escaped)'"
         switch system.replaceProcess(["/bin/sh", "-c", command]) {
         case .status(let status): return status
         case .failed(let code):

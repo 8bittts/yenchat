@@ -188,6 +188,11 @@ The pane tests need a Metal device to read back new and previously uploaded tile
 **The seam.**
 One view, `YEN.SurfaceView`, serves both engines and keeps focus, keys, input methods, menus and accessibility.
 It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, through `surfaceModel`.
+A window controller keeps one scroll view for each live surface in its split tree.
+Use object identity because restoration can give a new surface the same UUID.
+When the layout changes, the new leaf can take the scroll view before SwiftUI removes the old leaf.
+After a move between windows, only the scroll view whose document contains the surface can resize or scroll it.
+The old window can still receive a layout or configuration update while it closes.
 `YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
 [`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [build with the direct library](#check-vt-at-debug-startup).
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
@@ -575,6 +580,8 @@ The [root selector](../yen-vt/Sources/YenVT/ConfigurationRoots.swift) captures t
 A nonempty `YEN_CONFIG_PATH` selects a single explicit file after trimming whitespace.
 The release bundle otherwise reads `config` and `config.yen` under the XDG directory, then under Application Support.
 The `+actions` do the same in every bundle, with the folder of that bundle in Application Support, so a Debug or verify copy never writes the installed app's file.
+For `+edit-config`, the shell interprets the configured editor and its options.
+YEN passes the configuration path as one literal argument, including whitespace and apostrophes.
 In Application Support, a nonempty regular `config` takes precedence over an unavailable or empty `config.yen`.
 Other bundles read their own Settings file.
 Each full reload rechecks the files and starts from fresh defaults.
@@ -1503,10 +1510,11 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
 - Compare absolute memory at startup and idle as well as the change within each launch.
   IOSurface region counts alone cannot establish the number of dirty bytes or identify a drawable.
   Distinguish live allocations from the physical footprint of the process.
-- Agree on a time with the operator before any run that opens windows.
+- Follow the rules for [testing on the second Mac](09-quality.md#testing-on-the-second-mac).
+  Agree on a time before opening windows on the operator’s primary Mac.
   For `83`, `146` and `147`, use `--reuse-verify` with the existing directory.
   A missing directory, incomplete receipt or changed app stops the run without signing.
-  Replace that flag with `--may-sign` only with approval for the private Developer ID [verify copy](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp) on the designated Mac.
+  Use `--may-sign` only to create a new private verify copy on an authorized Mac.
   For the first run, give `--verify-dir` a path that does not exist under an existing parent outside the checkout.
   Keep the original app, `YENVerify.app` and `signed.json` unchanged and reuse the same directory for both smoke runs and the quiet session.
 - `--engine-panes` measures the first app of `83` twice, with `YENDirectPanes` on and off; `146` always does. Both sides run one copy.
@@ -1521,17 +1529,21 @@ caffeinate -di bun scripts/rebuild/142-pane-compare.ts --release <libghostty-vt 
   Use the [numbered marker](09-quality.md#key-to-screen) separately to include the visible response.
 - The engine adds no shell integration to macOS's bash, so the bash panes of `83` have none; in `84` the startup file sources the app's script, as a user's does.
 
-`83` needs the operator at the Mac, signed in with the screen unlocked, and hands off.
+`83` needs an unlocked console and exclusive use of the display.
 
 - With Automation access, each round launches seven variants per YEN pane mode and three for stock Ghostty, including the hidden-tab runs.
   Both the full Zsh workload and the Bash splits run with sessions on and off in YEN.
   Each launch opens a window in front and fails if another window covers it.
 - `83` marks the first-launch setup of 1.313 as done, because its setup window takes the focus and an unfocused terminal uses less memory and wakes less often.
-- Quit every YENVerify and Ghostty first; the run refuses to start while one runs.
-- A stock copy has the preference domain of the operator's own Ghostty, so `83` saves that domain and puts it back after each launch.
-- macOS lets the terminal control an app only after the operator allows it, and `83` raises that question only with `--allow`, which starts each app once before the runs and ends at a refusal.
+- Before each launch, `83` refuses a running process with the target executable name.
+  An installed Ghostty can block a reference launch even with a different bundle identifier.
+- `83` saves and restores the target’s actual preference domain after each launch.
+  The pinned reference uses `com.yenchat.renderref`.
+- The terminal needs macOS Automation access to control each measured app.
+  Only `--allow` lets `83` request access.
+  It starts each app once before the runs and stops on refusal.
   Without permission, `83` skips the bash and hidden-tab launches and reports missing measurements with `ABSENT` lines.
-  To measure them, the operator runs `83` with `--allow` and answers macOS.
+  To measure them, run `83` with `--allow` on the authorized Mac and handle the Automation prompt.
 - Control-C ends the copy and puts the preferences back before the runner exits.
 
 `142` builds the same program twice in release mode, with YenVT and with the engine library that `yen-app/engine.json` names, and runs each case in a new process.
@@ -1588,7 +1600,8 @@ Use a separate `--work` directory outside the checkout for each rehearsal, dry r
 `147` creates its directory and checks that the checkout is clean before measuring.
 Use `caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --check` to verify the Mac and the terminal's [screen recording and event posting access](09-quality.md#key-to-screen).
 It does not check the measurement inputs or Automation access.
-With the operator present, rehearse [`83` and `146`](#acceptance-budgets) with `--smoke` and the same private verify copy.
+Rehearse [`83` and `146`](#acceptance-budgets) with `--smoke` and the same private verify copy.
+The rehearsal can run unattended with the required grants on the [second Mac](09-quality.md#testing-on-the-second-mac).
 Use `--allow` on `83` for the Automation prompt.
 `147` rejects `--smoke` and takes `--dry` to preview the steps with stand-ins.
 
@@ -1598,7 +1611,8 @@ caffeinate -di bun scripts/rebuild/147-quiet-session.ts --work <folder> --app <Y
 
 - Before and after each part the Mac must be cool, on mains power and out of Low Power Mode.
   Only the built-in display may be connected, awake and in the same mode throughout.
-  Quit simulators, virtual machines, agents and measured apps, and wait for builds to end.
+  Stop only your own test processes.
+  Wait for other simulators, virtual machines, agents, measured apps and builds to exit.
   The default limit for other work is 2 cores.
   `lib/quiet-mac.ts` owns these checks.
 - It stops with the reason and closes nothing, changes no setting and empties no cache. Only its first part lets macOS ask for the permission to control the measured apps.
@@ -1941,7 +1955,8 @@ bun scripts/rebuild/124-row-waits.ts
 `50` runs one lane on a prebuilt test bundle and reads each test's result from the result bundle, never from the log.
 It takes only `54`'s build of this tree's sources, by the stamp in the work folder.
 It fails when a test fails, when no test passes, when a listed suite runs no test, or when `xcodebuild` exits with an error, and it names each skipped test.
-A lane opens windows in the Debug test host, so it needs `--dedicated-session` and the operator's screen; `--listing` launches nothing.
+A lane opens windows in the Debug test host, so use `--dedicated-session` on the [designated Mac](09-quality.md#testing-on-the-second-mac).
+`--listing` launches nothing.
 
 ```bash
 bun scripts/rebuild/54-tracked-build.ts --work <dir> --config Debug --action build-for-testing
